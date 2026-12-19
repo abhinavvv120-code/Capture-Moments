@@ -1,37 +1,35 @@
 @echo off
-title CaptureMoments - Photographer Booking System
+title CaptureMoments V3
 cd /d "%~dp0"
 
-where node >nul 2>nul
-if %errorlevel% neq 0 (
-  if exist "%USERPROFILE%\scoop\apps\nodejs-lts\current\node.exe" (
-    set "PATH=%USERPROFILE%\scoop\apps\nodejs-lts\current;%USERPROFILE%\scoop\apps\nodejs-lts\current\bin;%PATH%"
-  )
-)
+echo ============================================
+echo   CaptureMoments V3 - Photographer Booking
+echo ============================================
+echo.
 
 where node >nul 2>nul
-if %errorlevel% neq 0 (
+if errorlevel 1 (
+  echo Node.js is not installed or not on PATH.
+  echo Please install Node.js 18 or newer from https://nodejs.org
+  echo then double-click start.bat again.
   echo.
-  echo [ERROR] Node.js is not installed on this computer yet.
-  echo Please install Node.js LTS from https://nodejs.org/ and try again.
   pause
   exit /b 1
 )
 
-if not exist "node_modules" (
-  echo First-time setup: installing required packages...
-  call npm install
-  if %errorlevel% neq 0 (
-    echo [ERROR] Package installation failed. Check your internet connection.
-    pause
-    exit /b 1
-  )
-)
+if "%PORT%"=="" set PORT=3000
+
+echo Starting the server on http://localhost:%PORT% ...
+echo Your browser will open in a moment.
+echo Keep this window open while you use the app.
+echo Press Ctrl+C here to stop the server.
+echo.
+
+REM Open the browser after a short delay so the server is listening first.
+start "" /min cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:%PORT%"
+
+node server.js
 
 echo.
-echo Starting CaptureMoments on http://localhost:3000 ...
-echo Keep this window open while using the website. Press Ctrl+C to stop.
-echo.
-start "" "http://localhost:3000"
-call npm start
+echo Server stopped.
 pause

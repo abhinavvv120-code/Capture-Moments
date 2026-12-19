@@ -1,27 +1,26 @@
 {
-  "name": "capture-moments",
-  "version": "1.0.0",
-  "description": "CaptureMoments – AWS-Powered Indian Wedding & Event Photographer Booking System",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node tests/verify.js"
+  "dependencies": {},
+  "description": "CaptureMoments V3.2 \u2014 AWS-Powered Photographer Booking System. Zero-dependency Node.js backend + static frontend; local JSON database with an RDS MySQL schema for the AWS phase.",
+  "engines": {
+    "node": ">=18"
   },
   "keywords": [
-    "photography",
-    "booking",
-    "indian-wedding",
     "aws",
-    "express"
+    "photographer-booking",
+    "ec2",
+    "rds",
+    "s3",
+    "cloudfront",
+    "sns",
+    "lambda"
   ],
-  "license": "MIT",
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.11.0"
-  }
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "name": "capturemoments-v3",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test.js"
+  },
+  "version": "3.2.0"
 }

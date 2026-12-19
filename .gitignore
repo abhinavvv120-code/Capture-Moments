@@ -1,6 +1,22 @@
-node_modules/
+# Secrets — never commit
 .env
-data/
-*.log
-Capture Moments/
+.env.*
+!.env.example
 
+# Dependencies (this project has none, but keep the rule)
+node_modules/
+
+# Local database and runtime data — contains user accounts and bookings
+data/*.json
+data/*.tmp
+*.corrupt-*
+
+# Logs
+*.log
+logs/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

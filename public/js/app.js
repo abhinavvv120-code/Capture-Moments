@@ -1,1705 +1,2299 @@
-/* ============================================================================
-   CaptureMoments – Frontend Application Logic
-   ============================================================================
-   Pure vanilla JavaScript SPA (S3 + CloudFront deployable) talking to Express
-   REST API (/api/*). Handles:
-     - Search, city/event/budget filtering & sorting
-     - Photographer profiles, portfolio lightbox, packages (Basic/Standard/Premium),
-       reviews, and favourites
-     - Live booking price + 20% advance calculation & double-booking checks
-     - Waiting List -> Admin Cameraman Assignment -> Confirmed flow
-     - Cancellation requiring "photographer informed" confirmation
-     - Login / Signup / First-Time Admin Setup & Admin Revenue Dashboard
-   ============================================================================ */
+/* ════════════════════════════════════════════════════════════════════════
+   CaptureMoments V3 — Frontend application
+   ────────────────────────────────────────────────────────────────────────
+   Vanilla JS, no build step, organised in modules:
+     1. Utilities (escaping, INR/date formatting, storage, debounce)
+     2. State + demo fallback data (only used if the API is unreachable)
+     3. Theme (dark mode)          4. API client + toasts
+     5. Motion (reveal, counters)  6. Header / nav / user menu
+     7. Meta, hero search, suggestions, city chips & tiles
+     8. Filters + photographer grid (favourites, compare, recent)
+     9. Compare drawer + modal    10. Profile (gallery, calendar,
+        packages, reviews, booking)  11. Lightbox
+    12. Auth                      13. My Bookings + cancel flow
+    14. Admin dashboard           15. Keyboard / focus management, init
 
-const state = {
-  token: localStorage.getItem('cm_token') || '',
-  user: null,
-  cities: [],
-  events: [],
-  photographers: [],
-  favourites: JSON.parse(localStorage.getItem('cm_guest_favs') || '[]'),
-  favOnly: false,
-  filters: {
-    search: '',
-    city: 'ALL',
-    event: 'ALL',
-    maxBudget: '0',
-    sort: 'rating_desc',
-    date: '',
+   Rules baked in (locked product decisions):
+   • ₹0 due now — the 20% advance is only mentioned inside a booking
+     summary / after assignment, never promoted on the homepage.
+   • Reviews open only after a confirmed/completed booking; no form and
+     no pre-selected stars otherwise.
+   • Cancellation requires confirming the photographer was informed.
+   • Every API string is escaped before it touches innerHTML.
+   ════════════════════════════════════════════════════════════════════════ */
+'use strict';
+
+/* ── 1. Utilities ─────────────────────────────────────────────────────── */
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+/** Escape any value for safe interpolation into HTML (XSS defence). */
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+
+/** Only allow http(s)/relative image URLs through; anything else → ''. */
+function safeUrl(url) {
+  const u = String(url ?? '').trim();
+  if (/^https?:\/\//i.test(u) || u.startsWith('/')) return esc(u);
+  return '';
+}
+
+/** ₹ with Indian digit grouping: 125000 → ₹1,25,000 */
+const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const numIN = (n) => (Number(n) || 0).toLocaleString('en-IN');
+
+/** '2026-12-25' / ISO timestamp → '25 Dec 2026' (en-IN). */
+function fmtDate(value) {
+  if (!value) return '—';
+  const d = new Date(String(value).length === 10 ? value + 'T00:00:00' : value);
+  if (Number.isNaN(d.getTime())) return esc(value);
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function fmtDateTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  });
+}
+/** Local ISO date (yyyy-mm-dd) without UTC off-by-one surprises. */
+function isoDate(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const todayISO = () => isoDate(new Date());
+/* Minimum lead time: bookings start tomorrow onwards, never same-day. */
+const minBookingISO = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoDate(d); };
+/* "Goa, Goa" fix: never repeat city as its own state. */
+const placeLabel = (city, state) => (state && state !== city ? `${city}, ${state}` : city);
+const addDaysISO = (iso, days) => {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
+};
+const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
+const initials = (name) => String(name || '?').trim().split(/\s+/)
+  .slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
+const plural = (n, word) => `${numIN(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
+
+function debounce(fn, wait = 260) {
+  let timer;
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), wait); };
+}
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
+    catch { return fallback; }
   },
-  activeView: 'explore',
-  myBookings: [],
-  myBookingsFilter: 'ALL',
-  adminOverview: null,
-  adminBookings: [],
-  adminFilter: 'ALL',
-  adminSearch: '',
-  currentProfile: null,
-  selectedPackageTier: 'Basic',
-  pendingBookingDraft: null,
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } },
+};
+const reducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Small inline SVG icon set (stroke style matches the CSS). */
+const ICON = {
+  pin: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5L19.5 7"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 5.8v5.4c0 4.6 3.2 7.7 7.5 9.3 4.3-1.6 7.5-4.7 7.5-9.3V5.8L12 3Z"/><path d="m9 11.5 2.2 2.2L15.5 9.4"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>',
+  x: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  chevL: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5"/></svg>',
+  chevR: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6 6.5-6 6.5"/></svg>',
+  arrowUR: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M9 6h9v9"/></svg>',
+};
+const starsHTML = (rating) => {
+  const full = Math.round(Number(rating) || 0);
+  return '★'.repeat(full) + `<span class="off">${'★'.repeat(Math.max(0, 5 - full))}</span>`;
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+/* ── 2. State + demo fallback ─────────────────────────────────────────── */
+const FALLBACK_CITIES = [
+  'Tirupati', 'Hyderabad', 'Bengaluru', 'Chennai', 'Mumbai',
+  'Jaipur', 'Udaipur', 'Kochi', 'Goa',
+];
+const FALLBACK_EVENTS = [
+  'Wedding', 'Engagement', 'Reception', 'Birthday', 'Baby Shower',
+  'Housewarming', 'Corporate', 'Portrait', 'Pre-Wedding', 'Festival',
+];
+/* Shown ONLY if the API is unreachable, so the design never renders as a
+   broken empty page during a demo. A toast says so plainly. */
+const FALLBACK_PHOTOGRAPHERS = [
+  ['Aarav Reddy', 'Tirupati', 4.9, 132, 28000, ['Wedding', 'Reception']],
+  ['Priya Nair', 'Kochi', 4.8, 98, 24000, ['Wedding', 'Portrait']],
+  ['Karthik Rao', 'Hyderabad', 4.9, 176, 35000, ['Wedding', 'Pre-Wedding']],
+  ['Sneha Kulkarni', 'Bengaluru', 4.7, 84, 22000, ['Birthday', 'Baby Shower']],
+  ['Vikram Mehta', 'Mumbai', 4.8, 210, 45000, ['Corporate', 'Wedding']],
+  ['Ananya Iyer', 'Chennai', 4.9, 121, 27000, ['Engagement', 'Wedding']],
+  ['Rohan Singh', 'Jaipur', 4.6, 67, 20000, ['Pre-Wedding', 'Portrait']],
+  ['Meera Joshi', 'Udaipur', 4.8, 93, 32000, ['Wedding', 'Engagement']],
+  ['Diego Fernandes', 'Goa', 4.7, 76, 26000, ['Wedding', 'Festival']],
+  ['Divya Sharma', 'Hyderabad', 4.8, 144, 30000, ['Housewarming', 'Birthday']],
+  ['Arjun Menon', 'Bengaluru', 4.6, 59, 19000, ['Portrait', 'Corporate']],
+  ['Kavya Reddy', 'Tirupati', 4.9, 108, 25000, ['Baby Shower', 'Engagement']],
+].map(([name, city, rating, reviewsCount, pricePerDay, specialties], i) => ({
+  id: `demo-${i + 1}`, name, city, state: '', rating, reviewsCount, pricePerDay,
+  image: `https://picsum.photos/seed/capturemoments${i + 1}/900/675`,
+  specialties, verified: i % 4 !== 3, responseTime: 'within a few hours',
+  bookedDates: [], demo: true,
+}));
 
-function esc(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const state = {
+  user: store.get('cm_user', null),
+  token: store.get('cm_token', ''),
+  cities: [],            // [{name, count}]
+  events: [],
+  stats: null,
+  photographers: [],     // current grid result
+  allPhotographers: [],  // unfiltered cache (suggestions / compare / admin)
+  filters: { q: '', city: '', event: '', maxBudget: 0, sort: 'rating', favsOnly: false },
+  favourites: new Set(store.get('cm_favs', [])),
+  compare: new Set(store.get('cm_compare', [])),
+  recent: store.get('cm_recent', []),   // [{id,name,city,image,rating}]
+  myBookings: [],
+  profile: null,         // photographer currently open
+  demoMode: false,
+  gridRequestId: 0,      // guards against out-of-order filter responses
+};
+
+/* Normalise a photographer from any reasonable API shape. */
+function normalisePhotographer(p) {
+  if (!p || typeof p !== 'object') return null;
+  return {
+    ...p,
+    id: p.id ?? p._id ?? '',
+    name: p.name || 'Photographer',
+    city: p.city || '',
+    state: p.state || '',
+    rating: Number(p.rating) || 0,
+    reviewsCount: Number(p.reviewsCount ?? p.reviews_count ?? p.reviewCount) || 0,
+    pricePerDay: Number(p.pricePerDay ?? p.basePrice ?? p.price) || 0,
+    image: p.image || p.photo || p.avatar || '',
+    specialties: Array.isArray(p.specialties) ? p.specialties : [],
+    verified: Boolean(p.verified),
+    responseTime: p.responseTime || '',
+    bookedDates: Array.isArray(p.bookedDates) ? p.bookedDates.map(String) : [],
+  };
 }
+const normaliseStatus = (s) => String(s || 'WAITING').toUpperCase().replace(/[\s-]+/g, '_');
+const STATUS_LABEL = {
+  WAITING: 'Waiting for assignment', WAITING_LIST: 'Waiting for assignment',
+  ASSIGNED: 'Photographer assigned', CONFIRMED: 'Confirmed',
+  COMPLETED: 'Completed', CANCELLED: 'Cancelled',
+};
 
-function formatINR(num) {
-  return `₹${Number(num || 0).toLocaleString('en-IN')}`;
+/* ── 3. Theme ─────────────────────────────────────────────────────────── */
+function applyTheme(theme, announce = false) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('cm_theme', theme); } catch { /* ignore */ }
+  const btn = $('#themeToggle');
+  btn.setAttribute('aria-pressed', String(theme === 'dark'));
+  btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'dark' ? '#141210' : '#FAF7F2');
+  if (announce) toast(theme === 'dark' ? 'Dark mode on. Easy on the eyes.' : 'Light mode on.', 'info');
 }
-
-function formatDateReadable(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
+function initTheme() {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  $('#themeToggle').addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
   });
 }
 
-function toast(message, type = 'info') {
-  const stack = document.getElementById('toastStack');
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = message;
-  stack.appendChild(el);
-  setTimeout(() => {
-    el.remove();
-  }, 4200);
-}
-
-async function api(path, options = {}) {
-  const headers = { ...(options.headers || {}) };
-  if (options.body && !(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
+/* ── 4. API client + toasts ───────────────────────────────────────────── */
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers });
+  } catch {
+    throw new Error('Could not reach the server. Check your connection and try again.');
   }
-  if (state.token) {
-    headers.Authorization = `Bearer ${state.token}`;
-  }
-  const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || data.message || `Something went wrong (${res.status}).`);
     err.status = res.status;
-    err.data = data;
+    if (res.status === 401 && state.token) setUser(null, ''); // stale session
     throw err;
   }
   return data;
 }
+const apiPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
-/* ==================== ROUTING & NAVIGATION ==================== */
-function navigateTo(view, pushHash = true) {
-  state.activeView = view;
-  if (pushHash && window.location.hash !== `#${view}`) {
-    window.location.hash = `#${view}`;
+function toast(message, kind = 'success') {
+  const stack = $('#toastStack');
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  const icon = kind === 'error' ? ICON.x : kind === 'info' ? ICON.bell : ICON.check;
+  el.innerHTML = `<span class="toast-icon" aria-hidden="true">${icon}</span><span>${esc(message)}</span>`;
+  stack.appendChild(el);
+  while (stack.children.length > 3) stack.firstChild.remove();
+  setTimeout(() => {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 280);
+  }, 4200);
+}
+
+/* Button loading state that always restores the original label. */
+async function withLoading(btn, label, fn) {
+  if (!btn) return fn();
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${esc(label)}`;
+  try { return await fn(); }
+  finally { btn.disabled = false; btn.innerHTML = original; }
+}
+
+/* ── 5. Motion: reveal-on-scroll + animated counters ──────────────────── */
+let revealObserver = null;
+function observeReveals(root = document) {
+  if (!('IntersectionObserver' in window) || reducedMotion()) {
+    $$('.reveal', root).forEach((el) => el.classList.add('in'));
+    return;
   }
-  document.querySelectorAll('.view-section').forEach((sec) => sec.classList.add('hidden'));
-  const target = document.getElementById(`view-${view}`);
-  if (target) target.classList.remove('hidden');
+  revealObserver ??= new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' });
+  $$('.reveal:not(.in)', root).forEach((el) => revealObserver.observe(el));
+}
 
-  document.querySelectorAll('.nav-link').forEach((link) => {
-    link.classList.toggle('active', link.dataset.nav === view);
+function animateCounter(el, target, decimals = 0) {
+  const end = Number(target) || 0;
+  if (reducedMotion() || end === 0) {
+    el.textContent = end.toFixed(decimals);
+    return;
+  }
+  const duration = 1300;
+  const start = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 4); // easeOutQuart — fast, then settles
+    const value = end * eased;
+    el.textContent = decimals ? value.toFixed(decimals) : numIN(Math.round(value));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function renderHeroStats() {
+  const stats = state.stats || {};
+  const values = {
+    photographers: stats.photographers ?? 12,
+    cities: stats.cities ?? 9,
+    events: stats.events ?? 10,
+    avgRating: stats.avgRating ?? 4.8,
+    bookingsCompleted: stats.bookingsCompleted ?? 0,
+  };
+  $$('#heroStats .counter').forEach((el) => {
+    const key = el.dataset.counter;
+    animateCounter(el, values[key], Number(el.dataset.decimals) || 0);
+  });
+}
+
+/* Broken-image safety net: swap in a seeded placeholder, never a broken icon. */
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img.tagName === 'IMG' && !img.dataset.fellBack) {
+    img.dataset.fellBack = '1';
+    img.src = `https://picsum.photos/seed/${encodeURIComponent(img.alt || 'capturemoments')}/900/675`;
+  }
+}, true);
+
+/* ── 6. Header, nav, user menu, session UI ────────────────────────────── */
+function initHeader() {
+  const header = $('#siteHeader');
+  const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  const nav = $('#mainNav');
+  const toggle = $('#navToggle');
+  const closeNav = () => {
+    nav.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open menu');
+  };
+  toggle.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  });
+  $$('#mainNav a').forEach((a) => a.addEventListener('click', closeNav));
+  document.addEventListener('click', (e) => {
+    if (nav.classList.contains('open') && !nav.contains(e.target) && !toggle.contains(e.target)) closeNav();
   });
 
-  // Close mobile drawer
-  document.getElementById('navCollapse')?.classList.remove('open');
-  document.getElementById('mobileMenuBtn')?.setAttribute('aria-expanded', 'false');
-
-  if (view === 'bookings') {
-    loadMyBookings();
-  } else if (view === 'admin') {
-    loadAdminPortal();
+  /* Highlight the nav link for the section in view. */
+  if ('IntersectionObserver' in window) {
+    const spy = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        $$('#mainNav a').forEach((a) =>
+          a.classList.toggle('active', a.getAttribute('href') === `#${entry.target.id}`));
+      });
+    }, { rootMargin: '-38% 0px -55% 0px' });
+    ['photographers', 'cities', 'how', 'bookingsSection', 'adminSection']
+      .forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
   }
+
+  /* User menu */
+  const chip = $('#userChip');
+  const menu = $('#userMenu');
+  const closeMenu = () => { menu.classList.add('hidden'); chip.setAttribute('aria-expanded', 'false'); };
+  chip.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !willOpen);
+    chip.setAttribute('aria-expanded', String(willOpen));
+  });
+  document.addEventListener('click', (e) => {
+    if (!menu.classList.contains('hidden') && !menu.contains(e.target)) closeMenu();
+  });
+  $$('#userMenu a').forEach((a) => a.addEventListener('click', closeMenu));
+  $('#signOutBtn').addEventListener('click', () => {
+    closeMenu();
+    setUser(null, '');
+    toast('Signed out. See you soon.', 'info');
+  });
+  $('#authBtn').addEventListener('click', () => openAuth());
+  $('#footerYear').textContent = new Date().getFullYear();
 }
 
-function handleHashChange() {
-  const hash = (window.location.hash || '#explore').replace(/^#/, '');
-  if (hash.startsWith('photographer/')) {
-    const id = hash.split('/')[1];
-    navigateTo('explore', false);
-    if (id) openPhotographerProfile(id);
-    return;
-  }
-  if (hash === 'bookings' || hash === 'admin' || hash === 'explore') {
-    navigateTo(hash, false);
-  } else {
-    navigateTo('explore', false);
-  }
+function setUser(user, token) {
+  state.user = user || null;
+  state.token = token || '';
+  if (state.user) { store.set('cm_user', state.user); store.set('cm_token', state.token); }
+  else { store.remove('cm_user'); store.remove('cm_token'); state.myBookings = []; }
+  renderAuthUI();
 }
 
-/* ==================== AUTHENTICATION ==================== */
-async function restoreSession() {
-  if (!state.token) {
-    state.user = null;
-    updateAuthHeader();
-    return;
+function renderAuthUI() {
+  const logged = Boolean(state.user);
+  const isAdmin = logged && String(state.user.role).toUpperCase() === 'ADMIN';
+  $('#authBtn').classList.toggle('hidden', logged);
+  $('#userMenuWrap').classList.toggle('hidden', !logged);
+  $('#navBookings').classList.toggle('hidden', !logged);
+  $('#navAdmin').classList.toggle('hidden', !isAdmin);
+  $('#userMenuAdmin').classList.toggle('hidden', !isAdmin);
+  $('#bookingsSection').classList.toggle('hidden', !logged);
+  $('#adminSection').classList.toggle('hidden', !isAdmin);
+  if (logged) {
+    $('#userAvatar').textContent = initials(state.user.name);
+    $('#userChipName').textContent = firstName(state.user.name) + (isAdmin ? ' · Admin' : '');
+    $('#userMenuName').textContent = state.user.name || '';
+    $('#userMenuEmail').textContent = state.user.email || '';
+    loadBookings();
+    if (isAdmin) loadAdmin();
   }
+  observeReveals();
+}
+
+/* Verify a restored session against the API; silently drop it if stale. */
+async function verifySession() {
+  if (!state.token) return;
   try {
     const data = await api('/api/auth/me');
-    state.user = data.user;
-    state.favourites = data.favourites || [];
-    updateAuthHeader();
-    refreshBookingsBadge();
-  } catch {
-    state.token = '';
-    state.user = null;
-    localStorage.removeItem('cm_token');
-    updateAuthHeader();
-  }
+    const user = data.user || data;
+    if (user && user.email) setUser(user, state.token);
+  } catch { /* api() already cleared a 401 session; offline keeps local UI */ }
 }
 
-function updateAuthHeader() {
-  const slot = document.getElementById('authHeaderSlot');
-  const favPill = document.getElementById('favCountPill');
-  const favBtn = document.getElementById('favFilterBtn');
-  const isAdmin = Boolean(state.user && state.user.role === 'admin');
-
-  document.getElementById('adminNavLink')?.classList.toggle('hidden', !isAdmin);
-  document.getElementById('adminFooterLink')?.classList.toggle('hidden', !isAdmin);
-
-  favPill.textContent = state.favourites.length;
-  favBtn.classList.toggle('active', state.favOnly);
-
-  if (!state.user) {
-    slot.innerHTML = `<button class="btn btn-gold btn-sm" id="openAuthBtn" type="button">Sign In / Sign Up</button>`;
-    document.getElementById('openAuthBtn').addEventListener('click', () => openAuthModal('login'));
-    document.getElementById('myBookingsBadge').classList.add('hidden');
-    return;
-  }
-
-  let displayName = state.user.name.trim();
-  if (isAdmin) {
-    const cleaned = displayName.replace(/\badmin\b/gi, '').trim();
-    displayName = cleaned || 'Manager';
-  } else {
-    displayName = displayName.split(' ')[0];
-  }
-
-  slot.innerHTML = `
-    <div class="user-chip">
-      <span class="user-name-text" title="${esc(state.user.name)}">${esc(displayName)}</span>
-      <span class="user-role-tag">${esc(state.user.role)}</span>
-      <button class="btn btn-outline-ivory btn-sm" id="logoutBtn" type="button">Sign Out</button>
-    </div>
-  `;
-  document.getElementById('logoutBtn').addEventListener('click', logoutUser);
-}
-
-function logoutUser() {
-  state.token = '';
-  state.user = null;
-  state.myBookings = [];
-  state.adminOverview = null;
-  localStorage.removeItem('cm_token');
-  state.favourites = JSON.parse(localStorage.getItem('cm_guest_favs') || '[]');
-  updateAuthHeader();
-  loadPhotographers();
-  if (state.activeView === 'bookings') renderMyBookings();
-  if (state.activeView === 'admin') loadAdminPortal();
-  toast('Signed out successfully.');
-}
-
-async function refreshBookingsBadge() {
-  if (!state.user) return;
+/* ── 7. Meta, hero search, suggestions, cities ────────────────────────── */
+async function loadMeta() {
   try {
-    const data = await api('/api/bookings/my');
-    state.myBookings = data.bookings || [];
-    const activeCount = state.myBookings.filter((b) => b.status !== 'CANCELLED').length;
-    const badge = document.getElementById('myBookingsBadge');
-    badge.textContent = activeCount;
-    badge.classList.toggle('hidden', activeCount === 0);
+    const meta = await api('/api/meta');
+    const rawCities = Array.isArray(meta.cities) ? meta.cities : [];
+    state.cities = rawCities.map((c) => (typeof c === 'string'
+      ? { name: c, count: null }
+      : { name: c.name, count: c.count ?? null })).filter((c) => c.name);
+    state.events = Array.isArray(meta.events) && meta.events.length ? meta.events : FALLBACK_EVENTS;
+    state.stats = meta.stats || null;
+    if (!state.cities.length) throw new Error('empty meta');
   } catch {
-    // ignore background badge failure
+    state.demoMode = true;
+    state.cities = FALLBACK_CITIES.map((name) => ({
+      name, count: FALLBACK_PHOTOGRAPHERS.filter((p) => p.city === name).length,
+    }));
+    state.events = FALLBACK_EVENTS;
+    state.stats = { photographers: 12, cities: 9, events: 10, avgRating: 4.8, bookingsCompleted: 0 };
   }
+  fillSelect($('#hsCity'), state.cities.map((c) => c.name));
+  fillSelect($('#fCity'), state.cities.map((c) => c.name));
+  fillSelect($('#hsEvent'), state.events);
+  fillSelect($('#fEvent'), state.events);
+  renderCityChips();
+  renderCityGrid();
+  renderHeroStats();
+}
+function fillSelect(select, values) {
+  values.forEach((value) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = value;
+    select.appendChild(opt);
+  });
 }
 
-function openAuthModal(defaultTab = 'login', hint = '') {
-  const modal = document.getElementById('authModal');
-  const body = document.getElementById('authModalBody');
-  modal.classList.remove('hidden');
+function renderCityChips() {
+  const wrap = $('#cityChips');
+  const chip = (name, count, active) => `
+    <button type="button" class="chip ${active ? 'active' : ''}" data-city="${esc(name)}"
+            aria-pressed="${active}">${esc(name || 'All cities')}${
+      count !== null && count !== undefined ? `<small>${numIN(count)}</small>` : ''}</button>`;
+  wrap.innerHTML = chip('', null, !state.filters.city)
+    + state.cities.map((c) => chip(c.name, c.count, state.filters.city === c.name)).join('');
+  $$('.chip', wrap).forEach((el) => el.addEventListener('click', () => {
+    setFilter('city', el.dataset.city);
+    scrollToPhotographers();
+  }));
+}
 
-  const renderTab = (tab) => {
-    body.innerHTML = `
-      <h2 id="authModalTitle" style="margin-bottom:6px;color:var(--maroon-deep);">
-        ${tab === 'login' ? 'Welcome Back' : 'Create Your Account'}
-      </h2>
-      <p style="margin:0 0 14px;color:var(--text-muted);font-size:0.9rem;">
-        ${hint ? esc(hint) : 'Sign in to submit bookings, save favourites, and track photographer assignment.'}
-      </p>
-      <div class="auth-tabs">
-        <button type="button" class="auth-tab ${tab === 'login' ? 'active' : ''}" data-auth-tab="login">Sign In</button>
-        <button type="button" class="auth-tab ${tab === 'signup' ? 'active' : ''}" data-auth-tab="signup">Sign Up</button>
+const CITY_BLURB = {
+  Tirupati: 'Temple mornings, golden evenings',
+  Hyderabad: 'Pearl-city celebrations',
+  Bengaluru: 'Garden-city gatherings',
+  Chennai: 'Coastal light, classic frames',
+  Mumbai: 'City energy, cinematic frames',
+  Jaipur: 'Pink-city colour stories',
+  Udaipur: 'Lakeside romance',
+  Kochi: 'Backwater calm, honest portraits',
+  Goa: 'Sun, sand and celebration',
+};
+function renderCityGrid() {
+  $('#cityGrid').innerHTML = state.cities.map((c, i) => `
+    <button type="button" class="city-tile reveal" style="transition-delay:${Math.min(i, 8) * 55}ms"
+            data-city-tile="${esc(c.name)}" aria-label="Browse photographers in ${esc(c.name)}">
+      <span class="city-arrow" aria-hidden="true">${ICON.arrowUR}</span>
+      <span class="city-name">${esc(c.name)}</span>
+      <span class="city-meta">${esc(CITY_BLURB[c.name] || 'Photographers near you')}${
+        c.count !== null && c.count !== undefined
+          ? ` · ${plural(c.count, 'photographer')}` : ''}</span>
+    </button>`).join('');
+  $$('[data-city-tile]').forEach((el) => el.addEventListener('click', () => {
+    setFilter('city', el.dataset.cityTile);
+    scrollToPhotographers();
+  }));
+  observeReveals();
+}
+
+function scrollToPhotographers() {
+  $('#photographers').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+/* Search suggestions: photographers + cities + styles, keyboard friendly. */
+function suggestionItems(query) {
+  const q = query.trim().toLowerCase();
+  if (q.length < 1) return [];
+  const items = [];
+  state.allPhotographers
+    .filter((p) => p.name.toLowerCase().includes(q) || p.city.toLowerCase().includes(q))
+    .slice(0, 4)
+    .forEach((p) => items.push({
+      kind: 'Photographer', label: p.name,
+      sub: `${p.city} · ★ ${Number(p.rating).toFixed(1)} · ${inr(p.pricePerDay)}/day`,
+      image: p.image, action: () => openProfile(p.id),
+    }));
+  state.cities.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 3)
+    .forEach((c) => items.push({
+      kind: 'City', label: c.name,
+      sub: c.count != null ? plural(c.count, 'photographer') : 'Browse photographers',
+      action: () => { setFilter('city', c.name); scrollToPhotographers(); },
+    }));
+  state.events.filter((e) => e.toLowerCase().includes(q)).slice(0, 3)
+    .forEach((e) => items.push({
+      kind: 'Event', label: e, sub: 'Photographers for this event',
+      action: () => { setFilter('event', e); scrollToPhotographers(); },
+    }));
+  return items.slice(0, 7);
+}
+
+function attachSuggestions(input, box) {
+  let items = [];
+  let activeIndex = -1;
+  const close = () => {
+    box.classList.add('hidden');
+    input.setAttribute('aria-expanded', 'false');
+    activeIndex = -1;
+  };
+  const render = () => {
+    items = suggestionItems(input.value);
+    if (!input.value.trim()) { close(); return; }
+    box.innerHTML = items.length
+      ? items.map((item, i) => `
+          <button type="button" class="suggestion ${i === activeIndex ? 'active' : ''}"
+                  role="option" aria-selected="${i === activeIndex}" data-sug="${i}">
+            ${item.image ? `<img src="${safeUrl(item.image)}" alt="" loading="lazy">` : ''}
+            <span class="sug-main"><strong>${esc(item.label)}</strong><small>${esc(item.sub)}</small></span>
+            <span class="sug-kind">${esc(item.kind)}</span>
+          </button>`).join('')
+      : '<p class="suggestions-empty">No matches yet — press Enter to search anyway.</p>';
+    box.classList.remove('hidden');
+    input.setAttribute('aria-expanded', 'true');
+    $$('[data-sug]', box).forEach((el) => el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      items[Number(el.dataset.sug)]?.action();
+      close();
+    }));
+  };
+  input.addEventListener('input', debounce(render, 140));
+  input.addEventListener('focus', render);
+  input.addEventListener('blur', () => setTimeout(close, 160));
+  input.addEventListener('keydown', (e) => {
+    if (box.classList.contains('hidden')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIndex = e.key === 'ArrowDown'
+        ? Math.min(items.length - 1, activeIndex + 1)
+        : Math.max(-1, activeIndex - 1);
+      render();
+    } else if (e.key === 'Enter' && activeIndex >= 0 && items[activeIndex]) {
+      e.preventDefault();
+      items[activeIndex].action();
+      close();
+    } else if (e.key === 'Escape') close();
+  });
+}
+
+function initHeroSearch() {
+  const dateInput = $('#hsDate');
+  dateInput.min = minBookingISO();
+  attachSuggestions($('#hsQuery'), $('#hsSuggestions'));
+  $('#heroSearch').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.filters.q = $('#hsQuery').value.trim();
+    state.filters.city = $('#hsCity').value;
+    state.filters.event = $('#hsEvent').value;
+    if (dateInput.value) state.preferredDate = dateInput.value;
+    syncFilterUI();
+    loadPhotographers();
+    scrollToPhotographers();
+    if (dateInput.value) {
+      toast(`Showing photographers — ${fmtDate(dateInput.value)} will be pre-filled when you book.`, 'info');
+    }
+  });
+}
+
+/* ── 8. Filters + photographer grid ───────────────────────────────────── */
+const BUDGET_MAX = 90000;
+
+function setFilter(key, value) {
+  state.filters[key] = value;
+  syncFilterUI();
+  loadPhotographers();
+}
+function syncFilterUI() {
+  const f = state.filters;
+  $('#fSearch').value = f.q;
+  $('#fCity').value = f.city;
+  $('#fEvent').value = f.event;
+  $('#fSort').value = f.sort;
+  const slider = $('#fBudget');
+  slider.value = f.maxBudget || BUDGET_MAX;
+  paintBudgetSlider();
+  $('#fFavs').setAttribute('aria-pressed', String(f.favsOnly));
+  renderCityChips();
+  renderActivePills();
+}
+function paintBudgetSlider() {
+  const slider = $('#fBudget');
+  const value = Number(slider.value);
+  const pct = ((value - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
+  slider.style.setProperty('--fill', `${pct}%`);
+  $('#fBudgetOut').textContent = value >= BUDGET_MAX ? 'Any' : `up to ${inr(value)}/day`;
+}
+function clearFilters() {
+  state.filters = { q: '', city: '', event: '', maxBudget: 0, sort: 'rating', favsOnly: false };
+  $('#hsQuery').value = ''; $('#hsCity').value = ''; $('#hsEvent').value = '';
+  syncFilterUI();
+  loadPhotographers();
+}
+
+function renderActivePills() {
+  const f = state.filters;
+  const pills = [];
+  if (f.q) pills.push({ key: 'q', label: `“${f.q}”` });
+  if (f.city) pills.push({ key: 'city', label: f.city });
+  if (f.event) pills.push({ key: 'event', label: f.event });
+  if (f.maxBudget) pills.push({ key: 'maxBudget', label: `Under ${inr(f.maxBudget)}/day` });
+  if (f.favsOnly) pills.push({ key: 'favsOnly', label: 'Favourites only' });
+  const wrap = $('#activePills');
+  wrap.classList.toggle('hidden', pills.length === 0);
+  wrap.innerHTML = pills.length
+    ? `<span class="pills-label">Filters</span>` + pills.map((p) => `
+        <span class="pill">${esc(p.label)}
+          <button type="button" data-clear-pill="${p.key}" aria-label="Remove filter ${esc(p.label)}">×</button>
+        </span>`).join('')
+    : '';
+  $$('[data-clear-pill]', wrap).forEach((btn) => btn.addEventListener('click', () => {
+    const key = btn.dataset.clearPill;
+    setFilter(key, key === 'favsOnly' ? false : key === 'maxBudget' ? 0 : '');
+  }));
+}
+
+function initFilters() {
+  attachSuggestions($('#fSearch'), $('#fSuggestions'));
+  $('#fSearch').addEventListener('input', debounce((e) => {
+    state.filters.q = e.target.value.trim();
+    renderActivePills();
+    loadPhotographers();
+  }, 320));
+  $('#fCity').addEventListener('change', (e) => setFilter('city', e.target.value));
+  $('#fEvent').addEventListener('change', (e) => setFilter('event', e.target.value));
+  $('#fSort').addEventListener('change', (e) => setFilter('sort', e.target.value));
+  const slider = $('#fBudget');
+  slider.addEventListener('input', paintBudgetSlider);
+  slider.addEventListener('change', () => {
+    const value = Number(slider.value);
+    setFilter('maxBudget', value >= BUDGET_MAX ? 0 : value);
+  });
+  $('#fFavs').addEventListener('click', () => {
+    if (!state.filters.favsOnly && state.favourites.size === 0) {
+      toast('No favourites yet — tap the heart on any photographer.', 'info');
+      return;
+    }
+    setFilter('favsOnly', !state.filters.favsOnly);
+  });
+  $('#fReset').addEventListener('click', clearFilters);
+  $('#gridEmptyReset').addEventListener('click', clearFilters);
+  paintBudgetSlider();
+}
+
+function skeletonGrid(count = 6) {
+  return Array.from({ length: count }, () => `
+    <div class="skeleton-card" aria-hidden="true">
+      <div class="shimmer skeleton-img"></div>
+      <div class="skeleton-body">
+        <div class="shimmer skeleton-line w60"></div>
+        <div class="shimmer skeleton-line w40"></div>
+        <div class="shimmer skeleton-line w80"></div>
       </div>
-      <form id="authForm" class="form-stack">
-        ${
-          tab === 'signup'
-            ? `
-          <div class="field">
-            <label for="authName">Full Name</label>
-            <input id="authName" required placeholder="e.g. Priya Sharma" />
+    </div>`).join('');
+}
+
+/* Client-side filtering — used for favourites-only and demo mode. */
+function filterLocally(list) {
+  const f = state.filters;
+  let out = list.filter((p) => {
+    if (f.city && p.city !== f.city) return false;
+    if (f.event && !p.specialties.includes(f.event)) return false;
+    if (f.maxBudget && p.pricePerDay > f.maxBudget) return false;
+    if (f.favsOnly && !state.favourites.has(String(p.id))) return false;
+    if (f.q) {
+      const hay = `${p.name} ${p.city} ${p.specialties.join(' ')}`.toLowerCase();
+      if (!hay.includes(f.q.toLowerCase())) return false;
+    }
+    return true;
+  });
+  const by = {
+    rating: (a, b) => b.rating - a.rating || b.reviewsCount - a.reviewsCount,
+    reviews: (a, b) => b.reviewsCount - a.reviewsCount,
+    priceAsc: (a, b) => a.pricePerDay - b.pricePerDay,
+    priceDesc: (a, b) => b.pricePerDay - a.pricePerDay,
+  };
+  out = out.sort(by[f.sort] || by.rating);
+  return out;
+}
+
+async function loadPhotographers({ keepScroll = false } = {}) {
+  const grid = $('#photoGrid');
+  const requestId = ++state.gridRequestId;
+  grid.setAttribute('aria-busy', 'true');
+  if (!keepScroll) grid.innerHTML = skeletonGrid();
+  $('#gridEmpty').classList.add('hidden');
+
+  const f = state.filters;
+  let list = null;
+  if (!state.demoMode) {
+    const params = new URLSearchParams();
+    if (f.q) params.set('q', f.q);
+    if (f.city) params.set('city', f.city);
+    if (f.event) params.set('event', f.event);
+    if (f.maxBudget) params.set('maxBudget', String(f.maxBudget));
+    params.set('sort', f.sort);
+    try {
+      const data = await api(`/api/photographers?${params}`);
+      list = (data.photographers || []).map(normalisePhotographer).filter(Boolean);
+      if (!state.allPhotographers.length && !f.q && !f.city && !f.event && !f.maxBudget) {
+        state.allPhotographers = list;
+      }
+    } catch (err) {
+      if (requestId !== state.gridRequestId) return;
+      state.demoMode = true;
+      toast('Backend unreachable — showing demo photographers so you can explore the design.', 'info');
+    }
+  }
+  if (requestId !== state.gridRequestId) return; // a newer filter won
+  if (list === null) {
+    if (!state.allPhotographers.length) state.allPhotographers = FALLBACK_PHOTOGRAPHERS;
+    list = filterLocally(state.allPhotographers);
+  } else if (f.favsOnly) {
+    list = list.filter((p) => state.favourites.has(String(p.id)));
+  }
+  /* Keep the unfiltered cache warm for suggestions/compare/admin. */
+  list.forEach((p) => {
+    if (!state.allPhotographers.some((x) => String(x.id) === String(p.id))) {
+      state.allPhotographers.push(p);
+    }
+  });
+  state.photographers = list;
+  renderGrid(list);
+  syncCompareUI(); // persisted compare picks resolve once people exist
+  grid.setAttribute('aria-busy', 'false');
+}
+
+function cardHTML(p, index) {
+  const id = String(p.id);
+  const isFav = state.favourites.has(id);
+  const inCompare = state.compare.has(id);
+  return `
+  <article class="card reveal" style="transition-delay:${Math.min(index, 8) * 55}ms"
+           data-card="${esc(id)}">
+    <div class="card-img">
+      <img loading="lazy" src="${safeUrl(p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
+      <button type="button" class="card-compare" data-compare="${esc(id)}"
+              aria-pressed="${inCompare}" aria-label="${inCompare ? 'Remove' : 'Add'} ${esc(p.name)} ${inCompare ? 'from' : 'to'} comparison">
+        <span class="compare-box" aria-hidden="true">${inCompare ? ICON.check : ''}</span>Compare
+      </button>
+      <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(id)}"
+              aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
+      <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic</small></span>
+    </div>
+    <div class="card-body">
+      <div class="card-top">
+        <h3>${esc(p.name)}</h3>
+        <span class="badge ${p.verified ? '' : 'rising'}">${p.verified ? `${ICON.check} Verified` : 'Rising talent'}</span>
+      </div>
+      <p class="card-meta">
+        <span class="meta-item">${ICON.pin}${esc(placeLabel(p.city, p.state))}</span>
+        <span class="meta-item"><span class="rating-star" aria-hidden="true">★</span>
+          <span class="rating-num">${Number(p.rating).toFixed(1)}</span>
+          (${plural(p.reviewsCount, 'verified rating')})</span>
+      </p>
+      <div class="tags">${p.specialties.slice(0, 3).map((s) => `<span class="tag">${esc(s)}</span>`).join('')}</div>
+      <div class="card-foot">
+        <span class="card-response"><span class="dot-live" aria-hidden="true"></span>
+          ${p.responseTime ? `Responds ${esc(p.responseTime)}` : 'Responds quickly'}</span>
+        <button type="button" class="btn btn-soft btn-sm card-view-btn" data-view="${esc(id)}" aria-label="View and book ${esc(p.name)}">View &amp; book</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderGrid(list) {
+  const grid = $('#photoGrid');
+  const f = state.filters;
+  const where = f.city ? ` in ${f.city}` : ' across India';
+  $('#resultCount').textContent = list.length
+    ? `Showing ${plural(list.length, 'photographer')}${where}`
+    : '';
+  $('#gridEmpty').classList.toggle('hidden', list.length > 0);
+  grid.setAttribute('aria-hidden', list.length ? 'false' : 'true');
+  grid.innerHTML = list.map(cardHTML).join('');
+  $$('[data-card]', grid).forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fav],[data-compare]')) return;
+      openProfile(card.dataset.card);
+    });
+    card.querySelector('[data-view]')?.addEventListener('click', (e) => {
+      e.stopPropagation(); openProfile(card.dataset.card);
+    });
+  });
+  $$('[data-fav]', grid).forEach((btn) =>
+    btn.addEventListener('click', () => toggleFavourite(btn.dataset.fav)));
+  $$('[data-compare]', grid).forEach((btn) =>
+    btn.addEventListener('click', () => toggleCompare(btn.dataset.compare)));
+  observeReveals(grid);
+}
+
+/* Favourites — persisted, synced everywhere the heart appears. */
+function toggleFavourite(id) {
+  id = String(id);
+  const nowFav = !state.favourites.has(id);
+  if (nowFav) state.favourites.add(id); else state.favourites.delete(id);
+  store.set('cm_favs', [...state.favourites]);
+  $$(`[data-fav="${CSS.escape(id)}"]`).forEach((btn) => {
+    btn.classList.toggle('is-fav', nowFav);
+    btn.setAttribute('aria-pressed', String(nowFav));
+  });
+  const person = state.allPhotographers.find((p) => String(p.id) === id);
+  toast(nowFav
+    ? `${person ? firstName(person.name) : 'Photographer'} saved to favourites.`
+    : 'Removed from favourites.', 'info');
+  if (state.filters.favsOnly) loadPhotographers({ keepScroll: true });
+}
+
+/* Recently viewed strip */
+function pushRecent(p) {
+  state.recent = [
+    { id: String(p.id), name: p.name, city: p.city, image: p.image, rating: p.rating },
+    ...state.recent.filter((r) => String(r.id) !== String(p.id)),
+  ].slice(0, 8);
+  store.set('cm_recent', state.recent);
+  renderRecent();
+}
+function renderRecent() {
+  const section = $('#recentSection');
+  section.classList.toggle('hidden', state.recent.length === 0);
+  $('#recentStrip').innerHTML = state.recent.map((r) => `
+    <button type="button" class="recent-card" data-recent="${esc(r.id)}"
+            aria-label="View ${esc(r.name)} again">
+      <img src="${safeUrl(r.image)}" alt="" loading="lazy">
+      <span><strong>${esc(r.name)}</strong>
+      <small>${esc(r.city)} · ★ ${Number(r.rating).toFixed(1)}</small></span>
+    </button>`).join('');
+  $$('[data-recent]').forEach((el) =>
+    el.addEventListener('click', () => openProfile(el.dataset.recent)));
+}
+function initRecent() {
+  $('#recentClear').addEventListener('click', () => {
+    state.recent = [];
+    store.remove('cm_recent');
+    renderRecent();
+  });
+  renderRecent();
+}
+
+/* ── 9. Compare (drawer + side-by-side modal) ─────────────────────────── */
+function toggleCompare(id) {
+  id = String(id);
+  if (state.compare.has(id)) state.compare.delete(id);
+  else {
+    if (state.compare.size >= 3) {
+      toast('You can compare up to 3 photographers. Remove one first.', 'info');
+      return;
+    }
+    state.compare.add(id);
+  }
+  store.set('cm_compare', [...state.compare]);
+  syncCompareUI();
+}
+function comparePhotographers() {
+  return [...state.compare]
+    .map((id) => state.allPhotographers.find((p) => String(p.id) === id)
+      || state.photographers.find((p) => String(p.id) === id))
+    .filter(Boolean);
+}
+function syncCompareUI() {
+  $$('[data-compare]').forEach((btn) => {
+    const on = state.compare.has(String(btn.dataset.compare));
+    btn.setAttribute('aria-pressed', String(on));
+    const box = btn.querySelector('.compare-box');
+    if (box) box.innerHTML = on ? ICON.check : '';
+  });
+  const people = comparePhotographers();
+  const drawer = $('#compareDrawer');
+  drawer.classList.toggle('hidden', people.length === 0);
+  if (!people.length) return;
+  $('#compareThumbs').innerHTML = people
+    .map((p) => `<img src="${safeUrl(p.image)}" alt="${esc(p.name)}">`).join('');
+  $('#compareDrawerText').innerHTML =
+    `${plural(people.length, 'photographer')} selected` +
+    `<small>${people.length < 2 ? 'Pick at least one more to compare.' : 'Ready when you are.'}</small>`;
+  $('#compareOpen').disabled = people.length < 2;
+}
+function initCompare() {
+  $('#compareClear').addEventListener('click', () => {
+    state.compare.clear();
+    store.remove('cm_compare');
+    syncCompareUI();
+  });
+  $('#compareOpen').addEventListener('click', openCompare);
+  $('#compareBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'compareBackdrop') closeModal('compareBackdrop');
+  });
+  syncCompareUI();
+}
+
+async function openCompare() {
+  const people = comparePhotographers();
+  if (people.length < 2) return;
+  /* Enrich with package data where the API provides it. */
+  const enriched = await Promise.all(people.map(async (p) => {
+    if (p.packages?.length || state.demoMode) return p;
+    try {
+      const data = await api(`/api/photographers/${encodeURIComponent(p.id)}`);
+      return { ...p, ...normalisePhotographer(data.photographer || data) };
+    } catch { return p; }
+  }));
+  const bestPrice = Math.min(...enriched.map((p) => p.pricePerDay || Infinity));
+  const bestRating = Math.max(...enriched.map((p) => p.rating || 0));
+  const bestReviews = Math.max(...enriched.map((p) => p.reviewsCount || 0));
+  const cell = (value, isBest) => `<td class="${isBest ? 'compare-best' : ''}">${value}</td>`;
+  const packageSummary = (p) => (Array.isArray(p.packages) && p.packages.length
+    ? p.packages.map((pkg) => `${esc(pkg.tier)} · ${inr(pkg.pricePerDay)}/day`).join('<br>')
+    : `${inr(p.pricePerDay)}/day onwards`);
+
+  $('#compareModal').innerHTML = `
+    <div class="modal-close-row">
+      <div><h2>Compare photographers</h2>
+      <p class="muted" style="margin-top:6px">Side by side, so the choice feels easy.</p></div>
+      <button type="button" class="icon-btn" data-close-compare aria-label="Close comparison">${ICON.x}</button>
+    </div>
+    <div class="compare-table-wrap">
+      <table class="compare-table">
+        <thead><tr><th scope="col"><span class="sr-only">Detail</span></th>
+          ${enriched.map((p) => `
+            <th scope="col"><div class="compare-person">
+              <img src="${safeUrl(p.image)}" alt="${esc(p.name)}">
+              <strong>${esc(p.name)}</strong>
+              <small>${esc(p.city)}${p.verified ? ' · Verified' : ''}</small><br>
+              <button type="button" class="compare-remove" data-compare-remove="${esc(p.id)}">Remove</button>
+            </div></th>`).join('')}
+        </tr></thead>
+        <tbody>
+          <tr><th scope="row">Price / day</th>
+            ${enriched.map((p) => cell(inr(p.pricePerDay), p.pricePerDay === bestPrice)).join('')}</tr>
+          <tr><th scope="row">Rating</th>
+            ${enriched.map((p) => cell(`★ ${Number(p.rating).toFixed(1)}`, p.rating === bestRating)).join('')}</tr>
+          <tr><th scope="row">Reviews</th>
+            ${enriched.map((p) => cell(numIN(p.reviewsCount), p.reviewsCount === bestReviews)).join('')}</tr>
+          <tr><th scope="row">Experience</th>
+            ${enriched.map((p) => cell(esc(
+              [p.years ? `${p.years} years` : '', p.eventsShot ? `${numIN(p.eventsShot)}+ events` : '']
+                .filter(Boolean).join(' · ') || '—'))).join('')}</tr>
+          <tr><th scope="row">Responds</th>
+            ${enriched.map((p) => cell(esc(p.responseTime || 'Quickly'))).join('')}</tr>
+          <tr><th scope="row">Specialties</th>
+            ${enriched.map((p) => `<td><span class="compare-tags">${
+              p.specialties.map((s) => `<span class="tag">${esc(s)}</span>`).join('') || '—'
+            }</span></td>`).join('')}</tr>
+          <tr><th scope="row">Packages</th>
+            ${enriched.map((p) => `<td>${packageSummary(p)}</td>`).join('')}</tr>
+          <tr><th scope="row"><span class="sr-only">Book</span></th>
+            ${enriched.map((p) => `<td><button type="button" class="btn btn-primary btn-sm"
+              data-compare-book="${esc(p.id)}">View &amp; book</button></td>`).join('')}</tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="compare-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-compare-clear-all>Clear comparison</button>
+      <button type="button" class="btn btn-soft btn-sm" data-close-compare>Keep browsing</button>
+    </div>`;
+  openModal('compareBackdrop');
+  $$('[data-close-compare]').forEach((b) =>
+    b.addEventListener('click', () => closeModal('compareBackdrop')));
+  $$('[data-compare-remove]').forEach((b) => b.addEventListener('click', () => {
+    toggleCompare(b.dataset.compareRemove);
+    if (comparePhotographers().length < 2) closeModal('compareBackdrop');
+    else openCompare();
+  }));
+  $('[data-compare-clear-all]').addEventListener('click', () => {
+    state.compare.clear(); store.remove('cm_compare'); syncCompareUI();
+    closeModal('compareBackdrop');
+  });
+  $$('[data-compare-book]').forEach((b) => b.addEventListener('click', () => {
+    closeModal('compareBackdrop');
+    openProfile(b.dataset.compareBook);
+  }));
+}
+
+/* ── 10. Modal plumbing (shared) ──────────────────────────────────────── */
+let lastFocusedBeforeModal = null;
+function openModal(backdropId) {
+  const backdrop = document.getElementById(backdropId);
+  lastFocusedBeforeModal = document.activeElement;
+  backdrop.classList.remove('hidden', 'closing');
+  document.body.style.overflow = 'hidden';
+  const focusable = backdrop.querySelector(
+    'button:not([disabled]),input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])');
+  setTimeout(() => focusable?.focus({ preventScroll: true }), 60);
+}
+function closeModal(backdropId) {
+  const backdrop = document.getElementById(backdropId);
+  if (backdrop.classList.contains('hidden')) return;
+  backdrop.classList.add('closing');
+  setTimeout(() => {
+    backdrop.classList.add('hidden');
+    backdrop.classList.remove('closing');
+    if (!$$('.modal-backdrop:not(.hidden)').length && $('#lightbox').classList.contains('hidden')) {
+      document.body.style.overflow = '';
+    }
+    lastFocusedBeforeModal?.focus?.({ preventScroll: true });
+  }, reducedMotion() ? 0 : 200);
+}
+function anyModalOpen() {
+  return $$('.modal-backdrop:not(.hidden)').length > 0
+    || !$('#lightbox').classList.contains('hidden');
+}
+
+/* ── 11. Photographer profile ─────────────────────────────────────────── */
+function defaultPackages(p) {
+  const base = p.pricePerDay || 25000;
+  return [
+    { tier: 'Essential', pricePerDay: base, hours: 6, editedPhotos: 150, deliveryDays: 10,
+      features: ['1 photographer', '6 hours coverage', '150 edited photos', 'Online gallery'] },
+    { tier: 'Signature', pricePerDay: Math.round(base * 1.45 / 500) * 500, hours: 10,
+      editedPhotos: 350, deliveryDays: 7,
+      features: ['2 photographers', '10 hours coverage', '350 edited photos', 'Premium album', 'Online gallery'] },
+    { tier: 'Grand', pricePerDay: Math.round(base * 2.1 / 500) * 500, hours: 14,
+      editedPhotos: 600, deliveryDays: 5,
+      features: ['2 photographers + assistant', 'Full-day coverage', '600 edited photos', 'Premium album + prints', 'Priority delivery'] },
+  ];
+}
+function normalisePackages(p) {
+  const raw = Array.isArray(p.packages) && p.packages.length ? p.packages : defaultPackages(p);
+  return raw.map((pkg) => ({
+    tier: pkg.tier || pkg.name || 'Package',
+    pricePerDay: Number(pkg.pricePerDay ?? pkg.price) || p.pricePerDay || 0,
+    hours: pkg.hours ?? null,
+    editedPhotos: pkg.editedPhotos ?? null,
+    deliveryDays: pkg.deliveryDays ?? null,
+    features: Array.isArray(pkg.features) ? pkg.features : [],
+  }));
+}
+function normalisePortfolio(p) {
+  const raw = Array.isArray(p.portfolio) ? p.portfolio : [];
+  const items = raw.map((item) => (typeof item === 'string'
+    ? { url: item, caption: `${p.name} · ${p.city}` }
+    : {
+        url: item.url || item.image || '',
+        caption: item.caption || [item.event, item.city].filter(Boolean).join(' · ')
+          || `${p.name} · ${p.city}`,
+      })).filter((item) => item.url);
+  if (!items.length && p.image) items.push({ url: p.image, caption: `${p.name} · ${p.city}` });
+  return items;
+}
+function normaliseReviews(p, data) {
+  const raw = data.reviews || p.reviews || [];
+  return (Array.isArray(raw) ? raw : []).map((r) => ({
+    authorName: r.authorName || r.name || r.customerName || 'Verified customer',
+    rating: Number(r.rating) || 0,
+    comment: r.comment || r.text || '',
+    eventType: r.eventType || '',
+    createdAt: r.createdAt || r.date || '',
+  }));
+}
+function ratingDistribution(p, reviews) {
+  const raw = p.ratingDistribution;
+  if (raw && typeof raw === 'object') {
+    return [5, 4, 3, 2, 1].map((star) => ({
+      star, count: Number(raw[star] ?? raw[String(star)] ?? raw[`${star}star`]) || 0,
+    }));
+  }
+  /* Estimate a believable spread from the average when the API omits it. */
+  const total = Math.max(p.reviewsCount, reviews.length, 1);
+  const avg = Math.min(5, Math.max(1, p.rating || 4.5));
+  const weights = [5, 4, 3, 2, 1].map((star) => Math.exp(-Math.pow(star - avg, 2) / 0.9));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return [5, 4, 3, 2, 1].map((star, i) => ({
+    star, count: Math.round((weights[i] / sum) * total),
+  }));
+}
+
+/* Can this user review this photographer? Only with a confirmed/completed
+   booking of theirs — checked against My Bookings, never assumed. */
+async function checkReviewEligibility(photographer) {
+  if (!state.user) return { eligible: false, reason: 'signin' };
+  try {
+    if (!state.myBookings.length) await loadBookings({ silent: true });
+  } catch { /* fall through to locked note */ }
+  const mine = state.myBookings.filter((b) =>
+    String(b.photographerId ?? '') === String(photographer.id)
+    || (b.photographerName && b.photographerName === photographer.name));
+  const eligible = mine.some((b) =>
+    ['CONFIRMED', 'COMPLETED', 'ASSIGNED'].includes(normaliseStatus(b.status)));
+  return { eligible, reason: eligible ? '' : 'nobooking' };
+}
+
+async function openProfile(id) {
+  const modal = $('#profileModal');
+  modal.innerHTML = `
+    <div class="profile-head"><h2>Loading profile…</h2>
+      <button type="button" class="icon-btn" data-profile-close aria-label="Close profile">${ICON.x}</button></div>
+    <div class="profile-layout"><div class="profile-main">
+      <div class="shimmer" style="aspect-ratio:16/10;border-radius:var(--r-2xl)"></div>
+      <div class="shimmer skeleton-line w80"></div>
+      <div class="shimmer skeleton-line w60"></div>
+    </div><div class="shimmer" style="height:420px;border-radius:var(--r-2xl)"></div></div>`;
+  openModal('profileBackdrop');
+  $('[data-profile-close]', modal).addEventListener('click', closeProfile);
+
+  let p = null;
+  let reviews = [];
+  if (!state.demoMode) {
+    try {
+      const data = await api(`/api/photographers/${encodeURIComponent(id)}`);
+      p = normalisePhotographer(data.photographer || data);
+      if (p) reviews = normaliseReviews(p, data);
+    } catch (err) {
+      if (err.status === 404) { closeProfile(); toast('That photographer could not be found.', 'error'); return; }
+    }
+  }
+  if (!p) {
+    const cached = state.allPhotographers.find((x) => String(x.id) === String(id));
+    if (!cached) { closeProfile(); toast('Could not load that profile. Please try again.', 'error'); return; }
+    p = { ...cached };
+  }
+  p.packages = normalisePackages(p);
+  p.portfolio = normalisePortfolio(p);
+  state.profile = p;
+  pushRecent(p);
+  history.replaceState(null, '', `#ph-${encodeURIComponent(p.id)}`);
+  const eligibility = await checkReviewEligibility(p);
+  renderProfile(p, reviews, eligibility);
+}
+function closeProfile() {
+  closeModal('profileBackdrop');
+  state.profile = null;
+  if (location.hash.startsWith('#ph-')) history.replaceState(null, '', '#photographers');
+}
+
+function renderProfile(p, reviews, eligibility) {
+  const modal = $('#profileModal');
+  const isFav = state.favourites.has(String(p.id));
+  const distribution = ratingDistribution(p, reviews);
+  const distTotal = Math.max(1, distribution.reduce((a, d) => a + d.count, 0));
+  const visibleReviews = 3;
+
+  modal.innerHTML = `
+  <div class="profile-head">
+    <div>
+      <h2>${esc(p.name)}
+        <span class="badge ${p.verified ? '' : 'rising'}">${p.verified ? `${ICON.check} Verified` : 'Rising talent'}</span>
+      </h2>
+      <p class="profile-head-meta">
+        <span>${ICON.pin} ${esc(placeLabel(p.city, p.state))}</span>
+        <span><span class="rating-star" aria-hidden="true">★</span> ${Number(p.rating).toFixed(1)} (${plural(p.reviewsCount, 'verified rating')})</span>
+        ${p.years ? `<span>${numIN(p.years)} years behind the camera</span>` : ''}
+        ${p.eventsShot ? `<span>${numIN(p.eventsShot)}+ events shot</span>` : ''}
+        ${p.responseTime ? `<span>Responds ${esc(p.responseTime)}</span>` : ''}
+      </p>
+    </div>
+    <div class="profile-head-actions">
+      <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(p.id)}"
+              aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
+      <button type="button" class="icon-btn" data-profile-close aria-label="Close profile">${ICON.x}</button>
+    </div>
+  </div>
+
+  <div class="profile-layout">
+    <div class="profile-main">
+      <section class="profile-block" aria-label="About ${esc(p.name)}">
+        <div class="profile-hero" data-lightbox-open="0" tabindex="0" role="button"
+             aria-label="Open photo gallery">
+          <img src="${safeUrl(p.portfolio[0]?.url || p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
+        </div>
+        <h3 style="margin-top:28px">About ${esc(firstName(p.name))}</h3>
+        <p class="profile-bio">${esc(p.bio ||
+          `${p.name} photographs ${p.specialties.join(', ').toLowerCase() || 'celebrations'} across ${p.city} with a calm, candid eye — present for the big moments, invisible for the quiet ones.`)}</p>
+        <div class="tags" style="margin-top:16px">${p.specialties.map((s) => `<span class="tag">${esc(s)}</span>`).join('')}</div>
+        <div class="fact-grid">
+          <div class="fact"><small>Based in</small><strong>${esc(placeLabel(p.city, p.state))}</strong></div>
+          <div class="fact"><small>Languages</small><strong>${esc(
+            Array.isArray(p.languages) ? p.languages.join(', ') : (p.languages || 'English, Hindi'))}</strong></div>
+          <div class="fact"><small>Equipment</small><strong>${esc(
+            Array.isArray(p.equipment) ? p.equipment.join(' · ') : (p.equipment || 'Full-frame mirrorless kit'))}</strong></div>
+          <div class="fact"><small>Responds</small><strong>${esc(p.responseTime || 'Within a few hours')}</strong></div>
+        </div>
+      </section>
+
+      <section class="profile-block" aria-label="Portfolio">
+        <h3>Portfolio</h3>
+        <div class="portfolio">
+          ${p.portfolio.map((item, i) => `
+            <figure data-lightbox-open="${i}" tabindex="0" role="button"
+                    aria-label="View photo: ${esc(item.caption)}">
+              <img loading="lazy" src="${safeUrl(item.url)}" alt="${esc(item.caption)}">
+              <figcaption>${esc(item.caption)}</figcaption>
+            </figure>`).join('')}
+        </div>
+      </section>
+
+      <section class="profile-block" aria-label="Packages">
+        <h3>Packages</h3>
+        <div class="packages" id="packageGrid">
+          ${p.packages.map((pkg) => `
+            <div class="pkg" data-tier="${esc(pkg.tier)}">
+              <span class="pkg-check" aria-hidden="true">${ICON.check}</span>
+              <span class="pkg-tier">${esc(pkg.tier)}</span>
+              <p class="pkg-price price">${inr(pkg.pricePerDay)} <small>/ day</small></p>
+              <div class="pkg-specs">
+                ${pkg.hours ? `<span>${numIN(pkg.hours)} hrs</span>` : ''}
+                ${pkg.editedPhotos ? `<span>${numIN(pkg.editedPhotos)} edited photos</span>` : ''}
+                ${pkg.deliveryDays ? `<span>${numIN(pkg.deliveryDays)}-day delivery</span>` : ''}
+              </div>
+              <ul>${pkg.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+              <button type="button" class="btn btn-ghost w-full" data-choose-tier="${esc(pkg.tier)}" aria-pressed="false" aria-label="Choose ${esc(pkg.tier)} package, ${inr(pkg.pricePerDay)} per day">Choose ${esc(pkg.tier)}</button>
+            </div>`).join('')}
+        </div>
+      </section>
+
+      <section class="profile-block" aria-label="Availability">
+        <h3>Availability</h3>
+        <p class="muted" style="margin:-6px 0 16px">Pick your start date — booked days are crossed out.</p>
+        <div class="calendar" id="calendar"></div>
+      </section>
+
+      <section class="profile-block" aria-label="Reviews">
+        <h3>Reviews</h3>
+        <div class="review-summary">
+          <div class="review-score">
+            <span class="big">${Number(p.rating).toFixed(1)}</span>
+            <div class="stars" aria-hidden="true">${starsHTML(p.rating)}</div>
+            <small>${plural(p.reviewsCount, 'verified rating')} · ${plural(reviews.length, 'written review')} shown</small>
           </div>
-          <div class="field">
-            <label for="authPhone">Phone Number</label>
-            <input id="authPhone" required placeholder="+91 98765 43210" />
+          <div class="distribution" aria-label="Rating distribution">
+            ${distribution.map((d) => `
+              <div class="dist-row">
+                <span class="dist-label">${d.star}★</span>
+                <span class="dist-bar"><span class="dist-fill" data-dist-fill="${Math.round((d.count / distTotal) * 100)}"></span></span>
+                <span class="dist-count">${numIN(d.count)}</span>
+              </div>`).join('')}
           </div>
-        `
-            : ''
+        </div>
+        <div id="reviewsList">
+          ${reviews.length ? reviews.slice(0, visibleReviews).map(reviewHTML).join('')
+            : '<p class="muted">No written reviews yet — the rating above is from verified bookings.</p>'}
+        </div>
+        ${reviews.length > visibleReviews
+          ? `<button type="button" class="btn btn-ghost" id="reviewsSeeAll">See all ${numIN(reviews.length)} written reviews</button>` : ''}
+        <div id="reviewFormWrap" style="margin-top:22px">${reviewFormHTML(p, eligibility)}</div>
+      </section>
+    </div>
+
+    <aside>
+      <form class="booking-card" id="bookingForm" novalidate aria-label="Book ${esc(p.name)}">
+        <h3>Book ${esc(firstName(p.name))}</h3>
+        <p class="booking-sub">Send a request — we confirm your photographer and date first.</p>
+        <div class="step-indicator" aria-hidden="true">
+          <span class="step-dot done" data-step-dot="1"><span class="dot">1</span>Details</span>
+          <span class="step-line" data-step-line></span>
+          <span class="step-dot" data-step-dot="2"><span class="dot">2</span>Confirm</span>
+        </div>
+        <div class="form-stack">
+          <label for="bkPackage">Package</label>
+          <select id="bkPackage">${p.packages.map((pkg) =>
+            `<option value="${esc(pkg.tier)}">${esc(pkg.tier)} — ${inr(pkg.pricePerDay)}/day</option>`).join('')}</select>
+
+          <label for="bkEvent">Event type</label>
+          <select id="bkEvent">${state.events.map((e) =>
+            `<option ${e === p.specialties[0] ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
+
+          <label for="bkCity">Event city</label>
+          <select id="bkCity">${state.cities.map((c) =>
+            `<option ${c.name === p.city ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+
+          <label for="bkDate">Start date</label>
+          <input type="date" id="bkDate" min="${minBookingISO()}" required>
+          <p class="field-hint">Bookings need at least one day's notice — earliest start is tomorrow.</p>
+          <p class="field-error" id="bkDateError"></p>
+
+          <label id="bkDaysLabel">How many days?</label>
+          <div class="stepper" role="group" aria-labelledby="bkDaysLabel">
+            <button type="button" id="bkDaysMinus" aria-label="One day fewer">−</button>
+            <output id="bkDaysOut">1 <small>day</small></output>
+            <button type="button" id="bkDaysPlus" aria-label="One day more">+</button>
+          </div>
+
+          <label for="bkVenue">Venue</label>
+          <input type="text" id="bkVenue" placeholder="e.g. Lakeside Lawns, ${esc(p.city)}" autocomplete="off">
+
+          <label for="bkName">Your name</label>
+          <input type="text" id="bkName" placeholder="Full name" autocomplete="name"
+                 value="${esc(state.user?.name || '')}">
+          <p class="field-error" id="bkNameError"></p>
+
+          <label for="bkMobile">Mobile number</label>
+          <input type="tel" id="bkMobile" placeholder="10-digit mobile" autocomplete="tel"
+                 inputmode="numeric" maxlength="13">
+          <p class="field-error" id="bkMobileError"></p>
+
+          <label for="bkNotes">Notes <span class="muted">(optional)</span></label>
+          <textarea id="bkNotes" rows="2" placeholder="Timing, drone, album wishes…"></textarea>
+        </div>
+
+        <div class="price-breakdown" id="bkSummary" aria-live="polite"></div>
+        <div id="bkMsg"></div>
+        <button type="submit" class="btn btn-primary btn-lg w-full" id="bkSubmit" style="margin-top:18px">
+          Request booking
+        </button>
+        <p class="booking-trust">${ICON.shield}<span>No payment now. The advance is due only after
+          ${esc(firstName(p.name))} is assigned and your date is confirmed.</span></p>
+      </form>
+    </aside>
+  </div>`;
+
+  modal.scrollTop = 0;
+  wireProfile(p, reviews, eligibility);
+  /* Animate distribution bars once painted. */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$('[data-dist-fill]', modal).forEach((bar) => { bar.style.width = `${bar.dataset.distFill}%`; });
+  }));
+}
+
+function reviewHTML(r) {
+  return `
+  <article class="review">
+    <div class="review-head">
+      <span class="review-avatar" aria-hidden="true">${esc(initials(r.authorName))}</span>
+      <span><strong>${esc(r.authorName)}</strong>
+      <small>${esc([r.eventType, r.createdAt ? fmtDate(r.createdAt) : ''].filter(Boolean).join(' · '))}</small></span>
+      <span class="badge">${ICON.check} Verified booking</span>
+      <span class="review-stars" role="img" aria-label="Rated ${r.rating} out of 5">${starsHTML(r.rating)}</span>
+    </div>
+    <p>${esc(r.comment)}</p>
+  </article>`;
+}
+
+/* The review form exists ONLY for eligible customers. Everyone else gets a
+   calm explanation — never a disabled form, never pre-selected stars. */
+function reviewFormHTML(p, eligibility) {
+  if (!eligibility.eligible) {
+    return `
+    <div class="review-locked">
+      ${ICON.lock}
+      <p><strong>Reviews open after a confirmed booking.</strong><br>
+      ${eligibility.reason === 'signin'
+        ? `Sign in with the account you booked with, and once your booking with ${esc(firstName(p.name))} is confirmed you can share your experience here.`
+        : `Once a booking with ${esc(firstName(p.name))} is confirmed on your account, you can share your experience here — so every review stays trustworthy.`}</p>
+    </div>`;
+  }
+  return `
+  <form class="review" id="reviewForm" novalidate>
+    <h3 style="font-size:var(--text-lg)">Your review</h3>
+    <p class="muted" style="font-size:var(--text-sm);margin-top:4px">From your confirmed booking with ${esc(firstName(p.name))}.</p>
+    <div class="star-row" id="starRow" role="radiogroup" aria-label="Your rating">
+      ${[1, 2, 3, 4, 5].map((n) => `
+        <button type="button" data-star="${n}" role="radio" aria-checked="false"
+                aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}
+    </div>
+    <p class="star-hint" id="starHint">Tap a star to rate</p>
+    <div class="form-stack">
+      <label for="revEvent">Event type</label>
+      <select id="revEvent">${state.events.map((e) => `<option>${esc(e)}</option>`).join('')}</select>
+      <label for="revComment">Your experience</label>
+      <textarea id="revComment" rows="3" required placeholder="What stood out about the shoot?"></textarea>
+      <p class="field-error" id="revError"></p>
+    </div>
+    <button type="submit" class="btn btn-primary" id="revSubmit" style="margin-top:16px">Publish review</button>
+  </form>`;
+}
+
+/* Profile interactions: packages, calendar, price, submit, reviews. */
+function wireProfile(p, reviews, eligibility) {
+  const modal = $('#profileModal');
+  $$('[data-profile-close]', modal).forEach((b) => b.addEventListener('click', closeProfile));
+  $(`[data-fav="${CSS.escape(String(p.id))}"]`, modal)
+    ?.addEventListener('click', () => toggleFavourite(p.id));
+
+  /* Gallery → lightbox */
+  $$('[data-lightbox-open]', modal).forEach((el) => {
+    const open = () => openLightbox(p.portfolio, Number(el.dataset.lightboxOpen));
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  });
+
+  /* See-all reviews */
+  $('#reviewsSeeAll')?.addEventListener('click', (e) => {
+    $('#reviewsList').innerHTML = reviews.map(reviewHTML).join('');
+    e.currentTarget.remove();
+  });
+
+  /* Booking state */
+  const booking = {
+    tier: p.packages[0].tier, // Basic = the advertised from-price on cards
+    days: 1,
+    date: state.preferredDate || '',
+  };
+  const dateInput = $('#bkDate');
+  if (booking.date && booking.date >= minBookingISO() && !p.bookedDates.includes(booking.date)) dateInput.value = booking.date;
+  else booking.date = '';
+
+  const currentPackage = () => p.packages.find((pkg) => pkg.tier === booking.tier) || p.packages[0];
+
+  function renderSummary() {
+    const pkg = currentPackage();
+    const total = pkg.pricePerDay * booking.days;
+    const advance = Math.round(total * 0.2);
+    $('#bkSummary').innerHTML = `
+      <div class="pay-note"><strong>Pay ₹0 now.</strong> The 20% advance (${inr(advance)})
+        is due only after ${esc(firstName(p.name))} is assigned and your date is confirmed.</div>
+      <div class="summary-row"><span>${esc(pkg.tier)} ${inr(pkg.pricePerDay)}/day × ${booking.days} day${booking.days > 1 ? 's' : ''}</span>
+        <span>${inr(total)}</span></div>
+      <div class="summary-row zero-now"><span>Due now</span><span>₹0</span></div>
+      <div class="summary-row"><span>Advance after assignment (20%)</span><span>${inr(advance)}</span></div>
+      <div class="summary-row total"><span>Balance later</span><span>${inr(total - advance)}</span></div>`;
+    /* Step indicator: details → confirm once date+name+mobile look valid. */
+    const ready = Boolean(dateInput.value && $('#bkName').value.trim()
+      && $('#bkMobile').value.replace(/\D/g, '').length >= 10);
+    $('[data-step-dot="2"]', modal)?.classList.toggle('done', ready);
+    $('[data-step-line]', modal)?.classList.toggle('done', ready);
+  }
+
+  function selectTier(tier) {
+    booking.tier = tier;
+    $('#bkPackage').value = tier;
+    $$('#packageGrid .pkg', modal).forEach((el) => {
+      const on = el.dataset.tier === tier;
+      el.classList.toggle('selected', on);
+      const btn = el.querySelector('[data-choose-tier]');
+      btn.setAttribute('aria-pressed', String(on));
+      btn.className = `btn w-full ${on ? 'btn-primary' : 'btn-ghost'}`;
+      btn.textContent = on ? 'Selected' : `Choose ${el.dataset.tier}`;
+    });
+    renderSummary();
+  }
+  $$('#packageGrid .pkg', modal).forEach((el) => {
+    el.addEventListener('click', () => selectTier(el.dataset.tier));
+  });
+  $('#bkPackage').addEventListener('change', (e) => selectTier(e.target.value));
+
+  /* Days stepper */
+  const paintDays = () => {
+    $('#bkDaysOut').innerHTML = `${booking.days} <small>day${booking.days > 1 ? 's' : ''}</small>`;
+    renderSummary();
+    renderCalendar();
+  };
+  $('#bkDaysMinus').addEventListener('click', () => {
+    booking.days = Math.max(1, booking.days - 1); paintDays();
+  });
+  $('#bkDaysPlus').addEventListener('click', () => {
+    booking.days = Math.min(14, booking.days + 1); paintDays();
+  });
+
+  /* Availability calendar */
+  let calCursor = (() => {
+    const base = booking.date ? new Date(booking.date + 'T00:00:00') : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  })();
+  function renderCalendar() {
+    const year = calCursor.getFullYear();
+    const month = calCursor.getMonth();
+    const firstDow = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = todayISO();
+    const thisMonth = new Date(); thisMonth.setDate(1); thisMonth.setHours(0, 0, 0, 0);
+    const rangeEnd = booking.date ? addDaysISO(booking.date, booking.days - 1) : '';
+    let cells = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+      .map((d) => `<span class="cal-dow">${d}</span>`).join('');
+    cells += '<span class="cal-day empty"></span>'.repeat(firstDow);
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = isoDate(new Date(year, month, day));
+      const booked = p.bookedDates.includes(iso);
+      const past = iso <= today; // same-day not bookable (lead time)
+      const selected = iso === booking.date;
+      const inRange = booking.date && iso > booking.date && iso <= rangeEnd;
+      const classes = ['cal-day', booked ? 'booked' : '', past ? 'past' : '',
+        iso === today ? 'today' : '', selected ? 'selected' : '', inRange ? 'in-range' : '']
+        .filter(Boolean).join(' ');
+      cells += (booked || past)
+        ? `<span class="${classes}" aria-label="${fmtDate(iso)} ${booked ? 'booked' : iso === today ? 'today, too soon to book' : 'past'}">${day}</span>`
+        : `<button type="button" class="${classes}" data-cal-day="${iso}"
+             aria-pressed="${selected}" aria-label="Select ${fmtDate(iso)}">${day}</button>`;
+    }
+    $('#calendar').innerHTML = `
+      <div class="cal-head">
+        <strong>${calCursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</strong>
+        <span class="cal-nav">
+          <button type="button" id="calPrev" aria-label="Previous month"
+            ${calCursor <= thisMonth ? 'disabled' : ''}>${ICON.chevL}</button>
+          <button type="button" id="calNext" aria-label="Next month">${ICON.chevR}</button>
+        </span>
+      </div>
+      <div class="cal-grid">${cells}</div>
+      <div class="cal-legend">
+        <span><span class="cal-swatch sel"></span>Your start date</span>
+        <span><span class="cal-swatch booked-sw"></span>Booked</span>
+        <span><span class="cal-swatch range-sw"></span>Your days</span>
+        <span><span class="cal-swatch today-sw"></span>Today (too soon)</span>
+      </div>`;
+    $('#calPrev')?.addEventListener('click', () => {
+      calCursor = new Date(year, month - 1, 1); renderCalendar();
+    });
+    $('#calNext')?.addEventListener('click', () => {
+      calCursor = new Date(year, month + 1, 1); renderCalendar();
+    });
+    $$('[data-cal-day]').forEach((btn) => btn.addEventListener('click', () => {
+      booking.date = btn.dataset.calDay;
+      dateInput.value = booking.date;
+      clearFieldError(dateInput, $('#bkDateError'));
+      renderCalendar();
+      renderSummary();
+    }));
+  }
+
+  dateInput.addEventListener('change', () => {
+    booking.date = dateInput.value;
+    if (booking.date) {
+      const d = new Date(booking.date + 'T00:00:00');
+      calCursor = new Date(d.getFullYear(), d.getMonth(), 1);
+    }
+    renderCalendar();
+    renderSummary();
+  });
+  ['bkName', 'bkMobile'].forEach((id) =>
+    document.getElementById(id).addEventListener('input', renderSummary));
+
+  selectTier(booking.tier);
+  renderCalendar();
+  renderSummary();
+
+  /* Booking submit with inline validation */
+  $('#bookingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('#bkName').value.trim();
+    const mobile = $('#bkMobile').value.replace(/[\s-]/g, '');
+    let valid = true;
+    if (!dateInput.value) {
+      showFieldError(dateInput, $('#bkDateError'), 'Please pick your event date.');
+      valid = false;
+    } else if (dateInput.value < minBookingISO()) {
+      showFieldError(dateInput, $('#bkDateError'),
+        'Please choose tomorrow or later — photographers need at least one day\'s notice.');
+      valid = false;
+    } else if (p.bookedDates.includes(dateInput.value)) {
+      showFieldError(dateInput, $('#bkDateError'),
+        `${firstName(p.name)} is already booked that day — please choose another date.`);
+      valid = false;
+    } else clearFieldError(dateInput, $('#bkDateError'));
+    if (name.length < 2) {
+      showFieldError($('#bkName'), $('#bkNameError'), 'Please tell us your name.');
+      valid = false;
+    } else clearFieldError($('#bkName'), $('#bkNameError'));
+    if (!/^(\+91)?[6-9]\d{9}$/.test(mobile)) {
+      showFieldError($('#bkMobile'), $('#bkMobileError'),
+        'Enter a valid 10-digit Indian mobile number.');
+      valid = false;
+    } else clearFieldError($('#bkMobile'), $('#bkMobileError'));
+    if (!valid) {
+      modal.querySelector('.invalid')?.focus();
+      return;
+    }
+    if (!state.user) {
+      toast('Sign in to send this booking request — your details stay filled in.', 'info');
+      openAuth('Sign in to request this booking. Nothing is due until your date is confirmed.');
+      return;
+    }
+    const submitBtn = $('#bkSubmit');
+    await withLoading(submitBtn, 'Sending request…', async () => {
+      try {
+        const data = await apiPost('/api/bookings', {
+          photographerId: p.id,
+          packageTier: booking.tier,
+          eventType: $('#bkEvent').value,
+          city: $('#bkCity').value,
+          startDate: dateInput.value,
+          days: booking.days,
+          venue: $('#bkVenue').value.trim(),
+          notes: $('#bkNotes').value.trim(),
+          name, mobile,
+        });
+        const b = data.booking || data;
+        $('#bkMsg').innerHTML = `
+          <div class="alert alert-success" role="status">
+            <strong>Request received.</strong> Booking ID <strong>${esc(b.id || '')}</strong> —
+            you're on the waiting list while we assign ${esc(firstName(p.name))} and confirm your date.
+            <br>Total ${inr(b.totalPrice)} · <strong>₹0 due now</strong> ·
+            ${inr(b.advanceAmount)} advance after assignment.
+          </div>`;
+        toast(`Booking request sent · ${b.id || ''}`);
+        loadBookings({ silent: true });
+      } catch (err) {
+        $('#bkMsg').innerHTML =
+          `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
+      }
+    });
+  });
+
+  /* Review submit (only wired when the form exists = eligible) */
+  const reviewForm = $('#reviewForm');
+  if (reviewForm) {
+    let rating = 0;
+    const hints = ['', 'Not for me', 'Okay', 'Good', 'Great', 'Unforgettable'];
+    $$('#starRow [data-star]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rating = Number(btn.dataset.star);
+        $$('#starRow [data-star]').forEach((b) => {
+          const on = Number(b.dataset.star) <= rating;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-checked', String(Number(b.dataset.star) === rating));
+        });
+        $('#starHint').textContent = `${rating} of 5 — ${hints[rating]}`;
+      });
+    });
+    reviewForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const comment = $('#revComment').value.trim();
+      const errorEl = $('#revError');
+      if (!rating) { showFieldError($('#revComment'), errorEl, 'Please choose a star rating first.'); return; }
+      if (comment.length < 4) {
+        showFieldError($('#revComment'), errorEl, 'Tell us a little about the shoot.');
+        return;
+      }
+      clearFieldError($('#revComment'), errorEl);
+      await withLoading($('#revSubmit'), 'Publishing…', async () => {
+        try {
+          await apiPost(`/api/photographers/${encodeURIComponent(p.id)}/reviews`, {
+            rating, eventType: $('#revEvent').value, comment,
+          });
+          toast('Review published. Thank you for keeping ratings honest!');
+          openProfile(p.id);
+        } catch (err) {
+          errorEl.textContent = err.status === 403
+            ? 'Reviews open after a confirmed booking with this photographer.'
+            : err.message;
+          errorEl.classList.add('show');
         }
-        <div class="field">
-          <label for="authEmail">Email Address</label>
-          <input id="authEmail" type="email" required placeholder="you@example.com" />
+      });
+    });
+  }
+}
+function showFieldError(input, errorEl, message) {
+  input?.classList.add('invalid');
+  if (errorEl) { errorEl.textContent = message; errorEl.classList.add('show'); }
+}
+function clearFieldError(input, errorEl) {
+  input?.classList.remove('invalid');
+  if (errorEl) { errorEl.textContent = ''; errorEl.classList.remove('show'); }
+}
+
+/* ── 12. Lightbox (keyboard ←/→/Esc, captions, counter) ───────────────── */
+const lightboxState = { items: [], index: 0 };
+function openLightbox(items, index = 0) {
+  lightboxState.items = items;
+  lightboxState.index = index;
+  paintLightbox();
+  $('#lightbox').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('#lightboxClose').focus({ preventScroll: true });
+}
+function paintLightbox() {
+  const { items, index } = lightboxState;
+  const item = items[index];
+  if (!item) return;
+  const img = $('#lightboxImg');
+  img.src = item.url;
+  img.alt = item.caption || '';
+  $('#lightboxCap').textContent = item.caption || '';
+  $('#lightboxCount').textContent = `${index + 1} / ${items.length}`;
+  $('#lightboxPrev').style.visibility = items.length > 1 ? 'visible' : 'hidden';
+  $('#lightboxNext').style.visibility = items.length > 1 ? 'visible' : 'hidden';
+}
+function stepLightbox(delta) {
+  const n = lightboxState.items.length;
+  if (!n) return;
+  lightboxState.index = (lightboxState.index + delta + n) % n;
+  paintLightbox();
+}
+function closeLightbox() {
+  $('#lightbox').classList.add('hidden');
+  if (!$$('.modal-backdrop:not(.hidden)').length) document.body.style.overflow = '';
+}
+function initLightbox() {
+  $('#lightboxClose').addEventListener('click', closeLightbox);
+  $('#lightboxPrev').addEventListener('click', () => stepLightbox(-1));
+  $('#lightboxNext').addEventListener('click', () => stepLightbox(1));
+  $('#lightbox').addEventListener('click', (e) => {
+    if (e.target.id === 'lightbox') closeLightbox();
+  });
+  /* Touch swipe */
+  let touchX = null;
+  const box = $('#lightbox');
+  box.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 48) stepLightbox(dx < 0 ? 1 : -1);
+    touchX = null;
+  }, { passive: true });
+}
+
+/* ── 13. Auth modal (login / register tabs) ───────────────────────────── */
+function openAuth(note = '', startMode = 'login') {
+  let mode = startMode;
+  const modal = $('#authModal');
+  const render = () => {
+    modal.innerHTML = `
+      <div class="modal-close-row">
+        <div>
+          <h2>${mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+          <p class="muted" style="margin-top:6px">${esc(note ||
+            (mode === 'login'
+              ? 'Sign in to track bookings and review your photographers.'
+              : 'One account for bookings, favourites and reviews.'))}</p>
         </div>
-        <div class="field">
-          <label for="authPassword">Password</label>
-          <input id="authPassword" type="password" minlength="6" required placeholder="Minimum 6 characters" />
-        </div>
-        <div id="authErrorBox" class="availability-alert busy hidden"></div>
-        <button type="submit" class="btn btn-maroon btn-lg">
-          ${tab === 'login' ? 'Sign In' : 'Create Account'}
+        <button type="button" class="icon-btn" id="authClose" aria-label="Close sign in">${ICON.x}</button>
+      </div>
+      <div class="auth-tabs" role="tablist" aria-label="Sign in or create account">
+        <button type="button" class="auth-tab" role="tab" data-auth-mode="login"
+                aria-selected="${mode === 'login'}">Sign in</button>
+        <button type="button" class="auth-tab" role="tab" data-auth-mode="register"
+                aria-selected="${mode === 'register'}">Create account</button>
+      </div>
+      <form class="form-stack" id="authForm" novalidate>
+        ${mode === 'register' ? `
+          <label for="auName">Your name</label>
+          <input type="text" id="auName" autocomplete="name" placeholder="Full name" required>
+          <p class="field-error" id="auNameError"></p>` : ''}
+        <label for="auEmail">Email</label>
+        <input type="email" id="auEmail" autocomplete="email" placeholder="you@example.com" required>
+        <p class="field-error" id="auEmailError"></p>
+        <label for="auPass">Password</label>
+        <input type="password" id="auPass" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"
+               placeholder="${mode === 'login' ? 'Your password' : '6+ characters'}" required>
+        <p class="field-error" id="auPassError"></p>
+        <div id="auMsg"></div>
+        <button type="submit" class="btn btn-primary btn-lg w-full" id="auSubmit" style="margin-top:20px">
+          ${mode === 'login' ? 'Sign in' : 'Create account'}
         </button>
       </form>
-      <div id="firstAdminSetupHint" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle);text-align:center;font-size:0.84rem;">
-        <span style="color:var(--text-muted);">First time running CaptureMoments?</span>
-        <button type="button" class="btn btn-text" id="goFirstAdminSetupBtn" style="padding:2px 6px;font-size:0.84rem;">Set up Admin</button>
-      </div>
-    `;
-
-    if (tab === 'login') {
-      api('/api/auth/admin-status')
-        .then(({ hasAdmin }) => {
-          if (!hasAdmin) {
-            const box = body.querySelector('#firstAdminSetupHint');
-            box?.classList.remove('hidden');
-            body.querySelector('#goFirstAdminSetupBtn')?.addEventListener('click', () => {
-              modal.classList.add('hidden');
-              navigateTo('admin');
-            });
-          }
-        })
-        .catch(() => {});
-    }
-
-    body.querySelectorAll('[data-auth-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => renderTab(btn.dataset.authTab));
+      <p class="auth-switch-note">
+        ${mode === 'login' ? 'New here?' : 'Already have an account?'}
+        <button type="button" id="authSwitch">${mode === 'login' ? 'Create an account' : 'Sign in'}</button>
+      </p>`;
+    $('#authClose').addEventListener('click', () => closeModal('authBackdrop'));
+    $$('[data-auth-mode]', modal).forEach((tab) => tab.addEventListener('click', () => {
+      mode = tab.dataset.authMode; render();
+    }));
+    $('#authSwitch').addEventListener('click', () => {
+      mode = mode === 'login' ? 'register' : 'login'; render();
     });
+    $('#authForm').addEventListener('submit', submitAuth);
+    setTimeout(() => $(mode === 'register' ? '#auName' : '#auEmail')?.focus({ preventScroll: true }), 70);
+  };
 
-    body.querySelector('#authForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const errBox = body.querySelector('#authErrorBox');
-      errBox.classList.add('hidden');
+  async function submitAuth(e) {
+    e.preventDefault();
+    const email = $('#auEmail').value.trim();
+    const password = $('#auPass').value;
+    const name = mode === 'register' ? $('#auName').value.trim() : '';
+    let valid = true;
+    if (mode === 'register' && name.length < 2) {
+      showFieldError($('#auName'), $('#auNameError'), 'Please enter your name.'); valid = false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showFieldError($('#auEmail'), $('#auEmailError'), 'Enter a valid email address.'); valid = false;
+    } else clearFieldError($('#auEmail'), $('#auEmailError'));
+    if (password.length < 6) {
+      showFieldError($('#auPass'), $('#auPassError'), 'Password needs at least 6 characters.'); valid = false;
+    } else clearFieldError($('#auPass'), $('#auPassError'));
+    if (!valid) return;
+
+    await withLoading($('#auSubmit'), mode === 'login' ? 'Signing in…' : 'Creating account…', async () => {
       try {
-        const email = body.querySelector('#authEmail').value.trim();
-        const password = body.querySelector('#authPassword').value;
-        let res;
-        if (tab === 'signup') {
-          const name = body.querySelector('#authName').value.trim();
-          const phone = body.querySelector('#authPhone').value.trim();
-          res = await api('/api/auth/signup', {
-            method: 'POST',
-            body: JSON.stringify({ name, phone, email, password }),
-          });
-        } else {
-          res = await api('/api/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ email, password }),
-          });
-        }
-        state.token = res.token;
-        localStorage.setItem('cm_token', res.token);
-        await restoreSession();
-        modal.classList.add('hidden');
-        toast(res.message || 'Signed in!', 'success');
-        loadPhotographers();
-        if (state.activeView === 'bookings') loadMyBookings();
-        if (state.activeView === 'admin') loadAdminPortal();
-        if (state.pendingBookingDraft) {
-          const draft = state.pendingBookingDraft;
-          state.pendingBookingDraft = null;
-          await submitBookingPayload(draft);
+        const payload = mode === 'register' ? { name, email, password } : { email, password };
+        const data = await apiPost(`/api/auth/${mode}`, payload);
+        setUser(data.user, data.token);
+        closeModal('authBackdrop');
+        toast(`Welcome${mode === 'register' ? ' to CaptureMoments' : ' back'}, ${firstName(data.user.name)}!`);
+        /* If a profile is open behind auth, refresh it so the review
+           form / booking name reflect the signed-in account. */
+        if (state.profile && !$('#profileBackdrop').classList.contains('hidden')) {
+          openProfile(state.profile.id);
         }
       } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove('hidden');
+        $('#auMsg').innerHTML =
+          `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
       }
     });
+  }
+  render();
+  openModal('authBackdrop');
+}
+function initAuth() {
+  $('#authBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'authBackdrop') closeModal('authBackdrop');
+  });
+  $('#profileBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'profileBackdrop') closeProfile();
+  });
+  $('#cancelBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'cancelBackdrop') closeModal('cancelBackdrop');
+  });
+}
+
+/* ── 14. My Bookings ──────────────────────────────────────────────────── */
+function normaliseBooking(b) {
+  return {
+    ...b,
+    id: b.id ?? b.bookingId ?? '',
+    status: normaliseStatus(b.status),
+    photographerName: b.photographerName || b.assignedPhotographer || 'Your photographer',
+    eventType: b.eventType || 'Event',
+    city: b.city || '',
+    startDate: b.startDate || b.eventDate || b.date || '',
+    days: Number(b.days) || 1,
+    packageTier: b.packageTier || b.package || '—',
+    totalPrice: Number(b.totalPrice) || 0,
+    advanceAmount: Number(b.advanceAmount) || Math.round((Number(b.totalPrice) || 0) * 0.2),
+    balanceAmount: Number(b.balanceAmount) || (Number(b.totalPrice) || 0)
+      - (Number(b.advanceAmount) || Math.round((Number(b.totalPrice) || 0) * 0.2)),
+    assignedPhotographer: b.assignedPhotographer || '',
+    venue: b.venue || '',
+    customerName: b.customerName || b.name || '',
+    mobile: b.mobile || '',
   };
-
-  renderTab(defaultTab);
 }
 
-/* ==================== CATALOG: SEARCH, FILTER & SORT ==================== */
-async function loadFiltersMeta() {
-  const meta = await api('/api/photographers/meta/filters');
-  state.cities = meta.cities || [];
-  state.events = meta.events || [];
-
-  const citySelect = document.getElementById('cityFilter');
-  const eventSelect = document.getElementById('eventFilter');
-  const heroCitySelect = document.getElementById('heroCitySelect');
-  const heroEventSelect = document.getElementById('heroEventSelect');
-  const heroDateInput = document.getElementById('heroDateInput');
-  const cityStrip = document.getElementById('heroCityStrip');
-
-  const cityOptions = `<option value="ALL">All ${state.cities.length} Cities</option>` +
-    state.cities.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  const eventOptions = `<option value="ALL">All ${state.events.length} Events</option>` +
-    state.events.map((ev) => `<option value="${esc(ev)}">${esc(ev)}</option>`).join('');
-
-  citySelect.innerHTML = cityOptions;
-  heroCitySelect.innerHTML = cityOptions;
-  eventSelect.innerHTML = eventOptions;
-  heroEventSelect.innerHTML = eventOptions;
-  heroDateInput.min = todayIso();
-
-  const chipItems = ['ALL', ...state.cities];
-  cityStrip.innerHTML = chipItems
-    .map((c) => `<button type="button" class="city-chip ${c === 'ALL' ? 'active' : ''}" data-city-chip="${esc(c)}">${c === 'ALL' ? 'All Cities' : esc(c)}</button>`)
-    .join('');
-
-  cityStrip.querySelectorAll('[data-city-chip]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const chosen = btn.dataset.cityChip;
-      state.filters.city = chosen === 'ALL' ? 'ALL' : state.filters.city === chosen ? 'ALL' : chosen;
-      citySelect.value = state.filters.city;
-      heroCitySelect.value = state.filters.city;
-      syncHeroCityChips();
-      loadPhotographers();
-      document.getElementById('catalogAnchor').scrollIntoView({ behavior: 'smooth' });
-    });
-  });
-}
-
-function syncHeroCityChips() {
-  document.querySelectorAll('[data-city-chip]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.cityChip === state.filters.city);
-  });
-}
-
-async function loadPhotographers() {
-  const params = new URLSearchParams({
-    search: state.filters.search,
-    city: state.filters.city,
-    event: state.filters.event,
-    maxBudget: state.filters.maxBudget,
-    sort: state.filters.sort,
-    date: state.filters.date,
-  });
-
-  const data = await api(`/api/photographers?${params.toString()}`);
-  let list = data.photographers || [];
-  if (state.user) {
-    state.favourites = list.filter((p) => p.isFavourite).map((p) => p.id);
-    updateAuthHeader();
-  } else {
-    list = list.map((p) => ({ ...p, isFavourite: state.favourites.includes(p.id) }));
+async function loadBookings({ silent = false } = {}) {
+  if (!state.user) return;
+  const list = $('#bookingsList');
+  if (!silent) list.innerHTML = `<div class="grid" style="margin-top:0">${skeletonGrid(2)}</div>`;
+  try {
+    const data = await api('/api/bookings');
+    state.myBookings = (data.bookings || data || []).map(normaliseBooking);
+  } catch (err) {
+    if (!silent) toast(err.message, 'error');
+    state.myBookings = state.myBookings || [];
   }
-
-  if (state.favOnly) {
-    list = list.filter((p) => p.isFavourite);
-  }
-
-  state.photographers = list;
-  renderPhotographersGrid();
+  renderBookings(state.myBookings);
 }
 
-function renderPhotographersGrid() {
-  const grid = document.getElementById('photographersGrid');
-  const summary = document.getElementById('resultsSummary');
-  const count = state.photographers.length;
+function timelineHTML(booking) {
+  if (booking.status === 'CANCELLED') {
+    return `<div class="timeline-cancelled">${ICON.x}<span>This booking was cancelled.
+      No advance was due.</span></div>`;
+  }
+  const stage = { WAITING: 0, WAITING_LIST: 0, ASSIGNED: 1, CONFIRMED: 2, COMPLETED: 2 }[booking.status] ?? 0;
+  const steps = ['Waiting for assignment', 'Photographer assigned', 'Confirmed'];
+  return `<div class="timeline" role="list" aria-label="Booking progress: ${esc(STATUS_LABEL[booking.status] || booking.status)}">
+    ${steps.map((label, i) => `
+      ${i > 0 ? `<span class="tl-bar ${stage >= i ? 'done' : ''}" aria-hidden="true"></span>` : ''}
+      <span class="tl-step ${stage > i ? 'done' : stage === i ? 'current' : ''}" role="listitem"
+            ${stage === i ? 'aria-current="step"' : ''}>
+        <span class="tl-dot" aria-hidden="true">${stage > i ? ICON.check : i + 1}</span>
+        <span>${label}</span>
+      </span>`).join('')}
+  </div>`;
+}
 
-  summary.textContent = `Showing ${count} ${count === 1 ? 'photographer' : 'photographers'}` +
-    (state.filters.city !== 'ALL' ? ` in ${state.filters.city}` : ' across India') +
-    (state.filters.date ? ` available on ${formatDateReadable(state.filters.date)}` : '') +
-    (state.favOnly ? ' (Favourites)' : '');
-
-  if (count === 0) {
-    grid.innerHTML = `
-      <div class="empty-state" style="grid-column:1 / -1;">
-        <h3>No Photographers Match These Filters</h3>
-        <p style="color:var(--text-muted);margin-bottom:14px;">
-          Try broadening your budget, city, or event type to explore more artists.
-        </p>
-        <button class="btn btn-maroon" id="emptyResetBtn" type="button">Show All Photographers</button>
+function bookingCardHTML(b) {
+  const waiting = ['WAITING', 'WAITING_LIST'].includes(b.status);
+  return `
+  <article class="booking-card-item reveal in">
+    <div class="booking-item-head">
+      <div>
+        <h3>${esc(b.photographerName)}</h3>
+        <p class="booking-item-meta">Booking ID <strong>${esc(b.id)}</strong> ·
+          ${esc(b.eventType)} · ${fmtDate(b.startDate)} · ${b.days} day${b.days > 1 ? 's' : ''}${
+          b.city ? ` · ${esc(b.city)}` : ''}${b.venue ? ` · ${esc(b.venue)}` : ''}</p>
       </div>
-    `;
-    document.getElementById('emptyResetBtn').addEventListener('click', resetAllFilters);
+      <span class="status ${esc(b.status)}">${esc(STATUS_LABEL[b.status] || b.status)}</span>
+    </div>
+    ${timelineHTML(b)}
+    <div class="kv-grid">
+      <div class="kv"><small>Package</small>${esc(b.packageTier)}</div>
+      <div class="kv"><small>Total</small>${inr(b.totalPrice)}</div>
+      <div class="kv"><small>Advance (20%)</small>${inr(b.advanceAmount)}
+        <span class="kv-note">${waiting ? '₹0 due now — after assignment' : 'Due after assignment'}</span></div>
+      <div class="kv"><small>Balance later</small>${inr(b.balanceAmount)}</div>
+      <div class="kv"><small>Photographer</small>${b.assignedPhotographer
+        ? esc(b.assignedPhotographer) : 'Being assigned'}</div>
+    </div>
+    ${b.status !== 'CANCELLED' && b.status !== 'COMPLETED' ? `
+      <div class="booking-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-cancel-booking="${esc(b.id)}">
+          Cancel booking</button>
+        <span class="muted" style="font-size:var(--text-xs)">Please inform your photographer first — we'll ask you to confirm.</span>
+      </div>` : ''}
+  </article>`;
+}
+
+function renderBookings(bookings) {
+  const list = $('#bookingsList');
+  if (!bookings.length) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-art" aria-hidden="true">${ICON.pin}</div>
+        <h3>No bookings yet</h3>
+        <p>Your celebrations will live here, from first request to confirmed date.</p>
+        <ol class="bookings-empty-steps">
+          <li><span class="n">1</span>Choose a photographer</li>
+          <li><span class="n">2</span>We confirm your date</li>
+          <li><span class="n">3</span>Celebrate</li>
+        </ol>
+        <a class="btn btn-primary" href="#photographers">Browse photographers</a>
+      </div>`;
     return;
   }
-
-  grid.innerHTML = state.photographers
-    .map((p) => {
-      const visibleEvents = p.events.slice(0, 3);
-      const extraCount = p.events.length - visibleEvents.length;
-      return `
-        <article class="photographer-card">
-          <div class="card-media">
-            <img src="${esc(p.photo)}" alt="${esc(p.name)} – ${esc(p.city)} photographer" loading="lazy" />
-            <div class="card-top-badges">
-              ${
-                p.verified
-                  ? `<span class="badge badge-emerald-solid">✓ Verified</span>`
-                  : `<span class="badge badge-ivory">Rising Talent</span>`
-              }
-              <button
-                type="button"
-                class="fav-btn ${p.isFavourite ? 'is-fav' : ''}"
-                data-fav-id="${esc(p.id)}"
-                aria-label="Toggle Favourite for ${esc(p.name)}"
-                title="${p.isFavourite ? 'Remove from Favourites' : 'Save to Favourites'}"
-              >
-                ${p.isFavourite ? '♥' : '♡'}
-              </button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="card-meta-row">
-              <span class="city-label">📍 ${esc(p.city)}</span>
-              <span class="rating-label">★ ${Number(p.rating).toFixed(2)} <span>(${p.reviewsCount})</span></span>
-            </div>
-            <h3 class="card-name">${esc(p.name)}</h3>
-            <p class="card-spec">${esc(p.specialization)}</p>
-            <div class="tag-row">
-              ${visibleEvents.map((ev) => `<span class="event-tag">${esc(ev)}</span>`).join('')}
-              ${extraCount > 0 ? `<span class="event-tag">+${extraCount} more</span>` : ''}
-            </div>
-            <div class="card-footer">
-              <div class="price-block">
-                <strong>${formatINR(p.pricePerDay)}</strong>
-                <span>per day • Basic package</span>
-              </div>
-              <div class="card-actions">
-                <button class="btn btn-outline-maroon btn-sm" type="button" data-view-profile="${esc(p.id)}">
-                  Profile
-                </button>
-                <button class="btn btn-maroon btn-sm" type="button" data-book-now="${esc(p.id)}">
-                  Book Now
-                </button>
-              </div>
-            </div>
-          </div>
-        </article>
-      `;
-    })
-    .join('');
-
-  grid.querySelectorAll('[data-fav-id]').forEach((btn) => {
-    btn.addEventListener('click', () => handleToggleFavourite(btn.dataset.favId));
-  });
-  grid.querySelectorAll('[data-view-profile]').forEach((btn) => {
-    btn.addEventListener('click', () => openPhotographerProfile(btn.dataset.viewProfile, false));
-  });
-  grid.querySelectorAll('[data-book-now]').forEach((btn) => {
-    btn.addEventListener('click', () => openPhotographerProfile(btn.dataset.bookNow, true));
-  });
+  list.innerHTML = bookings.map(bookingCardHTML).join('');
+  $$('[data-cancel-booking]', list).forEach((btn) =>
+    btn.addEventListener('click', () => openCancelFlow(btn.dataset.cancelBooking)));
 }
 
-async function handleToggleFavourite(photographerId) {
-  if (state.user) {
-    try {
-      const res = await api(`/api/photographers/${photographerId}/favourite`, { method: 'POST' });
-      state.favourites = res.favourites || [];
-      toast(res.isFavourite ? 'Saved to Favourites ♥' : 'Removed from Favourites');
-    } catch (err) {
-      toast(err.message, 'error');
-      return;
-    }
-  } else {
-    const exists = state.favourites.includes(photographerId);
-    state.favourites = exists
-      ? state.favourites.filter((id) => id !== photographerId)
-      : [...state.favourites, photographerId];
-    localStorage.setItem('cm_guest_favs', JSON.stringify(state.favourites));
-    toast(exists ? 'Removed from Favourites' : 'Saved to Favourites ♥');
-  }
-  updateAuthHeader();
-  await loadPhotographers();
-  if (state.currentProfile && state.currentProfile.photographer.id === photographerId) {
-    const favBtn = document.getElementById('profileFavBtn');
-    if (favBtn) {
-      const isFav = state.favourites.includes(photographerId);
-      favBtn.textContent = isFav ? '♥ Saved in Favourites' : '♡ Save to Favourites';
-    }
-  }
-}
-
-function resetAllFilters() {
-  state.filters = { search: '', city: 'ALL', event: 'ALL', maxBudget: '0', sort: 'rating_desc', date: '' };
-  state.favOnly = false;
-  document.getElementById('searchInput').value = '';
-  document.getElementById('cityFilter').value = 'ALL';
-  document.getElementById('eventFilter').value = 'ALL';
-  document.getElementById('budgetFilter').value = '0';
-  document.getElementById('sortFilter').value = 'rating_desc';
-  document.getElementById('heroCitySelect').value = 'ALL';
-  document.getElementById('heroEventSelect').value = 'ALL';
-  document.getElementById('heroDateInput').value = '';
-  syncHeroCityChips();
-  updateAuthHeader();
-  loadPhotographers();
-}
-
-/* ==================== PHOTOGRAPHER PROFILE & LIVE BOOKING ==================== */
-async function openPhotographerProfile(photographerId, scrollToBooking = false) {
-  const modal = document.getElementById('profileModal');
-  const body = document.getElementById('profileModalBody');
-  modal.classList.remove('hidden');
-  body.innerHTML = `<p style="padding:30px;text-align:center;">Loading photographer portfolio...</p>`;
-
+async function searchBookingById() {
+  const query = $('#bookingSearch').value.trim();
+  if (!query) { renderBookings(state.myBookings); return; }
+  const local = state.myBookings.filter((b) =>
+    String(b.id).toLowerCase().includes(query.toLowerCase()));
+  if (local.length) { renderBookings(local); return; }
   try {
-    const data = await api(`/api/photographers/${photographerId}`);
-    state.currentProfile = data;
-    state.selectedPackageTier = 'Basic';
-    renderProfileModal(data, scrollToBooking);
-  } catch (err) {
-    body.innerHTML = `<p style="color:var(--crimson);padding:20px;">${esc(err.message)}</p>`;
-  }
-}
-
-function renderProfileModal(data, scrollToBooking = false) {
-  const { photographer: p, reviews = [], bookedDates = [] } = data;
-  const isFav = state.user ? p.isFavourite : state.favourites.includes(p.id);
-  const body = document.getElementById('profileModalBody');
-
-  body.innerHTML = `
-    <div class="profile-hero">
-      <img src="${esc(p.photo)}" alt="${esc(p.name)}" class="profile-avatar" />
-      <div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">
-          ${p.verified ? `<span class="badge badge-emerald-solid">✓ Verified CaptureMoments Artist</span>` : `<span class="badge badge-ivory">Rising Talent</span>`}
-          <span class="badge badge-gold">📍 ${esc(p.city)}</span>
-          <span class="badge badge-emerald">★ ${Number(p.rating).toFixed(2)} (${p.reviewsCount} reviews)</span>
-        </div>
-        <h2 id="profileModalTitle" style="font-size:2rem;color:var(--maroon-deep);margin-bottom:4px;">${esc(p.name)}</h2>
-        <p style="font-weight:600;color:var(--maroon);margin:0 0 10px;">${esc(p.specialization)}</p>
-        <p style="margin:0 0 12px;color:var(--text-muted);">${esc(p.bio)}</p>
-        <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.86rem;color:var(--text-muted);margin-bottom:14px;">
-          <span><strong>Experience:</strong> ${p.experienceYears} years</span>
-          <span><strong>Languages:</strong> ${esc((p.languages || []).join(', '))}</span>
-          <span><strong>Base Rate:</strong> ${formatINR(p.pricePerDay)} / day</span>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <button type="button" class="btn btn-outline-maroon btn-sm" id="profileFavBtn">
-            ${isFav ? '♥ Saved in Favourites' : '♡ Save to Favourites'}
-          </button>
-          <button type="button" class="btn btn-gold btn-sm" id="jumpToBookingBtn">
-            Book ${esc(p.name.split(' ')[0])} Now ↓
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <h3 style="color:var(--maroon-deep);margin-bottom:12px;">Portfolio Gallery (Click to Enlarge)</h3>
-    <div class="portfolio-grid">
-      ${(p.portfolio || [])
-        .map(
-          (item, idx) => `
-          <div class="portfolio-item" data-lightbox-idx="${idx}">
-            <img src="${esc(item.image)}" alt="${esc(item.title)}" />
-            <div class="portfolio-item-cap">
-              <strong>${esc(item.title)}</strong>
-              <span>${esc(item.eventType)} • ${esc(item.caption)}</span>
-            </div>
-          </div>
-        `
-        )
-        .join('')}
-    </div>
-
-    <h3 style="color:var(--maroon-deep);margin-bottom:12px;">Photography Packages (Basic / Standard / Premium)</h3>
-    <div class="packages-grid" id="packagesGrid">
-      ${(p.packages || [])
-        .map(
-          (pkg) => `
-          <div class="package-card ${pkg.tier === state.selectedPackageTier ? 'selected' : ''}" data-pkg-card="${esc(pkg.tier)}">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <span class="badge ${pkg.tier === 'Premium' ? 'badge-gold' : pkg.tier === 'Standard' ? 'badge-emerald' : 'badge-ivory'}">${esc(pkg.tier)}</span>
-              <span style="font-size:0.8rem;color:var(--text-muted);">${pkg.hoursPerDay} hrs/day</span>
-            </div>
-            <h4 style="margin-bottom:4px;color:var(--maroon-deep);">${esc(pkg.label)}</h4>
-            <div style="font-size:1.35rem;font-weight:700;color:var(--maroon);margin-bottom:4px;">
-              ${formatINR(pkg.pricePerDay)} <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">/ day</span>
-            </div>
-            <div style="font-size:0.8rem;color:var(--emerald);font-weight:600;margin-bottom:6px;">${esc(pkg.teamSize)}</div>
-            <ul>
-              ${(pkg.deliverables || []).map((d) => `<li>${esc(d)}</li>`).join('')}
-            </ul>
-            <button type="button" class="btn btn-maroon btn-sm" style="margin-top:auto;" data-select-pkg="${esc(pkg.tier)}">
-              Select ${esc(pkg.tier)} &amp; Book
-            </button>
-          </div>
-        `
-        )
-        .join('')}
-    </div>
-
-    <div class="profile-bottom-grid">
-      <!-- Reviews Column -->
-      <div>
-        <h3 style="color:var(--maroon-deep);margin-bottom:12px;">Client Reviews (${reviews.length} featured • ${p.reviewsCount} total)</h3>
-        <div class="reviews-stack" id="profileReviewsList">
-          ${
-            reviews.length
-              ? reviews
-                  .map(
-                    (r) => `
-                <div class="review-card">
-                  <div class="review-card-head">
-                    <strong>${esc(r.authorName)}</strong>
-                    <span style="color:var(--gold-dark);font-weight:700;">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
-                  </div>
-                  <div style="font-size:0.76rem;color:var(--emerald);margin-bottom:4px;">
-                    ${esc(r.eventType)} • ${new Date(r.createdAt).toLocaleDateString('en-IN')}
-                  </div>
-                  <p style="margin:0;font-size:0.88rem;color:var(--text-muted);">${esc(r.comment)}</p>
-                </div>
-              `
-                  )
-                  .join('')
-              : `<p style="color:var(--text-muted);">No written reviews yet. Be the first to review!</p>`
-          }
-        </div>
-
-        <form id="reviewForm" class="booking-box" style="border-color:var(--border);padding:16px;">
-          <h4 style="margin-bottom:10px;color:var(--maroon-deep);">Share a Review</h4>
-          <div class="form-stack">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div class="field">
-                <label for="revRating">Rating</label>
-                <select id="revRating">
-                  <option value="5">5 ★ – Extraordinary</option>
-                  <option value="4">4 ★ – Very Good</option>
-                  <option value="3">3 ★ – Good</option>
-                  <option value="2">2 ★ – Fair</option>
-                  <option value="1">1 ★ – Needs Work</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="revEvent">Event</label>
-                <select id="revEvent">
-                  ${state.events.map((ev) => `<option value="${esc(ev)}">${esc(ev)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="revComment">Your Experience</label>
-              <textarea id="revComment" rows="2" required placeholder="Tell couples &amp; families what stood out..."></textarea>
-            </div>
-            <button type="submit" class="btn btn-outline-maroon btn-sm">Submit Review</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Live Booking Form Column -->
-      <div class="booking-box" id="bookingFormAnchor">
-        <h3 style="color:var(--maroon-deep);margin-bottom:4px;">Book ${esc(p.name)}</h3>
-        <p style="margin:0 0 14px;font-size:0.86rem;color:var(--text-muted);">
-          Bookings enter the <strong>Waiting List</strong> first; Admin assigns a photographer to confirm.
-        </p>
-
-        <form id="bookingForm" class="form-stack">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="field">
-              <label for="bkPackage">Package Tier</label>
-              <select id="bkPackage">
-                ${(p.packages || [])
-                  .map((pkg) => `<option value="${esc(pkg.tier)}">${esc(pkg.tier)} (${formatINR(pkg.pricePerDay)}/day)</option>`)
-                  .join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label for="bkEvent">Event Type</label>
-              <select id="bkEvent">
-                ${state.events
-                  .map((ev) => `<option value="${esc(ev)}" ${p.events.includes(ev) && ev === p.events[0] ? 'selected' : ''}>${esc(ev)}</option>`)
-                  .join('')}
-              </select>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="field">
-              <label for="bkCity">Event City</label>
-              <select id="bkCity">
-                ${state.cities
-                  .map((c) => `<option value="${esc(c)}" ${c === p.city ? 'selected' : ''}>${esc(c)}</option>`)
-                  .join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label for="bkDays">Number of Days</label>
-              <input id="bkDays" type="number" min="1" max="14" value="1" required />
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="field">
-              <label for="bkDate">Event Start Date</label>
-              <input id="bkDate" type="date" min="${todayIso()}" value="${esc(state.filters.date || '')}" required />
-            </div>
-            <div class="field">
-              <label for="bkPhone">Contact Phone</label>
-              <input id="bkPhone" type="tel" required placeholder="+91 98765 43210" value="${esc(state.user?.phone || '')}" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="bkVenue">Venue / Mandap Name</label>
-            <input id="bkVenue" placeholder="e.g. Taj Lake Palace / Jubilee Hills Convention" />
-          </div>
-
-          <div class="field">
-            <label for="bkNotes">Special Requests (Optional)</label>
-            <textarea id="bkNotes" rows="2" placeholder="Morning muhurtham timing, drone shot, album preference..."></textarea>
-          </div>
-
-          <div id="availabilityBox" class="availability-alert hidden"></div>
-          ${
-            bookedDates.length
-              ? `<div style="font-size:0.78rem;color:var(--text-muted);">
-                   <strong>Already Booked Dates:</strong> ${bookedDates.map(formatDateReadable).join(', ')}
-                 </div>`
-              : `<div style="font-size:0.78rem;color:var(--emerald);">
-                   <strong>Calendar Clear:</strong> No conflicting dates booked yet.
-                 </div>`
-          }
-
-          <div class="calc-summary" id="livePriceBox">
-            <!-- Populated live by updateLivePriceCalc() -->
-          </div>
-
-          <button type="submit" class="btn btn-gold btn-lg" id="submitBookingBtn">
-            Submit Booking (Waiting List)
-          </button>
-        </form>
-      </div>
-    </div>
-  `;
-
-  // Wire Favourite & Scroll
-  body.querySelector('#profileFavBtn').addEventListener('click', () => handleToggleFavourite(p.id));
-  body.querySelector('#jumpToBookingBtn').addEventListener('click', () => {
-    body.querySelector('#bookingFormAnchor').scrollIntoView({ behavior: 'smooth' });
-  });
-
-  // Wire Portfolio Lightbox
-  body.querySelectorAll('[data-lightbox-idx]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const item = p.portfolio[Number(el.dataset.lightboxIdx)];
-      if (!item) return;
-      document.getElementById('lightboxImg').src = item.image;
-      document.getElementById('lightboxCaption').textContent = `${item.title} (${item.eventType}) — ${item.caption}`;
-      document.getElementById('lightboxModal').classList.remove('hidden');
-    });
-  });
-
-  // Package Selection Sync + Live Price Calculation
-  const pkgSelect = body.querySelector('#bkPackage');
-  const daysInput = body.querySelector('#bkDays');
-  const dateInput = body.querySelector('#bkDate');
-
-  const syncPackageSelection = (tier) => {
-    state.selectedPackageTier = tier;
-    pkgSelect.value = tier;
-    body.querySelectorAll('[data-pkg-card]').forEach((card) => {
-      card.classList.toggle('selected', card.dataset.pkgCard === tier);
-    });
-    updateLivePriceCalc();
-  if (dateInput.value) {
-    checkAvailability();
-  }
-  };
-
-  const updateLivePriceCalc = () => {
-    const tier = pkgSelect.value;
-    const days = Math.min(14, Math.max(1, parseInt(daysInput.value, 10) || 1));
-    const pkg = (p.packages || []).find((x) => x.tier === tier) || p.packages[0];
-    const total = pkg.pricePerDay * days;
-    const advance = Math.round(total * 0.2);
-    const balance = total - advance;
-
-    body.querySelector('#livePriceBox').innerHTML = `
-      <div class="calc-line">
-        <span>${esc(pkg.tier)} Package (${formatINR(pkg.pricePerDay)} × ${days} ${days === 1 ? 'day' : 'days'})</span>
-        <strong>${formatINR(total)}</strong>
-      </div>
-      <div class="calc-line">
-        <span>Balance on Event Day (80%)</span>
-        <span>${formatINR(balance)}</span>
-      </div>
-      <div class="calc-line highlight">
-        <span>20% Advance Payable</span>
-        <span>${formatINR(advance)}</span>
-      </div>
-    `;
-  };
-
-  const checkAvailability = async () => {
-    const box = body.querySelector('#availabilityBox');
-    const submitBtn = body.querySelector('#submitBookingBtn');
-    const dateVal = dateInput.value;
-    const daysVal = Math.min(14, Math.max(1, parseInt(daysInput.value, 10) || 1));
-    if (!dateVal) {
-      box.classList.add('hidden');
-      submitBtn.disabled = false;
-      return;
-    }
-    try {
-      const avail = await api(`/api/photographers/${p.id}/availability?date=${encodeURIComponent(dateVal)}&days=${daysVal}`);
-      box.classList.remove('hidden', 'ok', 'busy');
-      if (avail.available) {
-        box.classList.add('ok');
-        box.textContent = `✓ ${formatDateReadable(dateVal)} is available for ${p.name}!`;
-        submitBtn.disabled = false;
-      } else {
-        box.classList.add('busy');
-        box.textContent = `✕ Double-booking blocked: ${p.name} is already booked on ${formatDateReadable(avail.conflict.conflictDate)} (Ref: ${avail.conflict.existingBookingCode}).`;
-        submitBtn.disabled = true;
-      }
-    } catch {
-      box.classList.add('hidden');
-    }
-  };
-
-  body.querySelectorAll('[data-select-pkg]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      syncPackageSelection(btn.dataset.selectPkg);
-      body.querySelector('#bookingFormAnchor').scrollIntoView({ behavior: 'smooth' });
-    });
-  });
-
-  pkgSelect.addEventListener('change', () => syncPackageSelection(pkgSelect.value));
-  daysInput.addEventListener('input', () => {
-    updateLivePriceCalc();
-  if (dateInput.value) {
-    checkAvailability();
-  }
-    checkAvailability();
-  });
-  dateInput.addEventListener('change', checkAvailability);
-
-  updateLivePriceCalc();
-  if (dateInput.value) {
-    checkAvailability();
-  }
-
-  // Review Form Submission
-  body.querySelector('#reviewForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!state.user) {
-      openAuthModal('login', 'Please sign in to post a verified review.');
-      return;
-    }
-    try {
-      const res = await api(`/api/photographers/${p.id}/reviews`, {
-        method: 'POST',
-        body: JSON.stringify({
-          rating: Number(body.querySelector('#revRating').value),
-          eventType: body.querySelector('#revEvent').value,
-          comment: body.querySelector('#revComment').value.trim(),
-        }),
+    const data = await api(`/api/bookings/search?id=${encodeURIComponent(query)}`);
+    const found = (data.bookings || (data.booking ? [data.booking] : [])).map(normaliseBooking);
+    if (found.length) renderBookings(found);
+    else {
+      $('#bookingsList').innerHTML = `
+        <div class="empty-state"><h3>No booking found for “${esc(query)}”</h3>
+        <p>Check the ID from your confirmation and try again.</p>
+        <button type="button" class="btn btn-ghost" id="bookingSearchClear">Show all my bookings</button></div>`;
+      $('#bookingSearchClear').addEventListener('click', () => {
+        $('#bookingSearch').value = ''; renderBookings(state.myBookings);
       });
-      toast(res.message, 'success');
-      await openPhotographerProfile(p.id, false);
-      loadPhotographers();
-    } catch (err) {
-      toast(err.message, 'error');
     }
-  });
-
-  // Booking Form Submission
-  body.querySelector('#bookingForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const payload = {
-      photographerId: p.id,
-      packageTier: pkgSelect.value,
-      eventType: body.querySelector('#bkEvent').value,
-      city: body.querySelector('#bkCity').value,
-      eventDate: dateInput.value,
-      days: Number(daysInput.value) || 1,
-      customerPhone: body.querySelector('#bkPhone').value.trim(),
-      venue: body.querySelector('#bkVenue').value.trim(),
-      notes: body.querySelector('#bkNotes').value.trim(),
-    };
-
-    if (!state.user) {
-      state.pendingBookingDraft = payload;
-      openAuthModal('signup', 'Create an account or sign in to place your booking in the Waiting List.');
-      return;
-    }
-    await submitBookingPayload(payload);
-  });
-
-  if (scrollToBooking) {
-    setTimeout(() => {
-      body.querySelector('#bookingFormAnchor')?.scrollIntoView({ behavior: 'smooth' });
-    }, 80);
-  }
-}
-
-async function submitBookingPayload(payload) {
-  try {
-    const res = await api('/api/bookings', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    document.getElementById('profileModal').classList.add('hidden');
-    toast(res.message, 'success');
-    await refreshBookingsBadge();
-    navigateTo('bookings');
   } catch (err) {
     toast(err.message, 'error');
   }
 }
 
-/* ==================== MY BOOKINGS PAGE ==================== */
-async function loadMyBookings() {
-  const container = document.getElementById('myBookingsContent');
-  if (!state.user) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <h3>Sign In to View Your Bookings</h3>
-        <p style="color:var(--text-muted);margin-bottom:16px;">
-          View your Booking IDs, Waiting List status, assigned photographer, and 20% advance details.
-        </p>
-        <button class="btn btn-maroon" id="bookingsSignInBtn" type="button">Sign In / Sign Up</button>
-      </div>
-    `;
-    document.getElementById('bookingsSignInBtn').addEventListener('click', () => openAuthModal('login'));
-    return;
-  }
-
-  try {
-    const data = await api('/api/bookings/my');
-    state.myBookings = data.bookings || [];
-    refreshBookingsBadge();
-    renderMyBookings();
-  } catch (err) {
-    container.innerHTML = `<div class="availability-alert busy">${esc(err.message)}</div>`;
-  }
-}
-
-function statusBadgeHtml(status) {
-  if (status === 'CONFIRMED') {
-    return `<span class="badge badge-emerald-solid">✓ Confirmed</span>`;
-  }
-  if (status === 'CANCELLED') {
-    return `<span class="badge badge-crimson">✕ Cancelled</span>`;
-  }
-  return `<span class="badge badge-gold">⏳ Waiting List</span>`;
-}
-
-function renderMyBookings() {
-  const container = document.getElementById('myBookingsContent');
-  if (!state.user) return loadMyBookings();
-
-  const all = state.myBookings;
-  const filtered = state.myBookingsFilter === 'ALL'
-    ? all
-    : all.filter((b) => b.status === state.myBookingsFilter);
-
-  if (all.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <h3>No Bookings Yet</h3>
-        <p style="color:var(--text-muted);margin-bottom:16px;">
-          Explore our 12 curated photographers across 9 cities and reserve your event date with 20% advance.
-        </p>
-        <button class="btn btn-gold" id="goExploreEmptyBtn" type="button">Browse Photographers</button>
-      </div>
-    `;
-    document.getElementById('goExploreEmptyBtn').addEventListener('click', () => navigateTo('explore'));
-    return;
-  }
-
-  container.innerHTML = `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
-      ${['ALL', 'WAITING_LIST', 'CONFIRMED', 'CANCELLED']
-        .map(
-          (st) => `
-          <button
-            type="button"
-            class="btn btn-sm ${state.myBookingsFilter === st ? 'btn-maroon' : 'btn-outline-maroon'}"
-            data-my-filter="${st}"
-          >
-            ${st === 'ALL' ? `All (${all.length})` : st.replace('_', ' ')}
-          </button>
-        `
-        )
-        .join('')}
+/* Cancel flow — photographer-informed confirmation is mandatory. */
+function openCancelFlow(bookingId) {
+  const booking = state.myBookings.find((b) => String(b.id) === String(bookingId));
+  const modal = $('#cancelModal');
+  modal.innerHTML = `
+    <div class="modal-close-row">
+      <div><h2>Cancel this booking?</h2>
+      <p class="muted" style="margin-top:6px">${esc(bookingId)}${
+        booking ? ` · ${esc(booking.eventType)} · ${fmtDate(booking.startDate)}` : ''}</p></div>
+      <button type="button" class="icon-btn" data-cancel-close aria-label="Close">${ICON.x}</button>
     </div>
-    <div class="bookings-list">
-      ${
-        filtered.length
-          ? filtered
-              .map((b) => {
-                const isConfirmed = b.status === 'CONFIRMED';
-                const isCancelled = b.status === 'CANCELLED';
-                return `
-                <article class="booking-card">
-                  <div class="booking-card-head">
-                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                      <span class="booking-code-pill">${esc(b.bookingCode)}</span>
-                      <strong style="font-size:1.12rem;color:var(--maroon-deep);">${esc(b.photographerName)}</strong>
-                      <span style="font-size:0.86rem;color:var(--text-muted);">• ${esc(b.city)}</span>
-                    </div>
-                    ${statusBadgeHtml(b.status)}
-                  </div>
-
-                  <div class="status-stepper">
-                    <div class="step-node ${isCancelled ? 'cancelled' : 'done'}">
-                      <span class="dot"></span>
-                      <span>1. Request Submitted</span>
-                    </div>
-                    <div class="step-node ${isCancelled ? 'cancelled' : isConfirmed ? 'done' : 'current'}">
-                      <span class="dot"></span>
-                      <span>2. Waiting List</span>
-                    </div>
-                    <div class="step-node ${isCancelled ? 'cancelled' : isConfirmed ? 'done' : ''}">
-                      <span class="dot"></span>
-                      <span>3. Photographer Assigned &amp; Confirmed</span>
-                    </div>
-                  </div>
-
-                  <div class="cameraman-banner ${isCancelled ? 'cancelled' : isConfirmed ? 'confirmed' : 'waiting'}">
-                    ${
-                      isCancelled
-                        ? `<span><strong>Cancelled:</strong> ${esc(b.cancelReason || 'Booking cancelled')} (Photographer Informed: ${b.photographerInformed ? 'Yes' : 'No'})</span>`
-                        : isConfirmed
-                        ? `<span><strong>Assigned Photographer:</strong> ${esc(b.assignedCameraman)} — Ready for your event!</span>`
-                        : `<span><strong>Status:</strong> In Waiting List — Admin is reviewing &amp; assigning your dedicated photographer.</span>`
-                    }
-                  </div>
-
-                  <div class="booking-details-grid">
-                    <div class="detail-kv"><span>Event Type</span><strong>${esc(b.eventType)}</strong></div>
-                    <div class="detail-kv"><span>Event Date</span><strong>${formatDateReadable(b.eventDate)} (${b.days} ${b.days === 1 ? 'day' : 'days'})</strong></div>
-                    <div class="detail-kv"><span>Package</span><strong>${esc(b.packageTier)} (${formatINR(b.packagePricePerDay)}/day)</strong></div>
-                    <div class="detail-kv"><span>Total Price</span><strong>${formatINR(b.totalPrice)}</strong></div>
-                    <div class="detail-kv"><span>20% Advance</span><strong style="color:var(--maroon);">${formatINR(b.advanceAmount)}</strong></div>
-                    <div class="detail-kv"><span>80% Balance</span><strong>${formatINR(b.balanceAmount)}</strong></div>
-                  </div>
-
-                  <div class="booking-card-foot">
-                    <span style="font-size:0.82rem;color:var(--text-muted);">
-                      ${b.venue ? `Venue: ${esc(b.venue)} • ` : ''}Booked on ${new Date(b.createdAt).toLocaleDateString('en-IN')}
-                    </span>
-                    ${
-                      !isCancelled
-                        ? `<button type="button" class="btn btn-danger-outline btn-sm" data-cancel-booking="${esc(b.id)}">
-                             Cancel Booking
-                           </button>`
-                        : `<span style="font-size:0.82rem;color:var(--text-muted);">Date released for re-booking</span>`
-                    }
-                  </div>
-                </article>
-              `;
-              })
-              .join('')
-          : `<div class="empty-state"><p>No bookings in this status filter.</p></div>`
-      }
+    <p style="margin:18px 0;color:var(--ink-2);line-height:1.65">
+      Before we cancel, please make sure your photographer knows — they've
+      likely kept this date free for you.</p>
+    <label class="check-row" for="cancelInformed">
+      <input type="checkbox" id="cancelInformed">
+      <span>Yes, I have informed the photographer about this cancellation.</span>
+    </label>
+    <div class="form-stack">
+      <label for="cancelReason">Reason <span class="muted">(optional)</span></label>
+      <textarea id="cancelReason" rows="2" placeholder="Plans changed, date moved…"></textarea>
     </div>
-  `;
-
-  container.querySelectorAll('[data-my-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.myBookingsFilter = btn.dataset.myFilter;
-      renderMyBookings();
-    });
-  });
-
-  container.querySelectorAll('[data-cancel-booking]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const booking = state.myBookings.find((b) => b.id === btn.dataset.cancelBooking);
-      if (booking) openCancelModal(booking, false);
-    });
-  });
-}
-
-/* ==================== CANCELLATION MODAL ("PHOTOGRAPHER INFORMED") ==================== */
-function openCancelModal(booking, isAdminAction = false) {
-  const modal = document.getElementById('cancelModal');
-  const body = document.getElementById('cancelModalBody');
-  modal.classList.remove('hidden');
-
-  body.innerHTML = `
-    <h2 id="cancelModalTitle" style="color:var(--crimson);margin-bottom:6px;">Cancel Booking ${esc(booking.bookingCode)}</h2>
-    <p style="margin:0 0 14px;font-size:0.9rem;color:var(--text-muted);">
-      Event: <strong>${esc(booking.eventType)}</strong> with <strong>${esc(booking.photographerName)}</strong> on ${formatDateReadable(booking.eventDate)}.
-    </p>
-    <form id="cancelForm" class="form-stack">
-      <div class="field">
-        <label for="cancelReasonInput">Reason for Cancellation (Optional)</label>
-        <input id="cancelReasonInput" placeholder="e.g. Date rescheduled by family" />
-      </div>
-      <label style="display:flex;gap:10px;align-items:flex-start;background:var(--amber-bg);border:1px solid rgba(212,175,55,0.5);padding:12px;border-radius:10px;cursor:pointer;font-size:0.88rem;">
-        <input type="checkbox" id="photographerInformedCheck" style="margin-top:3px;width:18px;height:18px;" />
-        <span>
-          <strong>Mandatory Confirmation:</strong> I confirm that the photographer (<strong>${esc(booking.photographerName)}</strong>) has been personally informed about this cancellation.
-        </span>
-      </label>
-      <div id="cancelErrBox" class="availability-alert busy hidden"></div>
-      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px;">
-        <button type="button" class="btn btn-outline-maroon" id="abortCancelBtn">Keep Booking</button>
-        <button type="submit" class="btn btn-danger" id="confirmCancelSubmitBtn" disabled>Confirm Cancellation</button>
-      </div>
-    </form>
-  `;
-
-  const check = body.querySelector('#photographerInformedCheck');
-  const submitBtn = body.querySelector('#confirmCancelSubmitBtn');
-  check.addEventListener('change', () => {
-    submitBtn.disabled = !check.checked;
-  });
-  body.querySelector('#abortCancelBtn').addEventListener('click', () => modal.classList.add('hidden'));
-
-  body.querySelector('#cancelForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const errBox = body.querySelector('#cancelErrBox');
-    errBox.classList.add('hidden');
-    try {
-      const endpoint = isAdminAction
-        ? `/api/admin/bookings/${booking.id}/cancel`
-        : `/api/bookings/${booking.id}/cancel`;
-      const res = await api(endpoint, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photographerInformed: check.checked,
-          cancelReason: body.querySelector('#cancelReasonInput').value.trim(),
-        }),
-      });
-      modal.classList.add('hidden');
-      toast(res.message, 'success');
-      if (isAdminAction) {
-        loadAdminPortal();
-      } else {
-        loadMyBookings();
-      }
-    } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove('hidden');
-    }
-  });
-}
-
-/* ==================== ADMIN PORTAL & DASHBOARD ==================== */
-async function loadAdminPortal() {
-  const content = document.getElementById('adminContent');
-  const actions = document.getElementById('adminHeaderActions');
-
-  if (!state.user || state.user.role !== 'admin') {
-    actions.innerHTML = '';
-    try {
-      const { hasAdmin } = await api('/api/auth/admin-status');
-      renderAdminAuthGate(hasAdmin);
-    } catch (err) {
-      content.innerHTML = `<div class="availability-alert busy">${esc(err.message)}</div>`;
-    }
-    return;
-  }
-
-  actions.innerHTML = `
-    <button class="btn btn-outline-maroon" id="refreshAdminBtn" type="button">↻ Refresh Dashboard</button>
-  `;
-  document.getElementById('refreshAdminBtn').addEventListener('click', loadAdminPortal);
-
-  try {
-    const [overview, bookingsRes] = await Promise.all([
-      api('/api/admin/overview'),
-      api('/api/admin/bookings'),
-    ]);
-    state.adminOverview = overview;
-    state.adminBookings = bookingsRes.bookings || [];
-    renderAdminDashboard();
-  } catch (err) {
-    content.innerHTML = `<div class="availability-alert busy">${esc(err.message)}</div>`;
-  }
-}
-
-function renderAdminAuthGate(hasAdmin) {
-  const content = document.getElementById('adminContent');
-  const isLoggedInNonAdmin = Boolean(state.user && state.user.role !== 'admin');
-
-  content.innerHTML = `
-    <div class="admin-panel" style="max-width:520px;margin:0 auto;">
-      <span class="badge ${hasAdmin ? 'badge-gold' : 'badge-emerald'}" style="margin-bottom:10px;">
-        ${hasAdmin ? 'Admin Authentication Required' : 'First-Time Admin Setup'}
-      </span>
-      <h3 style="color:var(--maroon-deep);margin-bottom:6px;">
-        ${hasAdmin ? 'Sign In to Admin Dashboard' : 'Create Your Admin Account'}
-      </h3>
-      <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
-        ${
-          hasAdmin
-            ? 'Enter your admin credentials to manage the Waiting List, assign photographers, and inspect revenue.'
-            : 'No admin account exists yet. Set your admin email and password once to unlock the Admin Dashboard.'
-        }
-      </p>
-      ${
-        isLoggedInNonAdmin
-          ? `<div class="availability-alert busy" style="margin-bottom:14px;">
-               Currently signed in as customer <strong>${esc(state.user.email)}</strong>. Signing in as admin will switch your session.
-             </div>`
-          : ''
-      }
-      <form id="adminGateForm" class="form-stack">
-        ${
-          !hasAdmin
-            ? `<div class="field">
-                 <label for="adminSetupName">Your Name</label>
-                 <input id="adminSetupName" required value="Studio Manager" placeholder="e.g. Ananya Rao" />
-               </div>`
-            : ''
-        }
-        <div class="field">
-          <label for="adminEmailInput">Admin Email</label>
-          <input id="adminEmailInput" type="email" required placeholder="admin@capturemoments.in" />
-        </div>
-        <div class="field">
-          <label for="adminPassInput">Password</label>
-          <input id="adminPassInput" type="password" minlength="6" required placeholder="Minimum 6 characters" />
-        </div>
-        <div id="adminGateErr" class="availability-alert busy hidden"></div>
-        <button type="submit" class="btn btn-maroon btn-lg">
-          ${hasAdmin ? 'Sign In to Admin Portal' : 'Create Admin Account & Open Dashboard'}
-        </button>
-      </form>
-    </div>
-  `;
-
-  content.querySelector('#adminGateForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const errBox = content.querySelector('#adminGateErr');
-    errBox.classList.add('hidden');
-    try {
-      const email = content.querySelector('#adminEmailInput').value.trim();
-      const password = content.querySelector('#adminPassInput').value;
-      const res = hasAdmin
-        ? await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
-        : await api('/api/auth/setup-admin', {
-            method: 'POST',
-            body: JSON.stringify({
-              name: content.querySelector('#adminSetupName').value.trim(),
-              email,
-              password,
-            }),
-          });
-      if (res.user.role !== 'admin') {
-        throw new Error('This account is a customer account, not an admin.');
-      }
-      state.token = res.token;
-      localStorage.setItem('cm_token', res.token);
-      await restoreSession();
-      toast(res.message, 'success');
-      loadAdminPortal();
-    } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove('hidden');
-    }
-  });
-}
-
-function renderAdminDashboard() {
-  const content = document.getElementById('adminContent');
-  const { stats, byCity, byEvent, cameramen, notifications, awsStatus } = state.adminOverview;
-  const waitingList = state.adminBookings.filter((b) => b.status === 'WAITING_LIST');
-
-  const q = state.adminSearch.trim().toLowerCase();
-  const filteredBookings = state.adminBookings.filter((b) => {
-    if (state.adminFilter !== 'ALL' && b.status !== state.adminFilter) return false;
-    if (!q) return true;
-    return (
-      b.bookingCode.toLowerCase().includes(q) ||
-      b.customerName.toLowerCase().includes(q) ||
-      b.photographerName.toLowerCase().includes(q) ||
-      b.city.toLowerCase().includes(q)
-    );
-  });
-
-  const maxCityRev = Math.max(1, ...byCity.map((x) => x.revenue));
-  const maxEventRev = Math.max(1, ...byEvent.map((x) => x.revenue));
-
-  content.innerHTML = `
-    <!-- Revenue & Operations KPIs -->
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <span>Total Active Booking Value</span>
-        <strong>${formatINR(stats.totalRevenue)}</strong>
-        <small>Confirmed: ${formatINR(stats.confirmedRevenue)}</small>
-      </div>
-      <div class="kpi-card">
-        <span>20% Advance Collected</span>
-        <strong>${formatINR(stats.advanceCollected)}</strong>
-        <small>Pending Balance: ${formatINR(stats.pendingBalance)}</small>
-      </div>
-      <div class="kpi-card">
-        <span>Waiting List Queue</span>
-        <strong style="color:var(--amber-text);">${stats.waitingListCount}</strong>
-        <small>Awaiting photographer assignment</small>
-      </div>
-      <div class="kpi-card">
-        <span>Confirmed / Total</span>
-        <strong style="color:var(--emerald);">${stats.confirmedCount} / ${stats.totalBookings}</strong>
-        <small>Cancelled: ${stats.cancelledCount}</small>
-      </div>
-    </div>
-
-    <!-- Waiting List Action Queue -->
-    <div class="admin-panel">
-      <div class="admin-panel-title">
-        <h3>⏳ Waiting List — Assign Photographer to Confirm (${waitingList.length})</h3>
-        <span class="badge badge-gold">Step 2 of Booking Flow</span>
-      </div>
-      ${
-        waitingList.length
-          ? `<div class="bookings-list">
-              ${waitingList
-                .map(
-                  (b) => `
-                  <div class="booking-card" style="padding:16px;">
-                    <div class="booking-card-head" style="margin-bottom:10px;">
-                      <div>
-                        <span class="booking-code-pill">${esc(b.bookingCode)}</span>
-                        <strong style="margin-left:8px;">${esc(b.customerName)}</strong>
-                        <span style="font-size:0.84rem;color:var(--text-muted);">(${esc(b.customerPhone)} • ${esc(b.customerEmail)})</span>
-                      </div>
-                      <span class="badge badge-gold">Waiting List</span>
-                    </div>
-                    <div style="font-size:0.88rem;color:var(--text-muted);margin-bottom:12px;">
-                      <strong>Photographer:</strong> ${esc(b.photographerName)} (${esc(b.city)}) •
-                      <strong>Event:</strong> ${esc(b.eventType)} •
-                      <strong>Date:</strong> ${formatDateReadable(b.eventDate)} (${b.days}d) •
-                      <strong>Package:</strong> ${esc(b.packageTier)} •
-                      <strong>Total:</strong> ${formatINR(b.totalPrice)} (Advance: ${formatINR(b.advanceAmount)})
-                    </div>
-                    <div class="assign-row">
-                      <select id="camSelect-${esc(b.id)}">
-                        <option value="">-- Choose Photographer from Roster --</option>
-                        ${cameramen
-                          .map(
-                            (c) => `<option value="${esc(c.name)}" ${c.city === b.city ? 'selected' : ''}>${esc(c.name)} — ${esc(c.city)}</option>`
-                          )
-                          .join('')}
-                      </select>
-                      <input id="camCustom-${esc(b.id)}" placeholder="Or type custom photographer name..." />
-                      <button type="button" class="btn btn-emerald btn-sm" data-confirm-id="${esc(b.id)}">
-                        ✓ Assign Photographer &amp; Confirm
-                      </button>
-                      <button type="button" class="btn btn-danger-outline btn-sm" data-admin-cancel="${esc(b.id)}">
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                `
-                )
-                .join('')}
-             </div>`
-          : `<p style="margin:0;color:var(--emerald);font-weight:600;">✓ All active bookings have photographers assigned. Waiting List is empty!</p>`
-      }
-    </div>
-
-    <!-- All Bookings Table -->
-    <div class="admin-panel">
-      <div class="admin-panel-title">
-        <h3>All Bookings Ledger (${filteredBookings.length})</h3>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input
-            id="adminSearchInput"
-            placeholder="Search ID, customer, city..."
-            value="${esc(state.adminSearch)}"
-            style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;"
-          />
-          <select id="adminStatusFilter" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;">
-            <option value="ALL" ${state.adminFilter === 'ALL' ? 'selected' : ''}>All Statuses</option>
-            <option value="WAITING_LIST" ${state.adminFilter === 'WAITING_LIST' ? 'selected' : ''}>Waiting List</option>
-            <option value="CONFIRMED" ${state.adminFilter === 'CONFIRMED' ? 'selected' : ''}>Confirmed</option>
-            <option value="CANCELLED" ${state.adminFilter === 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Booking ID</th>
-              <th>Customer</th>
-              <th>Photographer &amp; City</th>
-              <th>Event &amp; Date</th>
-              <th>Total / 20% Adv</th>
-              <th>Status &amp; Photographer</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              filteredBookings.length
-                ? filteredBookings
-                    .map(
-                      (b) => `
-                    <tr>
-                      <td><span class="booking-code-pill">${esc(b.bookingCode)}</span></td>
-                      <td>
-                        <strong>${esc(b.customerName)}</strong><br />
-                        <span style="font-size:0.78rem;color:var(--text-muted);">${esc(b.customerPhone)}</span>
-                      </td>
-                      <td>${esc(b.photographerName)}<br /><span style="font-size:0.78rem;color:var(--emerald);">${esc(b.city)}</span></td>
-                      <td>${esc(b.eventType)} (${esc(b.packageTier)})<br /><span style="font-size:0.78rem;color:var(--text-muted);">${formatDateReadable(b.eventDate)} • ${b.days}d</span></td>
-                      <td><strong>${formatINR(b.totalPrice)}</strong><br /><span style="font-size:0.78rem;color:var(--maroon);">Adv: ${formatINR(b.advanceAmount)}</span></td>
-                      <td>
-                        ${statusBadgeHtml(b.status)}<br />
-                        <span style="font-size:0.78rem;color:var(--text-muted);">
-                          ${b.assignedCameraman ? `Assigned: ${esc(b.assignedCameraman)}` : 'Unassigned'}
-                        </span>
-                      </td>
-                      <td>
-                        ${
-                          b.status !== 'CANCELLED'
-                            ? `<button type="button" class="btn btn-danger-outline btn-sm" data-admin-cancel="${esc(b.id)}">Cancel</button>`
-                            : `<span style="font-size:0.78rem;color:var(--text-muted);">Informed: ${b.photographerInformed ? 'Yes' : 'No'}</span>`
-                        }
-                      </td>
-                    </tr>
-                  `
-                    )
-                    .join('')
-                : `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No bookings found.</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Revenue Breakdown & AWS Cloud Notification Feed -->
-    <div class="admin-two-col">
-      <div class="admin-panel">
-        <h3 style="color:var(--maroon-deep);margin-bottom:14px;">Revenue Breakdown by City &amp; Event</h3>
-        <h4 style="font-size:0.86rem;color:var(--text-muted);margin-bottom:8px;">BY CITY</h4>
-        ${
-          byCity.length
-            ? byCity
-                .map(
-                  (c) => `
-                <div class="bar-row">
-                  <div class="bar-row-head"><strong>${esc(c.name)}</strong><span>${formatINR(c.revenue)}</span></div>
-                  <div class="bar-track"><div class="bar-fill" style="width:${Math.round((c.revenue / maxCityRev) * 100)}%"></div></div>
-                </div>
-              `
-                )
-                .join('')
-            : `<p style="color:var(--text-muted);font-size:0.86rem;">Revenue charts populate as bookings are created.</p>`
-        }
-        <h4 style="font-size:0.86rem;color:var(--text-muted);margin:16px 0 8px;">BY EVENT</h4>
-        ${
-          byEvent.length
-            ? byEvent
-                .map(
-                  (ev) => `
-                <div class="bar-row">
-                  <div class="bar-row-head"><strong>${esc(ev.name)}</strong><span>${formatINR(ev.revenue)}</span></div>
-                  <div class="bar-track"><div class="bar-fill" style="width:${Math.round((ev.revenue / maxEventRev) * 100)}%"></div></div>
-                </div>
-              `
-                )
-                .join('')
-            : `<p style="color:var(--text-muted);font-size:0.86rem;">No active event revenue yet.</p>`
-        }
-      </div>
-
-      <div class="admin-panel">
-        <h3 style="color:var(--maroon-deep);margin-bottom:10px;">AWS Cloud Status &amp; SNS/Lambda Notifications</h3>
-        <div style="font-size:0.82rem;background:var(--ivory);padding:12px;border-radius:10px;border:1px solid var(--border-subtle);margin-bottom:14px;">
-          <div><strong>Database:</strong> ${esc(awsStatus.databaseEngine)}</div>
-          <div><strong>Frontend:</strong> ${esc(awsStatus.frontendHosting)}</div>
-          <div><strong>Backend:</strong> ${esc(awsStatus.backendCompute)}</div>
-          <div><strong>Media:</strong> ${esc(awsStatus.mediaStorage)}</div>
-          <div><strong>Notifications:</strong> ${esc(awsStatus.notifications)}</div>
-          <div><strong>Monitoring:</strong> ${esc(awsStatus.monitoring)}</div>
-        </div>
-        <div class="reviews-stack" style="max-height:260px;overflow-y:auto;">
-          ${
-            notifications.length
-              ? notifications
-                  .map(
-                    (n) => `
-                  <div class="review-card">
-                    <div class="review-card-head">
-                      <strong>${esc(n.bookingCode)} • ${esc(n.eventType)}</strong>
-                      <span class="badge badge-ivory">${esc(n.channel)}</span>
-                    </div>
-                    <p style="margin:0;font-size:0.82rem;color:var(--text-muted);">${esc(n.message)}</p>
-                  </div>
-                `
-                  )
-                  .join('')
-              : `<p style="font-size:0.86rem;color:var(--text-muted);">SNS/Lambda email triggers appear here when bookings change status.</p>`
-          }
-        </div>
-      </div>
-    </div>
-  `;
-
-  // Wire Confirm Cameraman buttons
-  content.querySelectorAll('[data-confirm-id]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.confirmId;
-      const customVal = content.querySelector(`#camCustom-${id}`)?.value.trim();
-      const selectVal = content.querySelector(`#camSelect-${id}`)?.value.trim();
-      const cameramanName = customVal || selectVal;
-      if (!cameramanName) {
-        toast('Please select or enter a photographer name first.', 'error');
-        return;
-      }
+    <div id="cancelMsg"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">
+      <button type="button" class="btn btn-ghost" data-cancel-close style="flex:1">Keep booking</button>
+      <button type="button" class="btn btn-danger" id="cancelConfirm" style="flex:1" disabled>
+        Cancel booking</button>
+    </div>`;
+  openModal('cancelBackdrop');
+  $$('[data-cancel-close]', modal).forEach((b) =>
+    b.addEventListener('click', () => closeModal('cancelBackdrop')));
+  const checkbox = $('#cancelInformed');
+  const confirmBtn = $('#cancelConfirm');
+  checkbox.addEventListener('change', () => { confirmBtn.disabled = !checkbox.checked; });
+  confirmBtn.addEventListener('click', async () => {
+    if (!checkbox.checked) return;
+    await withLoading(confirmBtn, 'Cancelling…', async () => {
       try {
-        const res = await api(`/api/admin/bookings/${id}/confirm`, {
-          method: 'PATCH',
-          body: JSON.stringify({ cameramanName }),
+        await apiPost(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+          photographerInformed: true,
+          reason: $('#cancelReason').value.trim(),
         });
-        toast(res.message, 'success');
-        loadAdminPortal();
+        closeModal('cancelBackdrop');
+        toast('Booking cancelled. No advance was due.');
+        loadBookings();
+        if (state.user?.role === 'ADMIN') loadAdmin();
+      } catch (err) {
+        $('#cancelMsg').innerHTML =
+          `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
+      }
+    });
+  });
+}
+
+function initBookings() {
+  $('#bookingRefresh').addEventListener('click', () => loadBookings());
+  $('#bookingSearchBtn').addEventListener('click', searchBookingById);
+  $('#bookingSearch').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') searchBookingById();
+  });
+  $('#bookingSearch').addEventListener('input', debounce(() => {
+    if (!$('#bookingSearch').value.trim()) renderBookings(state.myBookings);
+  }, 300));
+}
+
+/* ── 15. Admin dashboard ──────────────────────────────────────────────── */
+/* bookingsByCity / revenueByMonth may arrive as {label: value} maps or
+   [{city|month|label, count|revenue|value}] arrays — accept both. */
+function normaliseSeries(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((row) => ({
+      label: row.city || row.month || row.label || row.name || '—',
+      value: Number(row.count ?? row.revenue ?? row.value ?? row.total) || 0,
+    }));
+  }
+  if (typeof raw === 'object') {
+    return Object.entries(raw).map(([label, value]) => ({
+      label, value: Number(value?.count ?? value?.revenue ?? value) || 0,
+    }));
+  }
+  return [];
+}
+function barChartHTML(title, subtitle, series, formatValue) {
+  const max = Math.max(1, ...series.map((s) => s.value));
+  return `
+  <div class="chart-card">
+    <h3>${esc(title)}</h3><p class="chart-sub">${esc(subtitle)}</p>
+    ${series.length ? `<div class="bar-chart">${series.map((s) => `
+      <div class="bar-row">
+        <span class="bar-label" title="${esc(s.label)}">${esc(s.label)}</span>
+        <span class="bar-track"><span class="bar-fill" data-bar-fill="${Math.round((s.value / max) * 100)}"></span></span>
+        <span class="bar-value">${esc(formatValue(s.value))}</span>
+      </div>`).join('')}</div>`
+    : '<p class="chart-empty">No data yet — confirmed bookings will appear here.</p>'}
+  </div>`;
+}
+function paintBars(root = document) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$('[data-bar-fill]', root).forEach((bar) => { bar.style.width = `${bar.dataset.barFill}%`; });
+  }));
+}
+
+async function loadAdmin() {
+  if (!state.user || String(state.user.role).toUpperCase() !== 'ADMIN') return;
+  /* Assign dropdowns need the full roster even if admin loads first. */
+  if (!state.allPhotographers.length && !state.demoMode) {
+    try {
+      const data = await api('/api/photographers?sort=rating');
+      state.allPhotographers = (data.photographers || [])
+        .map(normalisePhotographer).filter(Boolean);
+    } catch { /* waiting table still renders; assign retries on refresh */ }
+  }
+  let stats = {};
+  let bookings = [];
+  let notifications = [];
+  try {
+    const [statsData, bookingsData, notifData] = await Promise.all([
+      api('/api/admin/stats').catch(() => ({})),
+      api('/api/admin/bookings').catch(() => ({})),
+      api('/api/admin/notifications').catch(() => ({})),
+    ]);
+    stats = statsData.stats || statsData || {};
+    bookings = (bookingsData.bookings || bookingsData || []).map(normaliseBooking);
+    notifications = notifData.notifications || notifData || [];
+    if (bookingsData.stats && !Object.keys(stats).length) stats = bookingsData.stats;
+  } catch (err) {
+    toast(err.message, 'error');
+    return;
+  }
+  renderAdminStats(stats, bookings);
+  renderAdminCharts(stats, bookings);
+  renderAdminWaiting(bookings);
+  renderAdminBookings(bookings);
+  renderAdminNotifications(Array.isArray(notifications) ? notifications : []);
+}
+
+function renderAdminStats(stats, bookings) {
+  const waiting = stats.waiting ?? bookings.filter((b) =>
+    ['WAITING', 'WAITING_LIST'].includes(b.status)).length;
+  const confirmed = stats.confirmed ?? bookings.filter((b) =>
+    ['CONFIRMED', 'ASSIGNED', 'COMPLETED'].includes(b.status)).length;
+  const cancelled = stats.cancelled ?? bookings.filter((b) => b.status === 'CANCELLED').length;
+  const revenue = stats.revenue ?? bookings
+    .filter((b) => ['CONFIRMED', 'COMPLETED'].includes(b.status))
+    .reduce((sum, b) => sum + b.totalPrice, 0);
+  const advanceDue = stats.advanceDue ?? bookings
+    .filter((b) => ['CONFIRMED', 'ASSIGNED'].includes(b.status))
+    .reduce((sum, b) => sum + b.advanceAmount, 0);
+  const cards = [
+    { value: numIN(waiting), label: 'Waiting for assignment', sub: 'Needs a photographer' },
+    { value: numIN(confirmed), label: 'Confirmed', sub: 'Dates locked in' },
+    { value: numIN(cancelled), label: 'Cancelled', sub: 'All time' },
+    { value: inr(revenue), label: 'Confirmed revenue', sub: 'Total booking value' },
+    { value: inr(advanceDue), label: 'Advance due (20%)', sub: 'After assignment' },
+  ];
+  $('#adminStats').innerHTML = cards.map((c) => `
+    <div class="stat"><strong>${esc(c.value)}</strong><span>${esc(c.label)}</span>
+    <span class="stat-sub">${esc(c.sub)}</span></div>`).join('');
+}
+
+function renderAdminCharts(stats, bookings) {
+  let byCity = normaliseSeries(stats.bookingsByCity);
+  if (!byCity.length && bookings.length) {
+    const counts = {};
+    bookings.forEach((b) => { if (b.city) counts[b.city] = (counts[b.city] || 0) + 1; });
+    byCity = normaliseSeries(counts).sort((a, b) => b.value - a.value);
+  }
+  let byMonth = normaliseSeries(stats.revenueByMonth);
+  if (!byMonth.length && bookings.length) {
+    const sums = {};
+    bookings.filter((b) => ['CONFIRMED', 'COMPLETED'].includes(b.status)).forEach((b) => {
+      const key = String(b.startDate || '').slice(0, 7);
+      if (key) sums[key] = (sums[key] || 0) + b.totalPrice;
+    });
+    byMonth = normaliseSeries(sums).sort((a, b) => a.label.localeCompare(b.label))
+      .map((row) => ({
+        ...row,
+        label: new Date(row.label + '-02T00:00:00')
+          .toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
+      }));
+  }
+  $('#adminCharts').innerHTML =
+    barChartHTML('Bookings by city', 'Where celebrations are happening', byCity, (v) => numIN(v))
+    + barChartHTML('Revenue by month', 'Confirmed booking value', byMonth, (v) => inr(v));
+  paintBars($('#adminCharts'));
+}
+
+function adminTableHTML(bookings, { assignable = false } = {}) {
+  if (!bookings.length) {
+    return `<div class="empty-state" style="margin-top:14px">
+      <h3>${assignable ? 'Nothing waiting — all caught up' : 'No bookings yet'}</h3>
+      <p>${assignable
+        ? 'New requests will appear here for assignment.'
+        : 'When customers book, their requests will appear here.'}</p></div>`;
+  }
+  const photographerOptions = (selectedName) => state.allPhotographers
+    .map((p) => `<option ${p.name === selectedName ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  return `
+  <div class="table-wrap"><table class="admin-table">
+    <thead><tr>
+      <th scope="col">Booking</th><th scope="col">Customer</th><th scope="col">Photographer</th>
+      <th scope="col">Event</th><th scope="col">Package</th><th scope="col">Total</th>
+      <th scope="col">Status</th>${assignable ? '<th scope="col">Assign</th>' : ''}
+    </tr></thead>
+    <tbody>${bookings.map((b) => `
+      <tr>
+        <td><span class="cell-strong">${esc(b.id)}</span>
+            <span class="cell-sub">${fmtDate(b.startDate)} · ${b.days} day${b.days > 1 ? 's' : ''}</span></td>
+        <td>${esc(b.customerName || '—')}<span class="cell-sub">${esc(b.mobile || '')}</span></td>
+        <td>${esc(b.assignedPhotographer || b.photographerName)}</td>
+        <td>${esc(b.eventType)}<span class="cell-sub">${esc(b.city)}${b.venue ? ` · ${esc(b.venue)}` : ''}</span></td>
+        <td>${esc(b.packageTier)}</td>
+        <td><span class="cell-strong">${inr(b.totalPrice)}</span>
+            <span class="cell-sub">Advance ${inr(b.advanceAmount)}</span></td>
+        <td><span class="status ${esc(b.status)}">${esc(STATUS_LABEL[b.status] || b.status)}</span></td>
+        ${assignable ? `<td><div class="assign-row">
+            <label class="sr-only" for="assign-${esc(b.id)}">Photographer for booking ${esc(b.id)}</label>
+            <select id="assign-${esc(b.id)}" data-assign-select="${esc(b.id)}">
+              ${photographerOptions(b.photographerName)}
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" data-assign="${esc(b.id)}">
+              Assign &amp; confirm</button>
+          </div></td>` : ''}
+      </tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function renderAdminWaiting(bookings) {
+  const waiting = bookings.filter((b) => ['WAITING', 'WAITING_LIST'].includes(b.status));
+  $('#adminWaiting').innerHTML = adminTableHTML(waiting, { assignable: true });
+  $$('[data-assign]').forEach((btn) => btn.addEventListener('click', async () => {
+    const bookingId = btn.dataset.assign;
+    const select = document.querySelector(`[data-assign-select="${CSS.escape(bookingId)}"]`);
+    const assignedPhotographer = select?.value || '';
+    await withLoading(btn, 'Assigning…', async () => {
+      try {
+        await apiPost(`/api/admin/bookings/${encodeURIComponent(bookingId)}/assign`,
+          { assignedPhotographer });
+        toast(`${assignedPhotographer} assigned — booking ${bookingId} confirmed.`);
+        loadAdmin();
+        loadBookings({ silent: true });
       } catch (err) {
         toast(err.message, 'error');
       }
     });
-  });
+  }));
+}
+function renderAdminBookings(bookings) {
+  $('#adminList').innerHTML = adminTableHTML(bookings);
+}
+function renderAdminNotifications(notifications) {
+  const wrap = $('#adminNotifications');
+  if (!notifications.length) {
+    wrap.innerHTML = `<div class="empty-state" style="margin-top:14px">
+      <h3>No notifications yet</h3>
+      <p>Booking requests, assignments and cancellations will be logged here.</p></div>`;
+    return;
+  }
+  wrap.innerHTML = `<div class="notification-list">${notifications.slice(0, 30).map((n) => {
+    const title = n.title || n.type || n.event || 'Notification';
+    const body = n.message || n.body || n.detail || '';
+    const when = n.createdAt || n.time || n.timestamp || '';
+    return `<div class="notification">
+      <span class="notification-icon" aria-hidden="true">${ICON.bell}</span>
+      <span><strong>${esc(String(title).replace(/_/g, ' '))}</strong>
+      ${body ? `<p>${esc(body)}</p>` : ''}</span>
+      ${when ? `<time>${esc(fmtDateTime(when))}</time>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+function initAdmin() {
+  $('#adminRefresh').addEventListener('click', loadAdmin);
+}
 
-  // Wire Admin Cancel buttons
-  content.querySelectorAll('[data-admin-cancel]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const booking = state.adminBookings.find((b) => b.id === btn.dataset.adminCancel);
-      if (booking) openCancelModal(booking, true);
-    });
-  });
-
-  // Wire Admin Search & Filter
-  content.querySelector('#adminSearchInput')?.addEventListener('input', (e) => {
-    state.adminSearch = e.target.value;
-    renderAdminDashboard();
-    const input = document.getElementById('adminSearchInput');
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
+/* ── 16. Global keyboard + focus trap ─────────────────────────────────── */
+function initKeyboard() {
+  document.addEventListener('keydown', (e) => {
+    if (!$('#lightbox').classList.contains('hidden')) {
+      if (e.key === 'Escape') closeLightbox();
+      else if (e.key === 'ArrowLeft') stepLightbox(-1);
+      else if (e.key === 'ArrowRight') stepLightbox(1);
+      return;
     }
-  });
-  content.querySelector('#adminStatusFilter')?.addEventListener('change', (e) => {
-    state.adminFilter = e.target.value;
-    renderAdminDashboard();
+    if (e.key === 'Escape') {
+      if (!$('#cancelBackdrop').classList.contains('hidden')) closeModal('cancelBackdrop');
+      else if (!$('#authBackdrop').classList.contains('hidden')) closeModal('authBackdrop');
+      else if (!$('#compareBackdrop').classList.contains('hidden')) closeModal('compareBackdrop');
+      else if (!$('#profileBackdrop').classList.contains('hidden')) closeProfile();
+      return;
+    }
+    /* Keep Tab inside the topmost open modal. */
+    if (e.key === 'Tab' && anyModalOpen()) {
+      const open = $$('.modal-backdrop:not(.hidden)').pop();
+      if (!open) return;
+      const focusables = $$(
+        'button:not([disabled]),input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])',
+        open).filter((el) => el.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    }
   });
 }
 
-/* ==================== BOOTSTRAP & EVENT LISTENERS ==================== */
-function initModalsAndEvents() {
-  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-    const collapse = document.getElementById('navCollapse');
-    const isOpen = collapse.classList.toggle('open');
-    document.getElementById('mobileMenuBtn').setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-  });
+/* ── 17. Init ─────────────────────────────────────────────────────────── */
+async function init() {
+  initTheme();
+  initHeader();
+  initHeroSearch();
+  initFilters();
+  initRecent();
+  initCompare();
+  initLightbox();
+  initAuth();
+  initBookings();
+  initAdmin();
+  initKeyboard();
+  observeReveals();
+  renderAuthUI();
 
-  document.querySelectorAll('[data-nav]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      navigateTo(el.dataset.nav);
-    });
-  });
-
-  document.getElementById('heroSearchForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    state.filters.city = document.getElementById('heroCitySelect').value;
-    state.filters.event = document.getElementById('heroEventSelect').value;
-    state.filters.date = document.getElementById('heroDateInput').value;
-    document.getElementById('cityFilter').value = state.filters.city;
-    document.getElementById('eventFilter').value = state.filters.event;
-    syncHeroCityChips();
-    loadPhotographers();
-    document.getElementById('catalogAnchor').scrollIntoView({ behavior: 'smooth' });
-  });
-
-  document.getElementById('heroBrowseBtn').addEventListener('click', () => {
-    document.getElementById('catalogAnchor').scrollIntoView({ behavior: 'smooth' });
-  });
-  document.getElementById('heroBookingsBtn').addEventListener('click', () => navigateTo('bookings'));
-  document.getElementById('bookingsExploreBtn').addEventListener('click', () => navigateTo('explore'));
-  document.getElementById('refreshMyBookingsBtn').addEventListener('click', loadMyBookings);
-
-  document.getElementById('favFilterBtn').addEventListener('click', () => {
-    state.favOnly = !state.favOnly;
-    updateAuthHeader();
-    loadPhotographers();
-    if (state.activeView !== 'explore') navigateTo('explore');
-  });
-
-  // Filter inputs
-  let searchTimer = null;
-  document.getElementById('searchInput').addEventListener('input', (e) => {
-    state.filters.search = e.target.value;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(loadPhotographers, 180);
-  });
-  document.getElementById('cityFilter').addEventListener('change', (e) => {
-    state.filters.city = e.target.value;
-    document.getElementById('heroCitySelect').value = state.filters.city;
-    syncHeroCityChips();
-    loadPhotographers();
-  });
-  document.getElementById('eventFilter').addEventListener('change', (e) => {
-    state.filters.event = e.target.value;
-    document.getElementById('heroEventSelect').value = state.filters.event;
-    loadPhotographers();
-  });
-  document.getElementById('budgetFilter').addEventListener('change', (e) => {
-    state.filters.maxBudget = e.target.value;
-    loadPhotographers();
-  });
-  document.getElementById('sortFilter').addEventListener('change', (e) => {
-    state.filters.sort = e.target.value;
-    loadPhotographers();
-  });
-  document.getElementById('resetFiltersBtn').addEventListener('click', resetAllFilters);
-
-  // Modal close handlers
-  [
-    ['profileModal', 'closeProfileModal'],
-    ['authModal', 'closeAuthModal'],
-    ['cancelModal', 'closeCancelModal'],
-    ['lightboxModal', 'closeLightboxModal'],
-  ].forEach(([modalId, closeId]) => {
-    const modal = document.getElementById(modalId);
-    document.getElementById(closeId).addEventListener('click', () => modal.classList.add('hidden'));
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
-    });
-  });
-
-  window.addEventListener('hashchange', handleHashChange);
-
-  // Gentle live-status polling while viewing My Bookings or Admin
-  setInterval(() => {
-    if (state.activeView === 'bookings' && state.user) {
-      loadMyBookings();
-    } else if (state.activeView === 'admin' && state.user?.role === 'admin') {
-      loadAdminPortal();
-    }
-  }, 15000);
-}
-
-async function boot() {
-  initModalsAndEvents();
-  await restoreSession();
-  await loadFiltersMeta();
+  await loadMeta();
+  syncFilterUI();
   await loadPhotographers();
-  handleHashChange();
+  if (state.demoMode) {
+    toast('Demo mode — backend not connected yet, showing sample photographers.', 'info');
+  }
+  verifySession();
+
+  /* Deep link: #ph-<id> opens that photographer directly. */
+  if (location.hash.startsWith('#ph-')) {
+    openProfile(decodeURIComponent(location.hash.slice(4)));
+  }
+  window.addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#ph-') && !state.profile) {
+      openProfile(decodeURIComponent(location.hash.slice(4)));
+    }
+  });
 }
 
-boot().catch((err) => {
-  console.error(err);
-  toast('Could not initialize CaptureMoments. Please refresh.', 'error');
+document.addEventListener('DOMContentLoaded', () => {
+  init().catch((err) => {
+    console.error(err);
+    toast('Something hiccuped while loading. Please refresh.', 'error');
+  });
 });
