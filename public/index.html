@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CaptureMoments – AWS-Powered Indian Wedding &amp; Event Photography</title>
+  <meta
+    name="description"
+    content="Book verified Indian wedding, engagement, haldi, corporate, and milestone photographers across 9 iconic cities with live pricing and dedicated photographer assignment."
+  />
+  <!-- Google Fonts: Playfair Display (serif headings) + Plus Jakarta Sans (clean body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- =========================================================================
+       AWS S3 + CLOUDFRONT NOTE:
+       This entire /public directory is static HTML/CSS/JS and can be hosted
+       directly on Amazon S3 + CloudFront CDN while API calls go to EC2.
+       ========================================================================= -->
+
+  <!-- Top Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#explore" class="brand" data-nav="explore">
+        <span class="brand-crest" aria-hidden="true">❖</span>
+        <span>
+          <span class="brand-title">CaptureMoments</span>
+          <span class="brand-sub">Royal Indian Photography</span>
+        </span>
+      </a>
+
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu" aria-expanded="false" type="button">
+        <span></span><span></span><span></span>
+      </button>
+
+      <div class="nav-collapse" id="navCollapse">
+        <nav class="nav-links" id="navLinks">
+          <a href="#explore" class="nav-link active" data-nav="explore">Explore</a>
+          <a href="#bookings" class="nav-link" data-nav="bookings">
+            My Bookings
+            <span class="nav-badge hidden" id="myBookingsBadge">0</span>
+          </a>
+          <a href="#admin" class="nav-link hidden" id="adminNavLink" data-nav="admin">Admin Portal</a>
+        </nav>
+
+        <div class="nav-actions" id="navActions">
+          <button class="btn btn-ghost-gold btn-sm" id="favFilterBtn" type="button" title="Show Favourites Only">
+            <span class="heart-icon">♥</span>
+            <span>Favourites</span>
+            <span class="count-pill" id="favCountPill">0</span>
+          </button>
+
+          <div id="authHeaderSlot">
+            <button class="btn btn-gold btn-sm" id="openAuthBtn" type="button">Sign In / Sign Up</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="appMain">
+    <!-- ==================== EXPLORE VIEW ==================== -->
+    <section id="view-explore" class="view-section">
+      <!-- Hero Banner -->
+      <div class="hero">
+        <div class="hero-ornament" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-content">
+            <div class="hero-pill">
+              <span class="emerald-dot"></span>
+              <span>Verified Photographers Across 9 Indian Cities</span>
+            </div>
+            <h1 class="hero-title">
+              Heirloom Moments,<br />
+              <em>Captured in <span class="nowrap">Gold &amp; Grace</span></em>
+            </h1>
+            <p class="hero-desc">
+              Discover trusted photographers for weddings, haldi, engagements and every milestone -
+              from Udaipur palaces to Tirupati temple weddings. Transparent rupee pricing and a
+              dedicated photographer assigned to your event.
+            </p>
+
+            <!-- Hero Quick Search Bar -->
+            <form class="hero-search-bar" id="heroSearchForm">
+              <div class="hero-search-field">
+                <label for="heroCitySelect">City</label>
+                <select id="heroCitySelect">
+                  <option value="ALL">All Cities</option>
+                </select>
+              </div>
+              <div class="hero-search-field">
+                <label for="heroEventSelect">Event</label>
+                <select id="heroEventSelect">
+                  <option value="ALL">All Events</option>
+                </select>
+              </div>
+              <div class="hero-search-field">
+                <label for="heroDateInput">Event Date</label>
+                <input type="date" id="heroDateInput" />
+              </div>
+              <button class="btn btn-gold hero-search-btn" id="heroSearchBtn" type="submit">
+                Search
+              </button>
+            </form>
+
+            <div class="hero-cta-row">
+              <button class="btn btn-gold" id="heroBrowseBtn" type="button">
+                Browse Photographers
+              </button>
+              <button class="btn btn-outline-ivory" id="heroBookingsBtn" type="button">
+                Track My Bookings
+              </button>
+            </div>
+
+            <div class="hero-city-strip" id="heroCityStrip" aria-label="Filter by City">
+              <!-- Quick city chips populated by JS -->
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="hero-frame">
+              <img
+                src="/images/hero-wedding.jpg"
+                alt="Royal Indian wedding couple under a maroon and gold mandap"
+                class="hero-img"
+              />
+              <div class="hero-floating-card">
+                <div class="flow-step-mini">
+                  <span class="badge badge-gold">1. Waiting List</span>
+                  <span>→</span>
+                  <span class="badge badge-emerald">2. Photographer Assigned</span>
+                  <span>→</span>
+                  <span class="badge badge-emerald-solid">3. Confirmed</span>
+                </div>
+                <p>Reserve with <strong>20% advance</strong> • No double-booking</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Powered by AWS Strip -->
+      <div class="aws-strip" aria-label="AWS Cloud Architecture">
+        <div class="container aws-strip-inner">
+          <span class="aws-strip-label">
+            <span class="emerald-dot"></span>
+            Powered by AWS
+          </span>
+          <div class="aws-services-row">
+            <span class="aws-chip">S3 + CloudFront</span>
+            <span class="aws-chip">EC2</span>
+            <span class="aws-chip">RDS</span>
+            <span class="aws-chip">SNS + Lambda</span>
+            <span class="aws-chip">IAM</span>
+            <span class="aws-chip">CloudWatch</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <section class="container filter-section" id="catalogAnchor">
+        <div class="filter-card">
+          <div class="filter-grid">
+            <div class="field">
+              <label for="searchInput">Search Photographer or Style</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="e.g. Aarav, candid, temple, drone..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field">
+              <label for="cityFilter">City</label>
+              <select id="cityFilter">
+                <option value="ALL">All 9 Cities</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="eventFilter">Event Type</label>
+              <select id="eventFilter">
+                <option value="ALL">All 10 Events</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="budgetFilter">Max Budget / Day</label>
+              <select id="budgetFilter">
+                <option value="0">Any Budget</option>
+                <option value="25000">Up to ₹25,000</option>
+                <option value="40000">Up to ₹40,000</option>
+                <option value="60000">Up to ₹60,000</option>
+                <option value="75000">Up to ₹75,000</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sortFilter">Sort By</label>
+              <select id="sortFilter">
+                <option value="rating_desc">Highest Rated</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="reviews_desc">Most Reviewed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-footer">
+            <p class="results-summary" id="resultsSummary">Loading photographers...</p>
+            <div class="filter-footer-actions">
+              <button class="btn btn-text" id="resetFiltersBtn" type="button">Reset Filters</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Photographers Grid -->
+      <section class="container catalog-section">
+        <div class="photographers-grid" id="photographersGrid">
+          <!-- Cards rendered dynamically -->
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== MY BOOKINGS VIEW ==================== -->
+    <section id="view-bookings" class="view-section hidden">
+      <div class="container page-wrap">
+        <div class="page-header">
+          <div>
+            <span class="eyebrow">Live Reservation Tracker</span>
+            <h2 class="section-title">My Bookings</h2>
+            <p class="section-subtitle">
+              Track your Booking ID, photographer assignment, 20% advance details, and live status.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-outline-maroon" id="refreshMyBookingsBtn" type="button">
+              ↻ Refresh Live Status
+            </button>
+            <button class="btn btn-gold" id="bookingsExploreBtn" type="button">
+              + New Booking
+            </button>
+          </div>
+        </div>
+
+        <div id="myBookingsContent">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN DASHBOARD VIEW ==================== -->
+    <section id="view-admin" class="view-section hidden">
+      <div class="container page-wrap">
+        <div class="page-header">
+          <div>
+            <span class="eyebrow">Operations &amp; Revenue Control</span>
+            <h2 class="section-title">Admin Dashboard</h2>
+            <p class="section-subtitle">
+              Manage the Waiting List, assign photographers to confirm bookings, and monitor revenue &amp; AWS notifications.
+            </p>
+          </div>
+          <div class="page-header-actions" id="adminHeaderActions"></div>
+        </div>
+
+        <div id="adminContent">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-title footer-brand">CaptureMoments</div>
+        <p class="footer-note">
+          Curated Indian Wedding &amp; Event Photography Marketplace • Built for S3 + CloudFront, EC2 &amp; RDS MySQL.
+        </p>
+      </div>
+      <div class="footer-links">
+        <a href="#explore" data-nav="explore">Explore</a>
+        <a href="#bookings" data-nav="bookings">My Bookings</a>
+        <a href="#admin" id="adminFooterLink" class="hidden" data-nav="admin">Admin Portal</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== PHOTOGRAPHER PROFILE & BOOKING MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-sheet modal-xl">
+      <button class="modal-close" id="closeProfileModal" type="button" aria-label="Close Profile">✕</button>
+      <div id="profileModalBody">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AUTH (LOGIN / SIGNUP / ADMIN SETUP) MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-sheet modal-sm">
+      <button class="modal-close" id="closeAuthModal" type="button" aria-label="Close Authentication">✕</button>
+      <div id="authModalBody">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CANCEL BOOKING CONFIRMATION MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
+    <div class="modal-sheet modal-sm">
+      <button class="modal-close" id="closeCancelModal" type="button" aria-label="Close Cancel Dialog">✕</button>
+      <div id="cancelModalBody">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PORTFOLIO LIGHTBOX ==================== -->
+  <div class="modal-backdrop hidden" id="lightboxModal" role="dialog" aria-modal="true">
+    <div class="lightbox-wrap">
+      <button class="modal-close lightbox-close" id="closeLightboxModal" type="button" aria-label="Close Image">✕</button>
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
