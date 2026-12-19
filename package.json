@@ -1,6 +1,6 @@
 {
   "dependencies": {},
-  "description": "CaptureMoments V3.2 \u2014 AWS-Powered Photographer Booking System. Zero-dependency Node.js backend + static frontend; local JSON database with an RDS MySQL schema for the AWS phase.",
+  "description": "CaptureMoments V4 \u2014 AWS-Powered Photographer Booking System. Zero-dependency Node.js backend + static frontend; local JSON database with an RDS MySQL schema for the AWS phase.",
   "engines": {
     "node": ">=18"
   },
@@ -16,11 +16,11 @@
   ],
   "license": "UNLICENSED",
   "main": "server.js",
-  "name": "capturemoments-v3",
+  "name": "capturemoments-v4",
   "private": true,
   "scripts": {
     "start": "node server.js",
     "test": "node tests/test.js"
   },
-  "version": "3.2.0"
+  "version": "4.0.0"
 }

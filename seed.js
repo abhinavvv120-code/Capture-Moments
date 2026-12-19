@@ -1,11 +1,11 @@
 'use strict';
 /**
- * CaptureMoments V3.2 — seed catalogue.
+ * CaptureMoments V4 — seed catalogue.
  * ---------------------------------------------------------------------------
  * This module is the single source of truth for the marketplace catalogue:
  * the 9 cities, the 10 event types and the 12 photographers (names, cities,
  * base prices and ratings carried over from V2, everything else deepened for
- * V3: bios, languages, equipment, response times, packages, portfolios,
+ * Bios, languages, equipment, response times, packages, portfolios,
  * seed reviews, rating distributions and pre-booked availability dates).
  *
  * In the AWS phase this catalogue becomes rows in Amazon RDS MySQL
@@ -318,8 +318,8 @@ function buildBookedDates(index) {
 
 // ---------------------------------------------------------------------------
 // The 12 photographers. Names / cities / base prices / ratings / review
-// counts / years / events shot / specialties are the V2 catalogue; bios,
-// languages, equipment and response times are new in V3.
+// counts / years / events shot / specialties are the established catalogue; bios,
+// languages, equipment and response times.
 // ---------------------------------------------------------------------------
 
 const PHOTOGRAPHER_SEED = [

@@ -1,9 +1,9 @@
 @echo off
-title CaptureMoments V3
+title CaptureMoments V4
 cd /d "%~dp0"
 
 echo ============================================
-echo   CaptureMoments V3 - Photographer Booking
+echo   CaptureMoments V4 - Photographer Booking
 echo ============================================
 echo.
 
@@ -12,6 +12,15 @@ if errorlevel 1 (
   echo Node.js is not installed or not on PATH.
   echo Please install Node.js 18 or newer from https://nodejs.org
   echo then double-click start.bat again.
+  echo.
+  pause
+  exit /b 1
+)
+
+node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)"
+if errorlevel 1 (
+  echo Your Node.js is too old. CaptureMoments V4 needs Node.js 18 or newer.
+  echo Please update from https://nodejs.org then double-click start.bat again.
   echo.
   pause
   exit /b 1

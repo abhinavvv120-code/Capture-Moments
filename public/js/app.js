@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════════════
-   CaptureMoments V3 — Frontend application
+   CaptureMoments V4 — Frontend application
    ────────────────────────────────────────────────────────────────────────
    Vanilla JS, no build step, organised in modules:
      1. Utilities (escaping, INR/date formatting, storage, debounce)
@@ -232,7 +232,9 @@ function toast(message, kind = 'success') {
   el.className = `toast ${kind}`;
   el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   const icon = kind === 'error' ? ICON.x : kind === 'info' ? ICON.bell : ICON.check;
-  el.innerHTML = `<span class="toast-icon" aria-hidden="true">${icon}</span><span>${esc(message)}</span>`;
+  el.innerHTML = `<span class="toast-icon" aria-hidden="true">${icon}</span><span>${esc(message)}</span>
+    <button type="button" class="toast-close" aria-label="Dismiss notification">${ICON.x}</button>`;
+  el.querySelector('.toast-close').addEventListener('click', () => el.remove());
   stack.appendChild(el);
   while (stack.children.length > 3) stack.firstChild.remove();
   setTimeout(() => {
@@ -289,14 +291,15 @@ function animateCounter(el, target, decimals = 0) {
 function renderHeroStats() {
   const stats = state.stats || {};
   const values = {
-    photographers: stats.photographers ?? 12,
-    cities: stats.cities ?? 9,
-    events: stats.events ?? 10,
-    avgRating: stats.avgRating ?? 4.8,
-    bookingsCompleted: stats.bookingsCompleted ?? 0,
+    photographers: stats.photographers ?? null,
+    cities: stats.cities ?? (state.cities.length || null),
+    events: stats.events ?? (state.events.length || null),
+    avgRating: stats.avgRating ?? null,
+    bookingsCompleted: stats.bookingsCompleted ?? null,
   };
   $$('#heroStats .counter').forEach((el) => {
     const key = el.dataset.counter;
+    if (values[key] === null) { el.textContent = '—'; return; }
     animateCounter(el, values[key], Number(el.dataset.decimals) || 0);
   });
 }
@@ -524,6 +527,7 @@ function attachSuggestions(input, box) {
   const close = () => {
     box.classList.add('hidden');
     input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
     activeIndex = -1;
   };
   const render = () => {
@@ -531,15 +535,17 @@ function attachSuggestions(input, box) {
     if (!input.value.trim()) { close(); return; }
     box.innerHTML = items.length
       ? items.map((item, i) => `
-          <button type="button" class="suggestion ${i === activeIndex ? 'active' : ''}"
+          <div class="suggestion ${i === activeIndex ? 'active' : ''}" id="${box.id}-opt-${i}"
                   role="option" aria-selected="${i === activeIndex}" data-sug="${i}">
             ${item.image ? `<img src="${safeUrl(item.image)}" alt="" loading="lazy">` : ''}
             <span class="sug-main"><strong>${esc(item.label)}</strong><small>${esc(item.sub)}</small></span>
             <span class="sug-kind">${esc(item.kind)}</span>
-          </button>`).join('')
+          </div>`).join('')
       : '<p class="suggestions-empty">No matches yet — press Enter to search anyway.</p>';
     box.classList.remove('hidden');
     input.setAttribute('aria-expanded', 'true');
+    if (activeIndex >= 0) input.setAttribute('aria-activedescendant', `${box.id}-opt-${activeIndex}`);
+    else input.removeAttribute('aria-activedescendant');
     $$('[data-sug]', box).forEach((el) => el.addEventListener('mousedown', (e) => {
       e.preventDefault();
       items[Number(el.dataset.sug)]?.action();
@@ -615,6 +621,7 @@ function paintBudgetSlider() {
 function clearFilters() {
   state.filters = { q: '', city: '', event: '', maxBudget: 0, sort: 'rating', favsOnly: false };
   $('#hsQuery').value = ''; $('#hsCity').value = ''; $('#hsEvent').value = '';
+  $('#hsDate').value = ''; state.preferredDate = '';
   syncFilterUI();
   loadPhotographers();
 }
@@ -798,7 +805,6 @@ function renderGrid(list) {
     ? `Showing ${plural(list.length, 'photographer')}${where}`
     : '';
   $('#gridEmpty').classList.toggle('hidden', list.length > 0);
-  grid.setAttribute('aria-hidden', list.length ? 'false' : 'true');
   grid.innerHTML = list.map(cardHTML).join('');
   $$('[data-card]', grid).forEach((card) => {
     card.addEventListener('click', (e) => {
@@ -1031,18 +1037,20 @@ function anyModalOpen() {
 function defaultPackages(p) {
   const base = p.pricePerDay || 25000;
   return [
-    { tier: 'Essential', pricePerDay: base, hours: 6, editedPhotos: 150, deliveryDays: 10,
+    { tier: 'Basic', pricePerDay: base, hours: 6, editedPhotos: 150, deliveryDays: 10,
       features: ['1 photographer', '6 hours coverage', '150 edited photos', 'Online gallery'] },
-    { tier: 'Signature', pricePerDay: Math.round(base * 1.45 / 500) * 500, hours: 10,
+    { tier: 'Standard', pricePerDay: Math.round(base * 1.45 / 500) * 500, hours: 10,
       editedPhotos: 350, deliveryDays: 7,
       features: ['2 photographers', '10 hours coverage', '350 edited photos', 'Premium album', 'Online gallery'] },
-    { tier: 'Grand', pricePerDay: Math.round(base * 2.1 / 500) * 500, hours: 14,
+    { tier: 'Premium', pricePerDay: Math.round(base * 2.1 / 500) * 500, hours: 14,
       editedPhotos: 600, deliveryDays: 5,
       features: ['2 photographers + assistant', 'Full-day coverage', '600 edited photos', 'Premium album + prints', 'Priority delivery'] },
   ];
 }
 function normalisePackages(p) {
   const raw = Array.isArray(p.packages) && p.packages.length ? p.packages : defaultPackages(p);
+  /* Cheapest first: index 0 is the Basic/from price shown on cards,
+     whatever order the API returns tiers in. */
   return raw.map((pkg) => ({
     tier: pkg.tier || pkg.name || 'Package',
     pricePerDay: Number(pkg.pricePerDay ?? pkg.price) || p.pricePerDay || 0,
@@ -1050,7 +1058,7 @@ function normalisePackages(p) {
     editedPhotos: pkg.editedPhotos ?? null,
     deliveryDays: pkg.deliveryDays ?? null,
     features: Array.isArray(pkg.features) ? pkg.features : [],
-  }));
+  })).sort((a, b) => a.pricePerDay - b.pricePerDay);
 }
 function normalisePortfolio(p) {
   const raw = Array.isArray(p.portfolio) ? p.portfolio : [];
@@ -1081,13 +1089,10 @@ function ratingDistribution(p, reviews) {
       star, count: Number(raw[star] ?? raw[String(star)] ?? raw[`${star}star`]) || 0,
     }));
   }
-  /* Estimate a believable spread from the average when the API omits it. */
-  const total = Math.max(p.reviewsCount, reviews.length, 1);
-  const avg = Math.min(5, Math.max(1, p.rating || 4.5));
-  const weights = [5, 4, 3, 2, 1].map((star) => Math.exp(-Math.pow(star - avg, 2) / 0.9));
-  const sum = weights.reduce((a, b) => a + b, 0);
-  return [5, 4, 3, 2, 1].map((star, i) => ({
-    star, count: Math.round((weights[i] / sum) * total),
+  /* Honest bars only: count the written reviews we actually have.
+     Never invent a spread from the average. */
+  return [5, 4, 3, 2, 1].map((star) => ({
+    star, count: reviews.filter((r) => Math.round(r.rating) === star).length,
   }));
 }
 
@@ -1180,10 +1185,10 @@ function renderProfile(p, reviews, eligibility) {
   <div class="profile-layout">
     <div class="profile-main">
       <section class="profile-block" aria-label="About ${esc(p.name)}">
-        <div class="profile-hero" data-lightbox-open="0" tabindex="0" role="button"
+        <button type="button" class="profile-hero" data-lightbox-open="0"
              aria-label="Open photo gallery">
           <img src="${safeUrl(p.portfolio[0]?.url || p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
-        </div>
+        </button>
         <h3 style="margin-top:28px">About ${esc(firstName(p.name))}</h3>
         <p class="profile-bio">${esc(p.bio ||
           `${p.name} photographs ${p.specialties.join(', ').toLowerCase() || 'celebrations'} across ${p.city} with a calm, candid eye — present for the big moments, invisible for the quiet ones.`)}</p>
@@ -1202,11 +1207,11 @@ function renderProfile(p, reviews, eligibility) {
         <h3>Portfolio</h3>
         <div class="portfolio">
           ${p.portfolio.map((item, i) => `
-            <figure data-lightbox-open="${i}" tabindex="0" role="button"
+            <button type="button" class="portfolio-item" data-lightbox-open="${i}"
                     aria-label="View photo: ${esc(item.caption)}">
               <img loading="lazy" src="${safeUrl(item.url)}" alt="${esc(item.caption)}">
-              <figcaption>${esc(item.caption)}</figcaption>
-            </figure>`).join('')}
+              <span class="portfolio-cap">${esc(item.caption)}</span>
+            </button>`).join('')}
         </div>
       </section>
 
@@ -1243,14 +1248,15 @@ function renderProfile(p, reviews, eligibility) {
             <div class="stars" aria-hidden="true">${starsHTML(p.rating)}</div>
             <small>${plural(p.reviewsCount, 'verified rating')} · ${plural(reviews.length, 'written review')} shown</small>
           </div>
-          <div class="distribution" aria-label="Rating distribution">
+          ${reviews.length ? `<div class="distribution" aria-label="Rating distribution of written reviews">
             ${distribution.map((d) => `
               <div class="dist-row">
                 <span class="dist-label">${d.star}★</span>
-                <span class="dist-bar"><span class="dist-fill" data-dist-fill="${Math.round((d.count / distTotal) * 100)}"></span></span>
+                <span class="dist-bar"><span class="dist-fill" style="--fill:${Math.round((d.count / distTotal) * 100)}%"></span></span>
                 <span class="dist-count">${numIN(d.count)}</span>
               </div>`).join('')}
-          </div>
+            <p class="field-hint">Bars count the ${plural(reviews.length, 'written review')} below.</p>
+          </div>` : '<p class="muted">No written reviews yet, so there is no rating breakdown to show.</p>'}
         </div>
         <div id="reviewsList">
           ${reviews.length ? reviews.slice(0, visibleReviews).map(reviewHTML).join('')
@@ -1326,10 +1332,6 @@ function renderProfile(p, reviews, eligibility) {
 
   modal.scrollTop = 0;
   wireProfile(p, reviews, eligibility);
-  /* Animate distribution bars once painted. */
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    $$('[data-dist-fill]', modal).forEach((bar) => { bar.style.width = `${bar.dataset.distFill}%`; });
-  }));
 }
 
 function reviewHTML(r) {
@@ -1391,7 +1393,6 @@ function wireProfile(p, reviews, eligibility) {
   $$('[data-lightbox-open]', modal).forEach((el) => {
     const open = () => openLightbox(p.portfolio, Number(el.dataset.lightboxOpen));
     el.addEventListener('click', open);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   });
 
   /* See-all reviews */
@@ -1444,8 +1445,8 @@ function wireProfile(p, reviews, eligibility) {
     });
     renderSummary();
   }
-  $$('#packageGrid .pkg', modal).forEach((el) => {
-    el.addEventListener('click', () => selectTier(el.dataset.tier));
+  $$('#packageGrid [data-choose-tier]', modal).forEach((btn) => {
+    btn.addEventListener('click', () => selectTier(btn.dataset.chooseTier));
   });
   $('#bkPackage').addEventListener('change', (e) => selectTier(e.target.value));
 
@@ -1488,7 +1489,8 @@ function wireProfile(p, reviews, eligibility) {
         iso === today ? 'today' : '', selected ? 'selected' : '', inRange ? 'in-range' : '']
         .filter(Boolean).join(' ');
       cells += (booked || past)
-        ? `<span class="${classes}" aria-label="${fmtDate(iso)} ${booked ? 'booked' : iso === today ? 'today, too soon to book' : 'past'}">${day}</span>`
+        ? `<button type="button" class="${classes}" disabled ${iso === today ? 'aria-current="date"' : ''}
+             aria-label="${fmtDate(iso)} ${booked ? 'booked' : iso === today ? 'today, too soon to book' : 'past'}">${day}</button>`
         : `<button type="button" class="${classes}" data-cal-day="${iso}"
              aria-pressed="${selected}" aria-label="Select ${fmtDate(iso)}">${day}</button>`;
     }
@@ -1498,7 +1500,8 @@ function wireProfile(p, reviews, eligibility) {
         <span class="cal-nav">
           <button type="button" id="calPrev" aria-label="Previous month"
             ${calCursor <= thisMonth ? 'disabled' : ''}>${ICON.chevL}</button>
-          <button type="button" id="calNext" aria-label="Next month">${ICON.chevR}</button>
+          <button type="button" id="calNext" aria-label="Next month"
+            ${calCursor >= new Date(thisMonth.getFullYear(), thisMonth.getMonth() + 6, 1) ? 'disabled' : ''}>${ICON.chevR}</button>
         </span>
       </div>
       <div class="cal-grid">${cells}</div>
@@ -1507,7 +1510,14 @@ function wireProfile(p, reviews, eligibility) {
         <span><span class="cal-swatch booked-sw"></span>Booked</span>
         <span><span class="cal-swatch range-sw"></span>Your days</span>
         <span><span class="cal-swatch today-sw"></span>Today (too soon)</span>
-      </div>`;
+      </div>
+      ${(() => {
+        const conflict = booking.date && Array.from({ length: booking.days },
+          (_, i) => addDaysISO(booking.date, i)).find((d) => p.bookedDates.includes(d));
+        return conflict
+          ? `<p class="cal-note warn" role="alert">${esc(firstName(p.name))} is already booked on ${fmtDate(conflict)} — please pick a start date or fewer days so your whole range is free.</p>`
+          : `<p class="cal-note">Earliest start: tomorrow, ${fmtDate(minBookingISO())} — photographers need at least one day's notice.</p>`;
+      })()}`;
     $('#calPrev')?.addEventListener('click', () => {
       calCursor = new Date(year, month - 1, 1); renderCalendar();
     });
@@ -1552,9 +1562,10 @@ function wireProfile(p, reviews, eligibility) {
       showFieldError(dateInput, $('#bkDateError'),
         'Please choose tomorrow or later — photographers need at least one day\'s notice.');
       valid = false;
-    } else if (p.bookedDates.includes(dateInput.value)) {
+    } else if (Array.from({ length: booking.days }, (_, i) => addDaysISO(dateInput.value, i))
+        .some((d) => p.bookedDates.includes(d))) {
       showFieldError(dateInput, $('#bkDateError'),
-        `${firstName(p.name)} is already booked that day — please choose another date.`);
+        `${firstName(p.name)} is already booked on one of those days — please choose another start date or fewer days.`);
       valid = false;
     } else clearFieldError(dateInput, $('#bkDateError'));
     if (name.length < 2) {
@@ -1660,7 +1671,9 @@ function clearFieldError(input, errorEl) {
 
 /* ── 12. Lightbox (keyboard ←/→/Esc, captions, counter) ───────────────── */
 const lightboxState = { items: [], index: 0 };
+let lightboxReturnFocus = null;
 function openLightbox(items, index = 0) {
+  lightboxReturnFocus = document.activeElement;
   lightboxState.items = items;
   lightboxState.index = index;
   paintLightbox();
@@ -1689,6 +1702,7 @@ function stepLightbox(delta) {
 function closeLightbox() {
   $('#lightbox').classList.add('hidden');
   if (!$$('.modal-backdrop:not(.hidden)').length) document.body.style.overflow = '';
+  lightboxReturnFocus?.focus?.({ preventScroll: true });
 }
 function initLightbox() {
   $('#lightboxClose').addEventListener('click', closeLightbox);
@@ -1725,11 +1739,11 @@ function openAuth(note = '', startMode = 'login') {
         </div>
         <button type="button" class="icon-btn" id="authClose" aria-label="Close sign in">${ICON.x}</button>
       </div>
-      <div class="auth-tabs" role="tablist" aria-label="Sign in or create account">
-        <button type="button" class="auth-tab" role="tab" data-auth-mode="login"
-                aria-selected="${mode === 'login'}">Sign in</button>
-        <button type="button" class="auth-tab" role="tab" data-auth-mode="register"
-                aria-selected="${mode === 'register'}">Create account</button>
+      <div class="auth-tabs" role="group" aria-label="Sign in or create account">
+        <button type="button" class="auth-tab" data-auth-mode="login"
+                aria-pressed="${mode === 'login'}">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-mode="register"
+                aria-pressed="${mode === 'register'}">Create account</button>
       </div>
       <form class="form-stack" id="authForm" novalidate>
         ${mode === 'register' ? `
@@ -2228,6 +2242,15 @@ function initKeyboard() {
       if (e.key === 'Escape') closeLightbox();
       else if (e.key === 'ArrowLeft') stepLightbox(-1);
       else if (e.key === 'ArrowRight') stepLightbox(1);
+      else if (e.key === 'Home') { lightboxState.index = 0; paintLightbox(); }
+      else if (e.key === 'End') { lightboxState.index = lightboxState.items.length - 1; paintLightbox(); }
+      else if (e.key === 'Tab') {
+        const btns = $$('#lightbox button').filter((b) => b.style.visibility !== 'hidden');
+        if (!btns.length) return;
+        const first = btns[0]; const last = btns[btns.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
       return;
     }
     if (e.key === 'Escape') {

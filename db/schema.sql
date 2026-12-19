@@ -1,5 +1,5 @@
 -- ============================================================================
--- CaptureMoments V3 — Amazon RDS MySQL schema (AWS phase)
+-- CaptureMoments V4 — Amazon RDS MySQL schema (AWS phase)
 -- ----------------------------------------------------------------------------
 -- Locally the app stores user data in data/db.json and the catalogue in
 -- seed.js. On AWS both move into RDS MySQL (db.t3.micro, MySQL 8.0,
@@ -10,6 +10,27 @@
 -- Money is stored in whole rupees (INT) — the app never deals in paise.
 -- Dates that are pure calendar days use DATE; timestamps use DATETIME(3)
 -- in UTC. Passwords are scrypt hashes ("salt:hash"), never plain text.
+--
+-- SWITCH-OVER (read before the AWS phase — honest status):
+--   The shipped V4 server reads/writes data/db.json ONLY. Setting the
+--   DB_* variables in .env.example does not switch it to RDS; a MySQL
+--   data layer still has to be written once the AWS account exists
+--   (that needs a driver dependency, breaking zero-dependency local
+--   mode, so it lands as an AWS-only layer, not a local change).
+--   Migration order when that day comes:
+--     1. Create the RDS MySQL 8 instance (private subnets, ap-south-1),
+--        run this file, then load photographers/packages/portfolio/
+--        booked-dates/reviews from seed.js.
+--     2. Create a least-privilege app user (example at the bottom) and
+--        put its password in Secrets Manager — never in source or .env
+--        committed to git. The app never uses the RDS master user.
+--     3. Copy users/bookings/reviews/notifications from db.json in FK
+--        order (users -> bookings -> timeline/reviews/notifications),
+--        preserving ids, then set sequences.next_value past the highest
+--        existing CM-2026-#### number.
+--     4. Point the EC2 environment at DB_HOST etc., restart, and verify
+--        /api/health, a login, a waiting-list booking and an assignment
+--        before switching DNS/CloudFront over.
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS capturemoments
@@ -37,7 +58,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- photographers — the catalogue (seed.js PHOTOGRAPHERS).
 -- specialties / languages / equipment / rating_distribution are JSON
 -- columns locally; in a stricter normalisation they become join tables,
--- but JSON keeps the V3 API shape identical after migration.
+-- but JSON keeps the V4 API shape identical after migration.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS photographers (
   id                  VARCHAR(20)   NOT NULL PRIMARY KEY,   -- 'ph1' .. 'ph12'
@@ -133,7 +154,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   id                     VARCHAR(20)  NOT NULL PRIMARY KEY, -- 'CM-2026-1001'
   user_id                VARCHAR(40)  NOT NULL,
   photographer_id        VARCHAR(20)  NOT NULL,
-  assigned_photographer  VARCHAR(80)  NULL,                 -- set on assignment
+  assigned_photographer  VARCHAR(80)  NULL,                 -- display name, set on assignment
+  assigned_photographer_id VARCHAR(20) NULL,                -- catalogue id, set on assignment
   package_tier           ENUM('Basic', 'Standard', 'Premium') NOT NULL,
   package_price_per_day  INT          NOT NULL,
   event_type             VARCHAR(60)  NOT NULL,
@@ -162,10 +184,17 @@ CREATE TABLE IF NOT EXISTS bookings (
     FOREIGN KEY (user_id) REFERENCES users (id),
   CONSTRAINT fk_bookings_photographer
     FOREIGN KEY (photographer_id) REFERENCES photographers (id),
+  CONSTRAINT fk_bookings_assigned_photographer
+    FOREIGN KEY (assigned_photographer_id) REFERENCES photographers (id),
   CONSTRAINT chk_bookings_days CHECK (days BETWEEN 1 AND 7),
   CONSTRAINT chk_bookings_money CHECK (
     total_price = package_price_per_day * days
+    AND advance_amount = ROUND(total_price * 0.2)
     AND advance_amount + balance_amount = total_price
+  ),
+  CONSTRAINT chk_bookings_assigned CHECK (
+    status IN ('WAITING_LIST', 'CANCELLED')
+    OR assigned_photographer_id IS NOT NULL
   ),
   CONSTRAINT chk_bookings_cancel_informed CHECK (
     status <> 'CANCELLED' OR photographer_informed = TRUE
@@ -262,4 +291,14 @@ ON DUPLICATE KEY UPDATE name = name;
 --                          SUM(total_price) FROM bookings
 --                   WHERE status IN ('CONFIRMED','COMPLETED')
 --                   GROUP BY month ORDER BY month;
+-- ----------------------------------------------------------------------------
+
+-- ----------------------------------------------------------------------------
+-- Least-privilege app user (run once as the RDS master user, with a real
+-- password from Secrets Manager — never commit that password):
+--   CREATE USER 'capturemoments_app'@'%' IDENTIFIED BY '<from Secrets Manager>';
+--   GRANT SELECT, INSERT, UPDATE, DELETE ON capturemoments.* TO 'capturemoments_app'@'%';
+-- No DDL, no GRANT OPTION, no access to other databases: if the EC2 box
+-- is compromised, the attacker still cannot drop tables or read mysql.*.
+-- Restrict the RDS security group to the EC2 security group on 3306 only.
 -- ----------------------------------------------------------------------------

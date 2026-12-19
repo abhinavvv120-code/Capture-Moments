@@ -2,13 +2,20 @@
 .env
 .env.*
 !.env.example
+jwt-secret
+jwt-secret.*
+.jwt-secret
+*jwt-secret*
+*.pem
+*.key
 
 # Dependencies (this project has none, but keep the rule)
 node_modules/
 
-# Local database and runtime data — contains user accounts and bookings
-data/*.json
-data/*.tmp
+# Local database and runtime data — contains user accounts (scrypt
+# password hashes), bookings and notifications. The server recreates
+# data/ and data/db.json on first boot, so nothing here is needed in git.
+data/
 *.corrupt-*
 
 # Logs

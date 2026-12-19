@@ -1,11 +1,12 @@
 'use strict';
 /**
- * CaptureMoments V3 — end-to-end API tests.
+ * CaptureMoments V4 — end-to-end API tests.
  * Spawns the real server on a free port with a throwaway temp database,
  * then exercises the full contract over HTTP with Node's built-in fetch.
  * Run with: npm test   (exit code 0 = all assertions passed)
  */
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -56,7 +57,7 @@ async function waitForHealth(base, child) {
 async function main() {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v3-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v4-'));
   const dbFile = path.join(tmpDir, 'db.json');
 
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -65,7 +66,8 @@ async function main() {
       PORT: String(port),
       HOST: '127.0.0.1',
       CAPTUREMOMENTS_DB: dbFile,
-      JWT_SECRET: 'test-secret-not-for-production',
+      JWT_SECRET: 'test-secret-not-for-production-0123456789',
+      AUTH_RATE_LIMIT: '10',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -73,12 +75,13 @@ async function main() {
   child.stdout.on('data', (d) => { serverLog += d; });
   child.stderr.on('data', (d) => { serverLog += d; });
 
-  const api = async (method, urlPath, { token, body } = {}) => {
+  const api = async (method, urlPath, { token, body, headers = {} } = {}) => {
     const res = await fetch(`${base}${urlPath}`, {
       method,
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -90,7 +93,7 @@ async function main() {
 
   try {
     await waitForHealth(base, child);
-    console.log(`CaptureMoments V3 API tests against ${base}\n`);
+    console.log(`CaptureMoments V4 API tests against ${base}\n`);
 
     // --- Health & meta ---------------------------------------------------
     console.log('Health and meta');
@@ -98,12 +101,20 @@ async function main() {
     assertEqual(health.status, 200, 'health returns 200');
     assert(health.json.ok === true, 'health ok flag is true');
     assertEqual(health.json.service, 'CaptureMoments', 'health names the service');
-    assertEqual(health.json.version, '3.2.0', 'health reports version 3.2.0');
+    assertEqual(health.json.version, '4.0.0', 'health reports version 4.0.0');
     assert(typeof health.json.time === 'string', 'health includes a timestamp');
     assert(health.headers.get('x-content-type-options') === 'nosniff',
       'security header X-Content-Type-Options present');
-    assert((health.headers.get('content-security-policy') || '').includes("default-src 'self'"),
-      'Content-Security-Policy header present');
+    const csp = health.headers.get('content-security-policy') || '';
+    assert(csp.includes("default-src 'self'"), 'Content-Security-Policy header present');
+    assert(csp.includes("object-src 'none'"), 'CSP blocks plugins (object-src none)');
+    assert(csp.includes('https://images.unsplash.com') && csp.includes('https://picsum.photos'),
+      'CSP allows the image hosts the frontend actually uses');
+    assert(!/script-src[^;]*unsafe-inline/.test(csp),
+      'CSP script-src has no unsafe-inline');
+    assertEqual(health.headers.get('x-frame-options'), 'DENY', 'X-Frame-Options DENY');
+    assertEqual(health.headers.get('referrer-policy'),
+      'strict-origin-when-cross-origin', 'Referrer-Policy present');
 
     const meta = await api('GET', '/api/meta');
     assertEqual(meta.json.cities.length, 9, 'meta lists 9 cities');
@@ -117,6 +128,29 @@ async function main() {
       'meta stats: sane average rating');
     assert(meta.json.stats.bookingsCompleted > 2000,
       'meta stats: lifetime bookings completed is substantial');
+
+    // Seed catalogue invariants (direct, no HTTP): realistic and consistent.
+    const seed = require('../seed');
+    assertEqual(seed.PHOTOGRAPHERS.length, 12, 'seed: 12 photographers');
+    assertEqual(new Set(seed.PHOTOGRAPHERS.map((x) => x.id)).size, 12,
+      'seed: photographer ids are unique');
+    assert(seed.PHOTOGRAPHERS.every((x) => x.packages.length === 3
+      && x.packages[0].pricePerDay === x.pricePerDay
+      && x.packages[1].pricePerDay > x.packages[0].pricePerDay
+      && x.packages[2].pricePerDay > x.packages[1].pricePerDay),
+    'seed: Basic price is the card price and tiers ascend');
+    assert(seed.PHOTOGRAPHERS.every((x) => Object.values(x.ratingDistribution)
+      .reduce((s, n) => s + n, 0) === x.reviewsCount),
+    'seed: rating distributions sum to reviewsCount');
+    assert(seed.PHOTOGRAPHERS.every((x) => x.specialties
+      .every((s) => seed.EVENTS.includes(s))),
+    'seed: every specialty is a real event type');
+    const istToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    assert(seed.PHOTOGRAPHERS.every((x) => x.bookedDates.every((d) => d > istToday)),
+      'seed: pre-booked dates are all in the future');
+    assertEqual(seed.SEED_REVIEWS.length, 48, 'seed: 48 written seed reviews');
 
     // --- Photographer listing ---------------------------------------------
     console.log('Photographer listing and filters');
@@ -245,6 +279,24 @@ async function main() {
     assertEqual(meAnon.status, 401, '/api/auth/me without token is a 401');
     const meForged = await api('GET', '/api/auth/me', { token: 'aaaa.bbbb' });
     assertEqual(meForged.status, 401, 'forged token is rejected with 401');
+    const forgeToken = (payload) => {
+      const bodyPart = Buffer.from(JSON.stringify(payload)).toString('base64url');
+      const sig = crypto.createHmac('sha256', 'test-secret-not-for-production-0123456789')
+        .update(bodyPart).digest('base64url');
+      return `${bodyPart}.${sig}`;
+    };
+    const custId = me.json.user.id;
+    const expired = await api('GET', '/api/auth/me', {
+      token: forgeToken({ sub: custId, role: 'CUSTOMER', exp: Date.now() - 1000 }),
+    });
+    assertEqual(expired.status, 401, 'expired token is rejected with 401');
+    const roleTamper = await api('GET', '/api/admin/stats', {
+      token: forgeToken({ sub: custId, role: 'ADMIN', exp: Date.now() + 60000 }),
+    });
+    assertEqual(roleTamper.status, 403,
+      'role is read from the database, not trusted from the token');
+    const extraPart = await api('GET', '/api/auth/me', { token: `${custToken}.extra` });
+    assertEqual(extraPart.status, 401, 'token with an extra segment is rejected');
 
     // --- Booking rules --------------------------------------------------------
     console.log('Booking lifecycle and money rules');
@@ -289,6 +341,24 @@ async function main() {
     assertEqual(sameDay.status, 400, 'same-day booking is a 400 (minimum lead time)');
     assert(/tomorrow or later/.test(sameDay.json.error || ''),
       'same-day error explains the lead-time rule');
+
+    const noMobile = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: {
+        photographerId: 'ph8', packageTier: 'Basic', eventType: 'Wedding',
+        city: 'Tirupati', startDate: '2027-06-15', days: 1, name: 'Priya Customer',
+      },
+    });
+    assertEqual(noMobile.status, 400, 'booking without a mobile number is a 400');
+    const tooFar = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: {
+        photographerId: 'ph8', packageTier: 'Basic', eventType: 'Wedding',
+        city: 'Tirupati', startDate: '2035-06-15', days: 1,
+        name: 'Priya Customer', mobile: '9876543210',
+      },
+    });
+    assertEqual(tooFar.status, 400, 'booking years beyond the horizon is a 400');
 
     const bookingRes = await api('POST', '/api/bookings', {
       token: custToken,
@@ -347,6 +417,16 @@ async function main() {
     const notFound = await api('GET', '/api/bookings/search?id=CM-2026-9999',
       { token: custToken });
     assertEqual(notFound.status, 404, 'booking search 404s for unknown id');
+    const foundLower = await api('GET',
+      `/api/bookings/search?id=${booking.id.toLowerCase()}`, { token: custToken });
+    assertEqual(foundLower.status, 200, 'booking search is case-insensitive');
+    const searchNoId = await api('GET', '/api/bookings/search', { token: custToken });
+    assertEqual(searchNoId.status, 400, 'booking search without id is a 400');
+    const searchAnon = await api('GET', `/api/bookings/search?id=${booking.id}`);
+    assertEqual(searchAnon.status, 401, 'booking search requires sign-in');
+    const searchAdmin = await api('GET', `/api/bookings/search?id=${booking.id}`,
+      { token: adminToken });
+    assertEqual(searchAdmin.status, 200, 'admin can search any booking by id');
 
     const otherReg = await api('POST', '/api/auth/register',
       { body: { name: 'Other Person', email: 'other@example.com', password: 'otherpass1' } });
@@ -386,7 +466,7 @@ async function main() {
     const adminBookings = await api('GET', '/api/admin/bookings', { token: adminToken });
     assertEqual(adminBookings.json.bookings.length, 1, 'admin sees all bookings');
 
-    // V3.1: invented photographer names must be rejected, booking untouched.
+    // Invented photographer names must be rejected, booking untouched.
     const inventedAssign = await api('POST',
       `/api/admin/bookings/${booking.id}/assign`, {
         token: adminToken,
@@ -423,7 +503,7 @@ async function main() {
     assert(notifications.json.notifications.some((n) => n.type === 'BOOKING_CONFIRMED'),
       'a BOOKING_CONFIRMED notification was recorded');
 
-    // V3.1: re-assigning a CONFIRMED booking is blocked, no duplicates.
+    // Re-assigning a CONFIRMED booking is blocked, no duplicates.
     const reassign = await api('POST',
       `/api/admin/bookings/${booking.id}/assign`, {
         token: adminToken,
@@ -452,6 +532,11 @@ async function main() {
       'admin stats: advanceDue equals the 20% advance');
     assert(statsAfter.json.revenueByMonth['2027-06'] === booking.totalPrice,
       'admin stats: revenueByMonth buckets by event month');
+    assertEqual(statsAfter.json.bookingsByEvent.Wedding, 1,
+      'admin stats: bookingsByEvent chart data present');
+    assertEqual(statsAfter.json.revenueByCity.Tirupati, booking.totalPrice,
+      'admin stats: revenueByCity chart data present');
+    assertEqual(statsAfter.json.totalUsers, 3, 'admin stats: totalUsers counts accounts');
 
     // --- Review after confirmation ---------------------------------------------
     const review = await api('POST', '/api/photographers/ph8/reviews', {
@@ -495,6 +580,11 @@ async function main() {
     assertEqual(second.status, 201, 'second booking created for cancellation test');
     const secondId = second.json.booking.id;
 
+    const strangerCancel = await api('POST', `/api/bookings/${secondId}/cancel`, {
+      token: otherToken, body: { photographerInformed: true },
+    });
+    assertEqual(strangerCancel.status, 404,
+      "another customer cancelling gets 404 (existence not leaked)");
     const uninformed = await api('POST', `/api/bookings/${secondId}/cancel`, {
       token: custToken,
       body: { photographerInformed: false, reason: 'Plans changed' },
@@ -527,6 +617,70 @@ async function main() {
     });
     assertEqual(rebook.status, 201, 'cancelled dates are released and can be rebooked');
 
+    const assignCancelled = await api('POST',
+      `/api/admin/bookings/${secondId}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph11' } });
+    assertEqual(assignCancelled.status, 409,
+      'assigning a CANCELLED booking is a 409');
+
+    console.log('Assignment conflicts, completion and lead time');
+    const mkBooking = (photographerId, city, startDate) => api('POST', '/api/bookings', {
+      token: custToken,
+      body: {
+        photographerId, packageTier: 'Basic', eventType: 'Portrait', city,
+        startDate, days: 1, name: 'Priya Customer', mobile: '9876543210',
+      },
+    });
+    const clashA = await mkBooking('ph12', 'Bengaluru', '2027-08-20');
+    const clashB = await mkBooking('ph11', 'Hyderabad', '2027-08-20');
+    assertEqual(clashA.status, 201, 'conflict-test booking A created');
+    assertEqual(clashB.status, 201, 'conflict-test booking B created (different photographer)');
+    const busyAssign = await api('POST',
+      `/api/admin/bookings/${clashA.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'Nandini Reddy' } });
+    assertEqual(busyAssign.status, 409,
+      'assigning a photographer who is busy that day is a 409');
+    const assignById = await api('POST',
+      `/api/admin/bookings/${clashA.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph12' } });
+    assertEqual(assignById.status, 200, 'assignment by photographer id works');
+    assertEqual(assignById.json.booking.assignedPhotographerId, 'ph12',
+      'assigned photographer id is recorded');
+    const completed = await api('POST',
+      `/api/admin/bookings/${clashA.json.booking.id}/complete`,
+      { token: adminToken, body: {} });
+    assertEqual(completed.status, 200, 'admin can mark a confirmed booking completed');
+    assertEqual(completed.json.booking.status, 'COMPLETED', 'booking is COMPLETED');
+    assertEqual(completed.json.booking.advanceDueNow, 0,
+      'nothing is advance-due after completion');
+    const reassignCompleted = await api('POST',
+      `/api/admin/bookings/${clashA.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph12' } });
+    assertEqual(reassignCompleted.status, 409,
+      're-assigning a COMPLETED booking is a 409');
+    const cancelCompleted = await api('POST',
+      `/api/bookings/${clashA.json.booking.id}/cancel`,
+      { token: custToken, body: { photographerInformed: true } });
+    assertEqual(cancelCompleted.status, 409,
+      'cancelling a COMPLETED booking is a 409');
+    const completedReview = await api('POST', '/api/photographers/ph12/reviews', {
+      token: custToken,
+      body: { rating: 5, comment: 'Great fest coverage, very quick delivery.' },
+    });
+    assertEqual(completedReview.status, 201,
+      'review after completion is accepted');
+    assertEqual(completedReview.json.review.eventType, 'Portrait',
+      'review event type comes from the verified booking');
+
+    const tomorrowIst = new Date(`${istToday}T00:00:00.000Z`);
+    tomorrowIst.setUTCDate(tomorrowIst.getUTCDate() + 1);
+    const tomorrowStr = tomorrowIst.toISOString().slice(0, 10);
+    const tomorrowBooking = await mkBooking('ph10', 'Bengaluru', tomorrowStr);
+    assertEqual(tomorrowBooking.status, 201,
+      'booking for tomorrow (IST) satisfies the lead-time rule');
+    assertEqual(tomorrowBooking.json.booking.advanceDueNow, 0,
+      'tomorrow booking still pays ₹0 while waiting');
+
     // --- Misc contract behaviour --------------------------------------------------
     console.log('Miscellaneous contract behaviour');
     const unknownApi = await api('GET', '/api/does-not-exist');
@@ -542,15 +696,139 @@ async function main() {
     assertEqual(badJson.status, 400, 'malformed JSON body is a 400');
     const missingAsset = await api('GET', '/js/definitely-missing.js');
     assertEqual(missingAsset.status, 404, 'missing static asset is a 404');
-    // V3.1: dotfiles/sensitive paths 404, never SPA fallback.
+    // Dotfiles/sensitive paths 404, never SPA fallback.
     for (const dotPath of ['/.env', '/.git/config', '/css/.hidden', '/.env.local']) {
       const dotRes = await api('GET', dotPath);
       assertEqual(dotRes.status, 404, `dotfile path ${dotPath} is a 404`);
     }
+    const backslash = await api('GET', '/css%5c..%5c..%5cserver.js');
+    assert(backslash.status === 403 || backslash.status === 404,
+      'backslash path traversal is refused');
+    const nullByte = await api('GET', '/%00');
+    assert(nullByte.status === 400 || nullByte.status === 404,
+      'null-byte path is refused cleanly');
+    const home = await api('GET', '/');
+    assertEqual(home.status, 200, 'home page is served');
+    assert((home.headers.get('content-type') || '').includes('text/html'),
+      'home page is HTML');
+    const appJs = await api('GET', '/js/app.js');
+    assertEqual(appJs.status, 200, 'frontend script is served');
+    assertEqual(appJs.headers.get('cache-control'), 'no-cache',
+      'unfingerprinted JS revalidates instead of serving a stale build');
+    const oversized = await fetch(`${base}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.com', password: 'x'.repeat(70000) }),
+    });
+    assertEqual(oversized.status, 400, 'oversized JSON body is a clean 400');
+    const wrongType = await fetch(`${base}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: 'email=a@b.com',
+    });
+    assertEqual(wrongType.status, 415, 'non-JSON content type is a 415');
+
+    console.log('Rate limiting and database hygiene');
+    let lastRateStatus = 0;
+    for (let i = 0; i < 11; i += 1) {
+      // Rotating X-Forwarded-For must not dodge the limit: without
+      // TRUST_PROXY the header is ignored.
+      const attempt = await api('POST', '/api/auth/login', {
+        body: { email: 'rate-limit@example.com', password: 'wrongpass' },
+        headers: { 'X-Forwarded-For': `203.0.113.${i}` },
+      });
+      lastRateStatus = attempt.status;
+      if (i < 10) assertEqual(attempt.status, 401, `login attempt ${i + 1} under the limit is a 401`);
+    }
+    assertEqual(lastRateStatus, 429, 'auth rate limit kicks in (429) despite spoofed X-Forwarded-For');
+
+    const dbText = fs.readFileSync(dbFile, 'utf8');
+    const dbJson = JSON.parse(dbText);
+    assert(!dbText.includes('priyapass1') && !dbText.includes('adminpass1'),
+      'plain passwords are never written to the database');
+    assert(dbJson.users.every((u) => /^[0-9a-f]{32}:[0-9a-f]{128}$/.test(u.passwordHash)),
+      'stored passwords are scrypt salt:hash values');
+    assert(!fs.readdirSync(tmpDir).some((f) => f.endsWith('.tmp')),
+      'atomic saves leave no temp files behind');
+    assert(dbJson.seq > 1001, 'booking sequence advanced in the database');
+
+    console.log('Corrupt and partial database recovery');
+    const spawnWithDb = async (contents) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v4-recovery-'));
+      const file = path.join(dir, 'db.json');
+      fs.writeFileSync(file, contents);
+      const extraPort = await freePort();
+      const extra = spawn(process.execPath,
+        [path.join(__dirname, '..', 'server.js')], {
+          env: {
+            ...process.env, PORT: String(extraPort), HOST: '127.0.0.1',
+            CAPTUREMOMENTS_DB: file,
+            JWT_SECRET: 'test-secret-not-for-production-0123456789',
+          },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      const extraBase = `http://127.0.0.1:${extraPort}`;
+      await waitForHealth(extraBase, extra);
+      return { dir, file, extra, extraBase };
+    };
+    const stopExtra = async ({ extra, dir }) => {
+      extra.kill('SIGTERM');
+      await new Promise((r) => setTimeout(r, 250));
+      if (extra.exitCode === null) extra.kill('SIGKILL');
+      fs.rmSync(dir, { recursive: true, force: true });
+    };
+
+    const corrupt = await spawnWithDb('{ this is not json');
+    try {
+      const reg = await fetch(`${corrupt.extraBase}/api/auth/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Recovery Admin', email: 'recovery@example.com', password: 'recoverypass1',
+        }),
+      });
+      const regJson = await reg.json();
+      assertEqual(reg.status, 201, 'server recovers from a corrupt database');
+      assertEqual(regJson.user.role, 'ADMIN',
+        'first account after corrupt-DB reset becomes ADMIN');
+      assert(fs.readdirSync(corrupt.dir).some((f) => f.includes('.corrupt-')),
+        'corrupt database is preserved as a .corrupt backup');
+      assert(Array.isArray(JSON.parse(fs.readFileSync(corrupt.file, 'utf8')).users),
+        'recovered database file is valid JSON');
+    } finally { await stopExtra(corrupt); }
+
+    const partial = await spawnWithDb(JSON.stringify({
+      users: 'not-a-list', seq: 5,
+      bookings: [{ id: 'CM-2026-1007' }],
+    }));
+    try {
+      const reg = await fetch(`${partial.extraBase}/api/auth/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Partial Admin', email: 'partial@example.com', password: 'partialpass1',
+        }),
+      });
+      const regJson = await reg.json();
+      assertEqual(reg.status, 201, 'server tolerates a partial/malformed database');
+      const bk = await fetch(`${partial.extraBase}/api/bookings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${regJson.token}`,
+        },
+        body: JSON.stringify({
+          photographerId: 'ph12', packageTier: 'Basic', eventType: 'Portrait',
+          city: 'Bengaluru', startDate: '2027-09-10', days: 1,
+          name: 'Partial Admin', mobile: '9876543210',
+        }),
+      });
+      const bkJson = await bk.json();
+      assertEqual(bk.status, 201, 'booking works after partial-DB recovery');
+      assertEqual(bkJson.booking.id, 'CM-2026-1008',
+        'booking sequence is repaired past existing ids (no duplicates)');
+    } finally { await stopExtra(partial); }
+
     const traversal = await api('GET', '/..%2fserver.js');
     assert(traversal.status === 403 || traversal.status === 404,
       'path traversal outside public/ is refused');
-    assert(!traversal.text.includes('CaptureMoments V3.1 — backend'),
+    assert(!traversal.text.includes('CaptureMoments V4 — backend'),
       'server source is never served statically');
   } finally {
     child.kill('SIGTERM');
