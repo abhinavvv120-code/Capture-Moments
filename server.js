@@ -1,7 +1,7 @@
 'use strict';
 /**
  * ===========================================================================
- * CaptureMoments V5.2 — backend API + static file server
+ * CaptureMoments Final — backend API + static file server
  * AWS-Powered Photographer Booking System (solo backup build)
  * ===========================================================================
  *
@@ -88,7 +88,7 @@ const { CITIES, EVENTS, PHOTOGRAPHERS, SEED_REVIEWS } = require('./seed');
 // ---------------------------------------------------------------------------
 
 const SERVICE_NAME = 'CaptureMoments';
-const VERSION = '5.2.0';
+const VERSION = '1.0.0-final';
 const PORT = (() => {
   const parsed = Number(process.env.PORT);
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
@@ -743,6 +743,9 @@ function photographerSummary(photographer) {
     eventsShot: photographer.eventsShot,
     weddingsShot: photographer.weddingsShot,
     languages: photographer.languages,
+    style: photographer.style,
+    primaryOccasion: photographer.primaryOccasion,
+    primaryOccasionLabel: photographer.primaryOccasionLabel,
     bookedDates: liveBookedDates(photographer),
     blockedDates: blockedDatesFor(photographer.id),
   };
@@ -785,6 +788,37 @@ function recordNotification(type, message, bookingId = null) {
   return notification;
 }
 
+/**
+ * Advance-missed sweep (taken from the Codex build): a CONFIRMED booking
+ * whose 48-hour advance deadline passes unpaid releases its photographer
+ * and returns to the waiting list, with an advance-missed notification.
+ * Runs lazily before booking reads/writes; no timer needed locally.
+ */
+function sweepMissedAdvances() {
+  const nowMs = Date.now();
+  let released = 0;
+  for (const booking of db.bookings) {
+    if (booking.status !== 'CONFIRMED' || booking.advanceReceived
+      || !booking.advanceDueBy || Date.parse(booking.advanceDueBy) > nowMs) continue;
+    booking.assignedPhotographer = null;
+    booking.assignedPhotographerId = null;
+    booking.advanceDueBy = null;
+    booking.advanceDueNow = 0;
+    booking.status = 'WAITING_LIST';
+    booking.updatedAt = new Date().toISOString();
+    booking.timeline.push(timelineEntry('WAITING_LIST',
+      'Advance deadline passed (48 hours); photographer released and '
+      + 'your booking is back on the waiting list. Pay ₹0 until a '
+      + 'photographer is assigned again.'));
+    recordNotification('ADVANCE_MISSED',
+      `Booking ${booking.id}: advance deadline missed; photographer `
+      + 'released and booking returned to the waiting list.', booking.id);
+    released += 1;
+  }
+  if (released) saveDb();
+  return released;
+}
+
 // ---------------------------------------------------------------------------
 // 9. Booking helpers
 // ---------------------------------------------------------------------------
@@ -813,7 +847,7 @@ function bookingView(booking) {
     customerName: booking.name,
     // The single most important money rule in the product:
     // ₹0 while waiting, the 20% advance once a photographer is assigned.
-    advanceDueNow: booking.status === 'CONFIRMED' ? booking.advanceAmount : 0,
+    advanceDueNow: booking.status === 'CONFIRMED' && !booking.advanceReceived ? booking.advanceAmount : 0,
   };
 }
 
@@ -1204,6 +1238,7 @@ async function handleChangePassword(req, res) {
 // ---------------------------------------------------------------------------
 
 async function handleCreateBooking(req, res) {
+  sweepMissedAdvances();
   const user = requireAuth(req);
   const body = await readJsonBody(req);
 
@@ -1280,6 +1315,8 @@ async function handleCreateBooking(req, res) {
     advanceAmount,
     balanceAmount: totalPrice - advanceAmount,
     advanceDueNow: 0, // ₹0 until a photographer is assigned
+    advanceDueBy: null, // set on assignment: +48 hours (Codex logic)
+    advanceReceived: false,
     rescheduleCount: 0,
     status: 'WAITING_LIST',
     photographerInformed: false,
@@ -1316,6 +1353,7 @@ async function handleCreateBooking(req, res) {
 }
 
 function handleMyBookings(req, res) {
+  sweepMissedAdvances();
   const user = requireAuth(req);
   const bookings = db.bookings
     .filter((b) => b.userId === user.id)
@@ -1476,6 +1514,28 @@ async function handleRescheduleBooking(req, res, id) {
  * paymentStatus never claims money was received — this system tracks
  * what is DUE (₹0 waiting, 20% advance confirmed, balance pre-event).
  */
+/** POST /api/bookings/:id/advance-paid — simulated advance payment. */
+async function handleAdvancePaid(req, res, id) {
+  sweepMissedAdvances();
+  const user = requireAuth(req);
+  await readJsonBody(req).catch(() => ({}));
+  const booking = findBookingOr404(id);
+  if (booking.userId !== user.id && user.role !== 'ADMIN') throw notFound('Booking not found');
+  if (booking.status !== 'CONFIRMED') throw conflict('Advance is due only after a photographer is assigned');
+  if (booking.advanceReceived) throw conflict('Advance already recorded for this booking');
+  transact(() => {
+    booking.advanceReceived = true;
+    booking.advanceDueNow = 0;
+    booking.updatedAt = new Date().toISOString();
+    booking.timeline.push(timelineEntry('CONFIRMED',
+      `Advance of ₹${booking.advanceAmount.toLocaleString('en-IN')} received (simulated). `
+      + 'Your date is locked; the balance is payable before the event.'));
+    recordNotification('ADVANCE_RECEIVED',
+      `Booking ${booking.id}: advance received (simulated); date locked.`, booking.id);
+  });
+  sendJson(res, 200, { booking: bookingView(booking), message: 'Advance recorded (simulated). Your date is locked.' });
+}
+
 function handleBookingInvoice(req, res, id) {
   const user = requireAuth(req);
   const booking = findBookingOr404(id);
@@ -1522,7 +1582,7 @@ function handleBookingInvoice(req, res, id) {
       advancePercent: 20,
       advanceAmount: booking.advanceAmount,
       balanceAmount: booking.balanceAmount,
-      advanceDueNow: booking.status === 'CONFIRMED' ? booking.advanceAmount : 0,
+      advanceDueNow: booking.status === 'CONFIRMED' && !booking.advanceReceived ? booking.advanceAmount : 0,
       balanceDueNote: booking.status === 'WAITING_LIST'
         ? 'Pay ₹0 now. The 20% advance becomes due only after a photographer is assigned.'
         : 'Balance is payable before the event.',
@@ -1650,6 +1710,7 @@ function handleAdminStats(req, res) {
 }
 
 function handleAdminBookings(req, res) {
+  sweepMissedAdvances();
   requireAdmin(req);
   const bookings = [...db.bookings]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -1700,12 +1761,15 @@ async function handleAdminAssign(req, res, id) {
   booking.assignedPhotographerId = assigned.id;
   booking.status = 'CONFIRMED';
   booking.advanceDueNow = booking.advanceAmount;
+  booking.advanceReceived = false;
+  booking.advanceDueBy = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
   booking.updatedAt = new Date().toISOString();
   booking.timeline.push(timelineEntry(
     'CONFIRMED',
     `${assignedName} has been assigned to your ${booking.eventType}. `
     + `The 20% advance of ₹${booking.advanceAmount.toLocaleString('en-IN')} `
-    + 'is now due; the balance is payable before the event.',
+    + 'is now due within 48 hours; the balance is payable before the event. '
+    + 'If the advance is missed, the photographer is released.',
   ));
   recordNotification(
     'BOOKING_CONFIRMED',
@@ -1981,6 +2045,11 @@ const ROUTES = [
     handler: (req, res, url, m) => handleRescheduleBooking(req, res, m[1]),
   },
   {
+    method: 'POST',
+    pattern: /^\/api\/bookings\/([\w-]+)\/advance-paid$/,
+    handler: (req, res, url, m) => handleAdvancePaid(req, res, m[1]),
+  },
+  {
     method: 'GET',
     pattern: /^\/api\/bookings\/([\w-]+)\/invoice$/,
     handler: (req, res, url, m) => handleBookingInvoice(req, res, m[1]),
@@ -2117,7 +2186,7 @@ if (require.main === module) {
       events: EVENTS.length,
       dbFile: DB_FILE,
     });
-    console.log(`CaptureMoments V5.2 running at http://localhost:${PORT}`);
+    console.log(`CaptureMoments Final running at http://localhost:${PORT}`);
     console.log('First account you register becomes the Admin.');
   });
 }

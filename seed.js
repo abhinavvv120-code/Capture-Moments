@@ -1,6 +1,6 @@
 'use strict';
 /**
- * CaptureMoments V4 — seed catalogue.
+ * CaptureMoments Final — seed catalogue.
  * ---------------------------------------------------------------------------
  * This module is the single source of truth for the marketplace catalogue:
  * the 9 cities, the 10 event types and the 12 photographers (names, cities,
@@ -141,20 +141,20 @@ const HERO_IMAGES = [
 // ---------------------------------------------------------------------------
 
 function buildPackages(base, style) {
-  const round1k = (n) => Math.round(n / 1000) * 1000;
-  const standard = round1k(base * 1.6);
-  const premium = round1k(base * 2.4);
+  const round500 = (n) => Math.round(n / 500) * 500;
+  const standard = round500(base * 1.7);
+  const premium = round500(base * 2.6);
   return [
     {
       tier: 'Basic',
       pricePerDay: base,
       hours: 4,
-      editedPhotos: 60,
+      editedPhotos: 120,
       deliveryDays: 56,
       photographers: 1,
       features: [
         '4 hours of coverage by 1 photographer',
-        '60 professionally edited photos',
+        'At least 120 edited photographs',
         'Private online gallery to share with family',
         'Teaser set within 48 hours; full gallery in 6–8 weeks',
         `Signature ${style} colour grade`,
@@ -164,12 +164,12 @@ function buildPackages(base, style) {
       tier: 'Standard',
       pricePerDay: standard,
       hours: 8,
-      editedPhotos: 220,
+      editedPhotos: 300,
       deliveryDays: 70,
       photographers: 2,
       features: [
         '8 hours of coverage by 2 photographers',
-        '220 professionally edited photos',
+        'At least 300 edited photographs',
         'Same-day teaser set (15 photos) for social media',
         'Premium lay-flat album (30 pages)',
         'Private online gallery + full-resolution downloads',
@@ -186,7 +186,7 @@ function buildPackages(base, style) {
       photographers: 3,
       features: [
         '12 hours of coverage by 3 photographers',
-        '450 professionally edited photos',
+        'At least 450 edited photographs',
         'Cinematic highlight film (3–5 minutes)',
         'Luxury album + 20 fine-art prints',
         'Drone coverage (venue permitting)',
@@ -297,15 +297,15 @@ const REVIEW_DATES = [
 ];
 
 function buildSeedReviews(seed, index) {
-  const ratings = [5, 5, 5, index % 3 === 0 ? 4 : 5];
-  return ratings.map((rating, k) => ({
+  const sample = seed.sampleReviews || [];
+  return sample.map(([authorName, rating, comment], k) => ({
     id: `seed-rv-${seed.id}-${k + 1}`,
     photographerId: seed.id,
     bookingId: null,
-    authorName: REVIEW_AUTHORS[(index * 4 + k) % REVIEW_AUTHORS.length],
+    authorName,
     rating,
     eventType: seed.specialties[k % seed.specialties.length],
-    comment: REVIEW_COMMENTS[(index * 3 + k * 5) % REVIEW_COMMENTS.length],
+    comment,
     verifiedBooking: true,
     createdAt: `${REVIEW_DATES[(index + k * 3) % REVIEW_DATES.length]}T10:30:00.000Z`,
   }));
@@ -357,113 +357,597 @@ function buildBookedDates(index) {
 
 const PHOTOGRAPHER_SEED = [
   {
-    id: 'ph1', name: 'Aarav Sharma', city: 'Udaipur', basePrice: 68000,
-    rating: 4.95, reviewsCount: 148, years: 9, eventsShot: 320, weddingsShot: 214,
-    specialties: ['Wedding', 'Engagement', 'Portrait'],
-    languages: ['Hindi', 'English', 'Marwari'],
-    equipment: ['Canon EOS R5', 'Canon RF 28-70mm f/2L', 'Canon RF 85mm f/1.2L', 'DJI Mavic 3 Pro'],
-    responseTime: 'within 1 hour', style: 'editorial',
-    bio: 'Aarav shoots palace-city weddings the way they deserve to be remembered — unhurried, luminous and honest. Nine years around Udaipur\u2019s lakes and heritage venues taught him exactly where the light falls at 5:40 pm in January, and his couples never have to think about it. Expect calm direction, zero stiff posing, and a gallery that feels like a film stills set from your own life.',
+    "id": "ph1",
+    "name": "Vivaan Kapoor",
+    "city": "Mumbai",
+    "basePrice": 22000,
+    "rating": 4.67,
+    "reviewsCount": 88,
+    "years": 10,
+    "eventsShot": 340,
+    "weddingsShot": 190,
+    "specialties": [
+      "Wedding",
+      "Corporate",
+      "Product Shoot",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Hindi",
+      "English",
+      "Marathi"
+    ],
+    "equipment": [
+      "Canon R5 Mark II",
+      "24-70mm",
+      "Profoto B10X"
+    ],
+    "responseTime": "within 2 hours",
+    "style": "clean expressive",
+    "verified": true,
+    "bio": "I make clean, expressive images for people and products, with a documentary approach when the room is full. Years on Mumbai sets taught me to stay prepared and work well with tight schedules.",
+    "sampleReviews": [
+      [
+        "Neha B.",
+        5,
+        "Vivaan balanced formal family photographs with the spontaneous parts of our wedding. The delivery included several useful crops for our album layout."
+      ],
+      [
+        "Aman P.",
+        5,
+        "The product set was consistent and polished, and the lighting plan was explained before the shoot. He kept our small team on schedule."
+      ],
+      [
+        "Saira M.",
+        4,
+        "Our company gathering was covered discreetly and thoroughly. The gallery included strong speaker images and natural photographs of the guests."
+      ]
+    ]
   },
   {
-    id: 'ph2', name: 'Suhani Rathore', city: 'Jaipur', basePrice: 58000,
-    rating: 4.94, reviewsCount: 139, years: 8, eventsShot: 290, weddingsShot: 196,
-    specialties: ['Wedding', 'Haldi/Mehendi/Sangeet', 'Engagement'],
-    languages: ['Hindi', 'English'],
-    equipment: ['Sony A7R V', 'Sony 35mm f/1.4 GM', 'Sony 85mm f/1.4 GM', 'Godox AD200 Pro'],
-    responseTime: 'within 2 hours', style: 'warm documentary',
-    bio: 'Suhani is Jaipur\u2019s haldi-and-mehendi specialist: turmeric yellow, marigold orange and uncontrollable laughter are her home turf. She blends into family functions so completely that aunties forget to perform for the camera — which is exactly why her frames feel alive. Her sangeet coverage is famous for catching the dance move nobody else saw.',
+    "id": "ph2",
+    "name": "Sahana Iyer",
+    "city": "Bengaluru",
+    "basePrice": 16000,
+    "rating": 5.0,
+    "reviewsCount": 83,
+    "years": 9,
+    "eventsShot": 318,
+    "weddingsShot": 177,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Haldi/Mehendi/Sangeet",
+      "Baby Shower",
+      "Portrait"
+    ],
+    "languages": [
+      "Kannada",
+      "Tamil",
+      "English"
+    ],
+    "equipment": [
+      "Sony A7R V",
+      "24mm and 50mm primes",
+      "Aputure light"
+    ],
+    "responseTime": "within 5 hours",
+    "style": "available light",
+    "verified": true,
+    "bio": "I work with available light whenever it lets a moment stay unforced. Bengaluru rain, busy homes and lively dance floors have taught me to keep my camera ready and my direction simple.",
+    "sampleReviews": [
+      [
+        "Madhuri V.",
+        5,
+        "Sahana captured our haldi with such warmth and humour. She was attentive around older relatives and still kept up with the children."
+      ],
+      [
+        "Pranav S.",
+        5,
+        "The engagement set feels like us: a little playful, a little quiet, and never over-posed. Planning the shoot over messages was straightforward."
+      ],
+      [
+        "Divya N.",
+        5,
+        "Our wedding photographs have a lovely sense of place and the rainy portraits are favourites. The gallery was easy to browse and share with family."
+      ]
+    ]
   },
   {
-    id: 'ph3', name: 'Meera Krishnan', city: 'Chennai', basePrice: 42000,
-    rating: 4.92, reviewsCount: 132, years: 7, eventsShot: 260, weddingsShot: 171,
-    specialties: ['Wedding', 'Baby Shower', 'Housewarming'],
-    languages: ['Tamil', 'English', 'Malayalam'],
-    equipment: ['Nikon Z8', 'Nikon 24-70mm f/2.8 S', 'Nikon 85mm f/1.8 S', 'Profoto B10'],
-    responseTime: 'within 2 hours', style: 'soft natural',
-    bio: 'Meera photographs Tamil weddings and family milestones with a quiet, respectful eye — she knows every ritual, where to stand during the muhurtham, and when to lower the camera. Families book her again for baby showers and grihapravesams because she becomes, very quickly, one of their own. Gentle with elders, invisible during ceremonies, meticulous in delivery.',
+    "id": "ph3",
+    "name": "Rohan Desai",
+    "city": "Bengaluru",
+    "basePrice": 14000,
+    "rating": 4.67,
+    "reviewsCount": 52,
+    "years": 6,
+    "eventsShot": 252,
+    "weddingsShot": 138,
+    "specialties": [
+      "Wedding",
+      "Birthday",
+      "Housewarming",
+      "College Fest",
+      "Corporate"
+    ],
+    "languages": [
+      "Kannada",
+      "Gujarati",
+      "Hindi",
+      "English"
+    ],
+    "equipment": [
+      "Fujifilm X-H2",
+      "16-55mm",
+      "56mm f/1.2"
+    ],
+    "responseTime": "within 8 hours",
+    "style": "live energy",
+    "verified": false,
+    "bio": "I enjoy the energy of a full room and the quieter pause just outside it. My background in live music photography helps me anticipate the next moment without taking over the scene.",
+    "sampleReviews": [
+      [
+        "Rhea D.",
+        5,
+        "Rohan understood the pace of our birthday and made sure the family photographs did not take over the party. The candid set is full of personality."
+      ],
+      [
+        "Vikram J.",
+        4,
+        "He covered our campus showcase from setup through the final performance and delivered a strong mix of stage and audience frames."
+      ],
+      [
+        "Anu B.",
+        5,
+        "Our housewarming gallery feels personal rather than formal. Rohan was punctual, calm and thoughtful about photographing the small details."
+      ]
+    ]
   },
   {
-    id: 'ph4', name: 'Ananya Deshmukh', city: 'Mumbai', basePrice: 62000,
-    rating: 4.90, reviewsCount: 121, years: 8, eventsShot: 275, weddingsShot: 158,
-    specialties: ['Wedding', 'Corporate', 'Product Shoot'],
-    languages: ['Marathi', 'Hindi', 'English'],
-    equipment: ['Canon EOS R3', 'Canon RF 24-105mm f/2.8L', 'Canon RF 50mm f/1.2L', 'Profoto D2 kit'],
-    responseTime: 'within 1 hour', style: 'clean editorial',
-    bio: 'Ananya moves between Mumbai ballroom weddings and boardroom brand shoots without missing a beat. Her corporate work is crisp and deadline-proof; her wedding work keeps that same polish but trades it for warmth. If your event has a run-sheet, a sponsor wall and a baraat, she is the rare photographer who handles all three calmly.',
+    "id": "ph4",
+    "name": "Ishita Menon",
+    "city": "Chennai",
+    "basePrice": 12000,
+    "rating": 4.67,
+    "reviewsCount": 77,
+    "years": 7,
+    "eventsShot": 274,
+    "weddingsShot": 151,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Haldi/Mehendi/Sangeet",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Tamil",
+      "Malayalam",
+      "English"
+    ],
+    "equipment": [
+      "Canon R5",
+      "RF 35mm",
+      "RF 70-200mm"
+    ],
+    "responseTime": "within 5 hours",
+    "style": "honest colour",
+    "verified": true,
+    "bio": "I am drawn to honest expressions, the in-between frames and colour that feels true to the room. Chennai has given me a deep affection for ceremonies where many generations meet.",
+    "sampleReviews": [
+      [
+        "Janani R.",
+        5,
+        "Ishita photographed our wedding with patience and great awareness of family traditions. Her portraits are beautiful without feeling stiff."
+      ],
+      [
+        "Suresh P.",
+        5,
+        "The ceremony coverage is complete and the details are carefully seen. We appreciated how clearly Ishita explained the package and delivery dates."
+      ],
+      [
+        "Mira L.",
+        4,
+        "She made our engagement session relaxed from the first few minutes. We received a lovely balance of close portraits and wider Chennai scenes."
+      ]
+    ]
   },
   {
-    id: 'ph5', name: 'Diya Nair', city: 'Kochi', basePrice: 35000,
-    rating: 4.89, reviewsCount: 84, years: 6, eventsShot: 190, weddingsShot: 122,
-    specialties: ['Wedding', 'Engagement', 'Portrait'],
-    languages: ['Malayalam', 'English', 'Tamil'],
-    equipment: ['Sony A7 IV', 'Sony 24-70mm f/2.8 GM II', 'Sony 55mm f/1.8', 'DJI Mini 4 Pro'],
-    responseTime: 'within 3 hours', style: 'airy coastal',
-    bio: 'Diya shoots Kerala weddings in backwater light — kasavu white, jasmine, and that soft coastal glow Kochi does better than anywhere. Her engagement portraits around Fort Kochi\u2019s old streets are a local favourite. Unhurried, kind, and quietly funny, she is especially good with camera-shy couples.',
+    "id": "ph5",
+    "name": "Diya Shah",
+    "city": "Jaipur",
+    "basePrice": 9000,
+    "rating": 4.67,
+    "reviewsCount": 56,
+    "years": 5,
+    "eventsShot": 230,
+    "weddingsShot": 125,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Haldi/Mehendi/Sangeet",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Hindi",
+      "Marwari",
+      "English"
+    ],
+    "equipment": [
+      "Sony A7 IV",
+      "24-70mm",
+      "85mm portrait lens"
+    ],
+    "responseTime": "within 4 hours",
+    "style": "colour and movement",
+    "verified": true,
+    "bio": "I look for the colour and movement already present in a celebration rather than adding a theme of my own. Growing up in Jaipur taught me to notice the beauty of a familiar courtyard at different hours.",
+    "sampleReviews": [
+      [
+        "Kritika S.",
+        5,
+        "Diya captured our mehendi exactly as it felt: bright, loud and very close-knit. She gave us portraits without pulling us away for long."
+      ],
+      [
+        "Manav R.",
+        5,
+        "The wedding gallery has a beautiful sense of Jaipur without turning the city into a backdrop. Diya was kind with our whole family."
+      ],
+      [
+        "Roshni A.",
+        4,
+        "Our birthday photographs are lively and full of small interactions. Diya was organised and easy to reach during planning."
+      ]
+    ]
   },
   {
-    id: 'ph6', name: 'Vikramaditya Rao', city: 'Hyderabad', basePrice: 52000,
-    rating: 4.88, reviewsCount: 114, years: 9, eventsShot: 310, weddingsShot: 203,
-    specialties: ['Wedding', 'Corporate', 'College Fest'],
-    languages: ['Telugu', 'Hindi', 'English', 'Urdu'],
-    equipment: ['Canon EOS R5', 'Canon RF 15-35mm f/2.8L', 'Canon RF 70-200mm f/2.8L', 'DJI Mavic 3'],
-    responseTime: 'within 2 hours', style: 'grand cinematic',
-    bio: 'Vikramaditya is Hyderabad\u2019s big-stage photographer: thousand-guest weddings, corporate summits and college fests with 5,000 students all get the same composed, cinematic treatment. A nine-year veteran who plans like an engineer — backup bodies, backup cards, backup plans — so the only surprises on your day are good ones.',
+    "id": "ph6",
+    "name": "Kabir Khan",
+    "city": "Hyderabad",
+    "basePrice": 13000,
+    "rating": 4.67,
+    "reviewsCount": 71,
+    "years": 8,
+    "eventsShot": 296,
+    "weddingsShot": 164,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Corporate",
+      "Product Shoot",
+      "Portrait"
+    ],
+    "languages": [
+      "Urdu",
+      "Hindi",
+      "English",
+      "Telugu"
+    ],
+    "equipment": [
+      "Nikon Z8",
+      "24-70mm f/2.8",
+      "Profoto B10"
+    ],
+    "responseTime": "within 3 hours",
+    "style": "clean composition",
+    "verified": true,
+    "bio": "I combine a documentary eye with a clean sense of composition, whether I am on a crowded set or with two people on a quiet terrace. I grew up between old Hyderabad lanes and new studios, and both still shape my work.",
+    "sampleReviews": [
+      [
+        "Farhan A.",
+        5,
+        "Kabir directed our engagement portraits with a light touch and found beautiful corners we would have walked past. The final edit has a consistent, thoughtful mood."
+      ],
+      [
+        "Ayesha K.",
+        5,
+        "He handled a fast-moving launch event without missing the speakers or the candid conversations. Delivery was on the date he promised."
+      ],
+      [
+        "Naveen G.",
+        4,
+        "Our product images were crisp and considered, with a useful mix of wide compositions and detail shots. Kabir was easy to plan with."
+      ]
+    ]
   },
   {
-    id: 'ph7', name: 'Kabir D\u2019Souza', city: 'Goa', basePrice: 48000,
-    rating: 4.87, reviewsCount: 91, years: 7, eventsShot: 210, weddingsShot: 134,
-    specialties: ['Wedding', 'Birthday', 'Portrait'],
-    languages: ['Konkani', 'English', 'Hindi', 'Portuguese'],
-    equipment: ['Nikon Z6 III', 'Nikon 35mm f/1.8 S', 'Nikon 85mm f/1.8 S', 'Godox V1'],
-    responseTime: 'within 2 hours', style: 'barefoot editorial',
-    bio: 'Kabir shoots Goa the way Goa actually is — barefoot vows, salt in the air, sunset doing half the lighting design. Destination couples fly him across the state\u2019s beaches and heritage villas because he knows every tide table and every quiet corner. His birthday and portrait work carries the same relaxed, sun-warm signature.',
+    "id": "ph7",
+    "name": "Tara Fernandes",
+    "city": "Goa",
+    "basePrice": 15000,
+    "rating": 4.67,
+    "reviewsCount": 61,
+    "years": 7,
+    "eventsShot": 274,
+    "weddingsShot": 151,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Baby Shower",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Konkani",
+      "English",
+      "Hindi"
+    ],
+    "equipment": [
+      "Sony A7C II",
+      "20-70mm",
+      "35mm prime"
+    ],
+    "responseTime": "within 7 hours",
+    "style": "outdoor easygoing",
+    "verified": false,
+    "bio": "I love celebrations that unfold outdoors and portraits that leave room for the breeze and the landscape. My approach is easygoing, with a careful eye on the moments people might otherwise miss.",
+    "sampleReviews": [
+      [
+        "Elena D.",
+        5,
+        "Tara photographed our beach ceremony with a lovely mix of wide scenes and small personal moments. She adapted easily when the weather changed."
+      ],
+      [
+        "Rohan F.",
+        5,
+        "The birthday photos feel joyful and unforced, and Tara was wonderful with our younger guests. We are glad we chose a photographer who knows Goa well."
+      ],
+      [
+        "Asha G.",
+        4,
+        "She made our engagement portraits feel like a walk together rather than a formal shoot. The final photographs have a soft, natural colour."
+      ]
+    ]
   },
   {
-    id: 'ph8', name: 'Karthikeya Varma', city: 'Tirupati', basePrice: 24000,
-    rating: 4.85, reviewsCount: 96, years: 6, eventsShot: 230, weddingsShot: 149,
-    specialties: ['Wedding', 'Housewarming', 'Engagement'],
-    languages: ['Telugu', 'English', 'Tamil'],
-    equipment: ['Sony A7 III', 'Sony 28-75mm f/2.8', 'Sony 85mm f/1.8', 'Godox TT685 II'],
-    responseTime: 'within 1 hour', style: 'honest traditional',
-    bio: 'Karthikeya is Tirupati\u2019s own — temple-town weddings, engagements and grihapravesams shot with deep respect for ritual and family. Honest pricing, same-day teasers, and a team that treats your grandparents like their own. Most of his bookings come from one family recommending him to the next, which says everything.',
+    "id": "ph8",
+    "name": "Ananya Rao",
+    "city": "Tirupati",
+    "basePrice": 7000,
+    "rating": 4.67,
+    "reviewsCount": 64,
+    "years": 6,
+    "eventsShot": 252,
+    "weddingsShot": 138,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Haldi/Mehendi/Sangeet",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Telugu",
+      "Tamil",
+      "English"
+    ],
+    "equipment": [
+      "Sony A7 IV",
+      "35mm and 85mm primes",
+      "Godox flash"
+    ],
+    "responseTime": "within 4 hours",
+    "style": "quiet documentary",
+    "verified": true,
+    "bio": "I look for the small gestures that make a family gathering feel like itself. My work is shaped by the early light and generous rituals of temple towns.",
+    "sampleReviews": [
+      [
+        "Sowmya P.",
+        5,
+        "Ananya gave our ceremony room to breathe and still caught every detail we cared about. The family portraits felt relaxed, even for our shy grandparents."
+      ],
+      [
+        "Harish R.",
+        5,
+        "The photographs brought back the sounds of the morning as much as the faces. Communication was clear from our first call."
+      ],
+      [
+        "Lavanya K.",
+        4,
+        "We loved the gentle colour and the way Ananya noticed the little rituals. The preview arrived quickly and the full set was carefully organised."
+      ]
+    ]
   },
   {
-    id: 'ph9', name: 'Ishita Kapoor', city: 'Mumbai', basePrice: 32000,
-    rating: 4.84, reviewsCount: 67, years: 5, eventsShot: 150, weddingsShot: 41,
-    specialties: ['Portrait', 'Product Shoot', 'Birthday'],
-    languages: ['Hindi', 'English'],
-    equipment: ['Canon EOS R6 Mark II', 'Canon RF 85mm f/2', 'Canon RF 35mm f/1.8', 'Godox SL-150W'],
-    responseTime: 'within 4 hours', style: 'soft studio',
-    bio: 'Ishita is Mumbai\u2019s portrait-and-product specialist: founder headshots that do not look like passport photos, D2C product shoots that actually sell, and birthday coverage with a fashion eye. Her studio lighting is soft, flattering and fast — most portrait clients are done, delighted, in under an hour.',
+    "id": "ph9",
+    "name": "Nikhil Bhat",
+    "city": "Mumbai",
+    "basePrice": 20000,
+    "rating": 4.67,
+    "reviewsCount": 69,
+    "years": 8,
+    "eventsShot": 296,
+    "weddingsShot": 164,
+    "specialties": [
+      "Corporate",
+      "College Fest",
+      "Product Shoot",
+      "Housewarming",
+      "Portrait"
+    ],
+    "languages": [
+      "Marathi",
+      "Hindi",
+      "Kannada",
+      "English"
+    ],
+    "equipment": [
+      "Nikon Z8",
+      "14-30mm",
+      "50mm",
+      "LED panels"
+    ],
+    "responseTime": "within 3 hours",
+    "style": "structured live",
+    "verified": true,
+    "bio": "I photograph live events with an eye for structure, energy and the people behind the production. For product work I slow down, build a simple lighting plan and make every frame earn its place.",
+    "sampleReviews": [
+      [
+        "Siddharth C.",
+        5,
+        "Nikhil covered our college fest from the first sound check to the closing set. His photographs communicate the atmosphere and the scale of the event."
+      ],
+      [
+        "Pooja N.",
+        5,
+        "We needed a practical catalogue set on a tight schedule and Nikhil delivered consistent images with thoughtful composition."
+      ],
+      [
+        "Ravi K.",
+        4,
+        "He documented our housewarming without interrupting conversations and made sure the family portrait included everyone. Reliable and considerate."
+      ]
+    ]
   },
   {
-    id: 'ph10', name: 'Rohan Kulkarni', city: 'Bengaluru', basePrice: 38000,
-    rating: 4.82, reviewsCount: 109, years: 7, eventsShot: 240, weddingsShot: 96,
-    specialties: ['Corporate', 'College Fest', 'Wedding'],
-    languages: ['Kannada', 'Marathi', 'Hindi', 'English'],
-    equipment: ['Sony A7 IV', 'Sony 16-35mm f/2.8 GM', 'Sony 70-200mm f/2.8 GM II', 'DJI RS 3 Pro'],
-    responseTime: 'within 3 hours', style: 'energetic reportage',
-    bio: 'Rohan covers Bengaluru\u2019s tech conferences, startup launches and college fests with reportage energy — sharp stage frames, real crowd emotion, same-night highlight sets for social teams. On weekends he brings that same eye to weddings, where his candid dance-floor work has a small cult following.',
+    "id": "ph10",
+    "name": "Meera Nair",
+    "city": "Hyderabad",
+    "basePrice": 11000,
+    "rating": 4.67,
+    "reviewsCount": 58,
+    "years": 7,
+    "eventsShot": 274,
+    "weddingsShot": 151,
+    "specialties": [
+      "Wedding",
+      "Baby Shower",
+      "Housewarming",
+      "Birthday",
+      "Portrait"
+    ],
+    "languages": [
+      "Malayalam",
+      "Telugu",
+      "English"
+    ],
+    "equipment": [
+      "Canon R6 Mark II",
+      "RF 24-70mm",
+      "50mm prime"
+    ],
+    "responseTime": "within 6 hours",
+    "style": "warm at-home",
+    "verified": true,
+    "bio": "I photograph people in the places where they feel most at ease, often at home and close to family. My frames are quiet, warm and built around the way a day actually unfolds.",
+    "sampleReviews": [
+      [
+        "Nisha T.",
+        5,
+        "Meera made our baby shower feel like a visit with friends, not a photo session. We have a lovely mix of group photographs and unplanned moments."
+      ],
+      [
+        "Akhil M.",
+        5,
+        "She understood that our housewarming was about the people coming home to us. The pictures are natural and full of familiar faces."
+      ],
+      [
+        "Ritu S.",
+        4,
+        "The portraits of my parents are now framed in our living room. Meera gave everyone simple direction without making the afternoon feel staged."
+      ]
+    ]
   },
   {
-    id: 'ph11', name: 'Nandini Reddy', city: 'Hyderabad', basePrice: 22000,
-    rating: 4.78, reviewsCount: 74, years: 5, eventsShot: 165, weddingsShot: 58,
-    specialties: ['Baby Shower', 'Birthday', 'Portrait'],
-    languages: ['Telugu', 'English', 'Hindi'],
-    equipment: ['Canon EOS R10', 'Canon RF 50mm f/1.8', 'Sigma 18-50mm f/2.8', 'Godox V860 III'],
-    responseTime: 'within 2 hours', style: 'gentle pastel',
-    bio: 'Nandini specialises in Hyderabad\u2019s smallest, sweetest milestones — seemanthams, first birthdays and family portraits — with a pastel-soft style parents adore. Patient with toddlers, quick with candid giggles, and sensibly priced, she is the photographer young families keep on speed dial.',
+    "id": "ph11",
+    "name": "Arjun Nair",
+    "city": "Kochi",
+    "basePrice": 10000,
+    "rating": 4.67,
+    "reviewsCount": 49,
+    "years": 6,
+    "eventsShot": 252,
+    "weddingsShot": 138,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Baby Shower",
+      "Housewarming",
+      "Portrait"
+    ],
+    "languages": [
+      "Malayalam",
+      "English",
+      "Tamil"
+    ],
+    "equipment": [
+      "Nikon Z6 III",
+      "24-120mm",
+      "85mm f/1.8"
+    ],
+    "responseTime": "within 6 hours",
+    "style": "calm storytelling",
+    "verified": true,
+    "bio": "I tell wedding stories with a fondness for place, weather and the people who make a gathering feel generous. My photographs are calm even when the day is moving quickly.",
+    "sampleReviews": [
+      [
+        "Anjali K.",
+        5,
+        "Arjun found lovely frames in the rain and never made the day feel delayed for photographs. Our families were very comfortable around him."
+      ],
+      [
+        "Thomas M.",
+        4,
+        "He photographed our housewarming with care and gave us a beautiful record of the people who came. The delivery schedule was clear and met."
+      ],
+      [
+        "Deepa V.",
+        5,
+        "The baby shower photos are gentle and personal. Arjun listened closely to what we wanted and captured the grandparents especially well."
+      ]
+    ]
   },
   {
-    id: 'ph12', name: 'Siddharth Menon', city: 'Bengaluru', basePrice: 19000,
-    rating: 4.75, reviewsCount: 58, years: 4, eventsShot: 120, weddingsShot: 37,
-    specialties: ['College Fest', 'Portrait', 'Engagement'],
-    languages: ['Malayalam', 'Kannada', 'English', 'Hindi'],
-    equipment: ['Sony A6400', 'Sigma 30mm f/1.4', 'Sony 18-105mm f/4', 'DJI Osmo Pocket 3'],
-    responseTime: 'within 5 hours', style: 'youthful candid',
-    bio: 'Siddharth is Bengaluru\u2019s rising talent for college fests, student portraits and young engagements — fast, friendly and priced for real budgets. Four years in, his fest coverage already runs on three college Instagram pages. Book him now, before the rest of the city catches on.',
-  },
+    "id": "ph12",
+    "name": "Kavya Srinivasan",
+    "city": "Udaipur",
+    "basePrice": 14000,
+    "rating": 4.67,
+    "reviewsCount": 54,
+    "years": 7,
+    "eventsShot": 274,
+    "weddingsShot": 151,
+    "specialties": [
+      "Wedding",
+      "Engagement",
+      "Baby Shower",
+      "Housewarming",
+      "Portrait"
+    ],
+    "languages": [
+      "Tamil",
+      "Hindi",
+      "English"
+    ],
+    "equipment": [
+      "Fujifilm GFX 50S II",
+      "32-64mm",
+      "110mm"
+    ],
+    "responseTime": "within 6 hours",
+    "style": "gentle connection",
+    "verified": true,
+    "bio": "I build photographs around connection, gentle direction and the colours that belong to a place. Working across Udaipur has taught me to leave a little space for the landscape to join the story.",
+    "sampleReviews": [
+      [
+        "Ira M.",
+        5,
+        "Kavya made our destination wedding feel intimate even with many guests. The lake portraits are lovely, and she was thoughtful about family customs."
+      ],
+      [
+        "Karan S.",
+        5,
+        "Our engagement photographs are calm and elegant without looking overly arranged. Kavya helped us feel at ease from the start."
+      ],
+      [
+        "Mitali J.",
+        4,
+        "She photographed the baby shower with warmth and a good sense of timing. We particularly love the photographs of our parents with the new baby."
+      ]
+    ]
+  }
 ];
 
 // Assemble the full catalogue objects the API serves.
@@ -487,8 +971,8 @@ const PHOTOGRAPHERS = PHOTOGRAPHER_SEED.map((seed, index) => ({
   languages: seed.languages,
   equipment: seed.equipment,
   responseTime: seed.responseTime,
-  verified: index < 10,
-  badge: index < 10 ? 'Verified' : 'Rising Talent',
+  verified: seed.verified,
+  badge: seed.verified ? 'Verified' : 'Rising Talent',
   image: img(HERO_IMAGES[index], 1200),
   bio: seed.bio,
   packages: buildPackages(seed.basePrice, seed.style),

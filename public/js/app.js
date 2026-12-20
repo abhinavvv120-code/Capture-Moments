@@ -153,22 +153,22 @@ const FALLBACK_EVENTS = [
 /* Shown ONLY if the API is unreachable, so the design never renders as a
    broken empty page during a demo. A toast says so plainly. */
 const FALLBACK_PHOTOGRAPHERS = [
-  ['Aarav Sharma', 'Udaipur', 4.95, 148, 68000, ['Wedding', 'Engagement']],
-  ['Suhani Rathore', 'Jaipur', 4.94, 139, 58000, ['Wedding', 'Haldi/Mehendi/Sangeet']],
-  ['Meera Krishnan', 'Chennai', 4.92, 132, 42000, ['Wedding', 'Housewarming']],
-  ['Ananya Deshmukh', 'Mumbai', 4.90, 121, 62000, ['Wedding', 'Corporate']],
-  ['Diya Nair', 'Kochi', 4.89, 84, 35000, ['Wedding', 'Baby Shower']],
-  ['Vikramaditya Rao', 'Hyderabad', 4.88, 114, 52000, ['Wedding', 'Engagement']],
-  ['Kabir D\u2019Souza', 'Goa', 4.87, 91, 48000, ['Wedding', 'Portrait']],
-  ['Karthikeya Varma', 'Tirupati', 4.85, 96, 24000, ['Wedding', 'Housewarming']],
-  ['Ishita Kapoor', 'Mumbai', 4.84, 67, 32000, ['Portrait', 'Product Shoot']],
-  ['Rohan Kulkarni', 'Bengaluru', 4.82, 109, 38000, ['Corporate', 'College Fest']],
-  ['Nandini Reddy', 'Hyderabad', 4.78, 74, 22000, ['Baby Shower', 'Birthday']],
-  ['Siddharth Menon', 'Bengaluru', 4.75, 58, 19000, ['College Fest', 'Portrait']],
+  ['Ananya Rao', 'Tirupati', 4.67, 64, 7000, ['Wedding', 'Engagement']],
+  ['Meera Nair', 'Hyderabad', 4.67, 58, 11000, ['Wedding', 'Baby Shower']],
+  ['Kabir Khan', 'Hyderabad', 4.67, 71, 13000, ['Wedding', 'Corporate']],
+  ['Sahana Iyer', 'Bengaluru', 5, 83, 16000, ['Wedding', 'Haldi/Mehendi/Sangeet']],
+  ['Rohan Desai', 'Bengaluru', 4.67, 52, 14000, ['Birthday', 'College Fest']],
+  ['Ishita Menon', 'Chennai', 4.67, 77, 12000, ['Wedding', 'Engagement']],
+  ['Arjun Nair', 'Kochi', 4.67, 49, 10000, ['Wedding', 'Housewarming']],
+  ['Diya Shah', 'Jaipur', 4.67, 56, 9000, ['Wedding', 'Haldi/Mehendi/Sangeet']],
+  ['Vivaan Kapoor', 'Mumbai', 4.67, 88, 22000, ['Wedding', 'Product Shoot']],
+  ['Tara Fernandes', 'Goa', 4.67, 61, 15000, ['Wedding', 'Birthday']],
+  ['Nikhil Bhat', 'Mumbai', 4.67, 69, 20000, ['Corporate', 'College Fest']],
+  ['Kavya Srinivasan', 'Udaipur', 4.67, 54, 14000, ['Wedding', 'Engagement']],
 ].map(([name, city, rating, reviewsCount, pricePerDay, specialties], i) => ({
   id: `demo-${i + 1}`, name, city, state: '', rating, reviewsCount, pricePerDay,
   image: `https://picsum.photos/seed/capturemoments${i + 1}/900/675`,
-  specialties, verified: i < 10, responseTime: 'within a few hours',
+  specialties, verified: ![4,9].includes(i), responseTime: 'within a few hours',
   bookedDates: [], demo: true,
 }));
 
@@ -997,7 +997,7 @@ function cardHTML(p, index) {
       </button>
       <button type="button" class="card-fav ${isFav ? 'is-fav fav-active' : ''}" data-fav="${esc(id)}"
               aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
-      <span class="card-plate" aria-hidden="true">${esc(primaryOccasion ? occasionLabel(primaryOccasion) : 'Photography')} — ${esc(p.city)}</span>
+      <span class="card-plate" aria-hidden="true">FIG. ${esc(String(p.id || '').replace(/\D/g,'').padStart(2,'0') || '01')} · ${esc(primaryOccasion ? occasionLabel(primaryOccasion) : 'Photography')} — ${esc(p.city)}</span>
       <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic 4 hrs</small></span>
     </div>
     <div class="card-body">
@@ -2258,6 +2258,12 @@ function bookingCardHTML(b) {
     <div class="booking-actions">
       <button type="button" class="btn btn-soft btn-sm" data-invoice="${esc(b.id)}"
               aria-label="View receipt for booking ${esc(b.id)}">View receipt</button>
+      ${b.status === 'CONFIRMED' && !b.advanceReceived ? `
+        <button type="button" class="btn btn-primary btn-sm" data-advance-paid="${esc(b.id)}">
+          Record advance (simulated)</button>
+        <span class="muted" style="font-size:var(--text-xs)">Due within 48 hours of assignment${b.advanceDueBy ? ` — by ${esc(new Date(b.advanceDueBy).toLocaleString('en-IN'))}` : ''}. Miss it and the photographer is released.</span>` : ''}
+      ${b.status === 'CONFIRMED' && b.advanceReceived ? `
+        <span class="muted" style="font-size:var(--text-xs)">Advance received (simulated) — date locked.</span>` : ''}
       ${waiting || b.status === 'CONFIRMED' ? `
         <button type="button" class="btn btn-ghost btn-sm" data-reschedule="${esc(b.id)}"
                 aria-label="Reschedule booking ${esc(b.id)}">Reschedule</button>` : ''}
@@ -2423,6 +2429,15 @@ function renderBookings(bookings) {
     btn.addEventListener('click', () => openInvoice(btn.dataset.invoice)));
   $$('[data-reschedule]', list).forEach((btn) =>
     btn.addEventListener('click', () => openReschedule(btn.dataset.reschedule)));
+  $$('[data-advance-paid]', list).forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await apiPost(`/api/bookings/${encodeURIComponent(btn.dataset.advancePaid)}/advance-paid`, {});
+        toast('Advance recorded (simulated). Your date is locked.');
+        await loadBookings({ silent: true });
+      } catch (err) { toast(err.message || 'Could not record the advance.', 'error'); btn.disabled = false; }
+    }));
 }
 
 async function searchBookingById() {

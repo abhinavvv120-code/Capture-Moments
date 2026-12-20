@@ -1,6 +1,6 @@
 'use strict';
 /**
- * CaptureMoments V5.2 — end-to-end API tests.
+ * CaptureMoments Final — end-to-end API tests.
  * Spawns the real server on a free port with a throwaway temp database,
  * then exercises the full contract over HTTP with Node's built-in fetch.
  * Run with: npm test   (exit code 0 = all assertions passed)
@@ -93,7 +93,7 @@ async function main() {
 
   try {
     await waitForHealth(base, child);
-    console.log(`CaptureMoments V5.2 API tests against ${base}\n`);
+    console.log(`CaptureMoments Final API tests against ${base}\n`);
 
     // --- Health & meta ---------------------------------------------------
     console.log('Health and meta');
@@ -101,7 +101,7 @@ async function main() {
     assertEqual(health.status, 200, 'health returns 200');
     assert(health.json.ok === true, 'health ok flag is true');
     assertEqual(health.json.service, 'CaptureMoments', 'health names the service');
-    assertEqual(health.json.version, '5.2.0', 'health reports version 5.2.0');
+    assertEqual(health.json.version, '1.0.0-final', 'health reports version 1.0.0-final');
     assert(typeof health.json.time === 'string', 'health includes a timestamp');
     assert(health.headers.get('x-content-type-options') === 'nosniff',
       'security header X-Content-Type-Options present');
@@ -124,7 +124,7 @@ async function main() {
     assertEqual(meta.json.cities.reduce((s, c) => s + c.count, 0), 12,
       'city counts sum to 12 photographers');
     assertEqual(meta.json.stats.photographers, 12, 'meta stats: 12 photographers');
-    assert(meta.json.stats.avgRating > 4.7 && meta.json.stats.avgRating < 5,
+    assert(meta.json.stats.avgRating > 4.6 && meta.json.stats.avgRating < 5,
       'meta stats: sane average rating');
     assert(meta.json.stats.bookingsCompleted > 2000,
       'meta stats: lifetime bookings completed is substantial');
@@ -150,7 +150,7 @@ async function main() {
     }).format(new Date());
     assert(seed.PHOTOGRAPHERS.every((x) => x.bookedDates.every((d) => d > istToday)),
       'seed: pre-booked dates are all in the future');
-    assertEqual(seed.SEED_REVIEWS.length, 48, 'seed: 48 written seed reviews');
+    assertEqual(seed.SEED_REVIEWS.length, 36, 'seed: 36 written seed reviews');
 
     // --- Photographer listing ---------------------------------------------
     console.log('Photographer listing and filters');
@@ -179,10 +179,10 @@ async function main() {
     assert(weddings.json.photographers.every((p) => p.specialties.includes('Wedding')),
       'event filter respects specialties');
 
-    const search = await api('GET', '/api/photographers?q=karthikeya');
-    assertEqual(search.json.total, 1, 'text search finds Karthikeya');
+    const search = await api('GET', '/api/photographers?q=ananya');
+    assertEqual(search.json.total, 1, 'text search finds Ananya');
     assertEqual(search.json.photographers[0].city, 'Tirupati',
-      'Karthikeya is the Tirupati photographer');
+      'Ananya is the Tirupati photographer');
 
     const budget = await api('GET', '/api/photographers?maxBudget=25000');
     assert(budget.json.photographers.every((p) => p.pricePerDay <= 25000),
@@ -192,11 +192,11 @@ async function main() {
     const priceAsc = await api('GET', '/api/photographers?sort=priceAsc');
     assert(priceAsc.json.photographers[0].pricePerDay
       <= priceAsc.json.photographers[11].pricePerDay, 'sort=priceAsc works');
-    assertEqual(priceAsc.json.photographers[0].pricePerDay, 19000,
-      'cheapest photographer is ₹19,000/day');
+    assertEqual(priceAsc.json.photographers[0].pricePerDay, 7000,
+      'cheapest photographer is ₹7,000/day');
     const priceDesc = await api('GET', '/api/photographers?sort=priceDesc');
-    assertEqual(priceDesc.json.photographers[0].pricePerDay, 68000,
-      'sort=priceDesc puts ₹68,000/day first');
+    assertEqual(priceDesc.json.photographers[0].pricePerDay, 22000,
+      'sort=priceDesc puts ₹22,000/day first');
     const byReviews = await api('GET', '/api/photographers?sort=reviews');
     assert(byReviews.json.photographers[0].reviewsCount
       >= byReviews.json.photographers[11].reviewsCount, 'sort=reviews works');
@@ -211,7 +211,7 @@ async function main() {
     console.log('Photographer detail');
     const detail = await api('GET', '/api/photographers/ph8');
     const ph = detail.json.photographer;
-    assertEqual(ph.name, 'Karthikeya Varma', 'detail returns the right photographer');
+    assertEqual(ph.name, 'Ananya Rao', 'detail returns the right photographer');
     assert(ph.bio.length > 120, 'detail includes a substantial bio');
     assert(Array.isArray(ph.languages) && ph.languages.includes('Telugu'),
       'detail includes languages');
@@ -380,7 +380,7 @@ async function main() {
       'advance is exactly 20% of total');
     assertEqual(booking.advanceAmount + booking.balanceAmount, booking.totalPrice,
       'advance + balance = total');
-    assertEqual(booking.photographerName, 'Karthikeya Varma',
+    assertEqual(booking.photographerName, 'Ananya Rao',
       'booking carries photographer name');
     assert(Array.isArray(booking.timeline) && booking.timeline.length === 1
       && booking.timeline[0].status === 'WAITING_LIST',
@@ -481,14 +481,14 @@ async function main() {
 
     const assign = await api('POST', `/api/admin/bookings/${booking.id}/assign`, {
       token: adminToken,
-      body: { assignedPhotographer: 'Karthikeya Varma' },
+      body: { assignedPhotographer: 'Ananya Rao' },
     });
     assertEqual(assign.status, 200, 'admin assignment succeeds');
     assertEqual(assign.json.booking.status, 'CONFIRMED',
       'assignment moves booking to CONFIRMED');
     assertEqual(assign.json.booking.advanceDueNow, assign.json.booking.advanceAmount,
       '20% advance becomes due after assignment');
-    assertEqual(assign.json.booking.assignedPhotographer, 'Karthikeya Varma',
+    assertEqual(assign.json.booking.assignedPhotographer, 'Ananya Rao',
       'assigned photographer is recorded');
     assert(assign.json.booking.timeline.some((t) => t.status === 'CONFIRMED'),
       'timeline records the confirmation');
@@ -507,7 +507,7 @@ async function main() {
     const reassign = await api('POST',
       `/api/admin/bookings/${booking.id}/assign`, {
         token: adminToken,
-        body: { assignedPhotographer: 'Karthikeya Varma' },
+        body: { assignedPhotographer: 'Ananya Rao' },
       });
     assertEqual(reassign.status, 409,
       're-assigning a CONFIRMED booking is a 409');
@@ -637,7 +637,7 @@ async function main() {
     assertEqual(clashB.status, 201, 'conflict-test booking B created (different photographer)');
     const busyAssign = await api('POST',
       `/api/admin/bookings/${clashA.json.booking.id}/assign`,
-      { token: adminToken, body: { assignedPhotographer: 'Nandini Reddy' } });
+      { token: adminToken, body: { assignedPhotographer: 'Arjun Nair' } });
     assertEqual(busyAssign.status, 409,
       'assigning a photographer who is busy that day is a 409');
     const assignById = await api('POST',
@@ -763,17 +763,17 @@ async function main() {
       'Wedding|Engagement|Haldi/Mehendi/Sangeet|Birthday|Baby Shower|Housewarming|Corporate|College Fest|Portrait|Product Shoot',
       'meta events are exactly the locked 10, in order');
     const hydWedding = await api('GET', '/api/photographers?city=Hyderabad&event=Wedding');
-    assertEqual(hydWedding.json.total, 1, 'city+event: only one Hyderabad wedding photographer');
-    assertEqual(hydWedding.json.photographers[0].name, 'Vikramaditya Rao',
-      'city+event returns Vikramaditya Rao');
+    assertEqual(hydWedding.json.total, 2, 'city+event: two Hyderabad wedding photographers');
+    assertEqual(hydWedding.json.photographers[0].name, 'Kabir Khan',
+      'city+event returns Kabir Khan first');
     const hydWeddingBudget = await api('GET',
-      '/api/photographers?city=Hyderabad&event=Wedding&maxBudget=52000');
+      '/api/photographers?city=Tirupati&event=Wedding&maxBudget=7000');
     assertEqual(hydWeddingBudget.json.total, 1, 'maxBudget is inclusive at the exact price');
     const hydWeddingUnder = await api('GET',
-      '/api/photographers?city=Hyderabad&event=Wedding&maxBudget=51999');
+      '/api/photographers?city=Tirupati&event=Wedding&maxBudget=6999');
     assertEqual(hydWeddingUnder.json.total, 0, 'maxBudget one rupee under excludes the photographer');
-    const cheapestOnly = await api('GET', '/api/photographers?maxBudget=19000');
-    assertEqual(cheapestOnly.json.total, 1, 'maxBudget=19000 leaves exactly the cheapest photographer');
+    const cheapestOnly = await api('GET', '/api/photographers?maxBudget=7000');
+    assertEqual(cheapestOnly.json.total, 1, 'maxBudget=7000 leaves exactly the cheapest photographer');
     const zeroBudget = await api('GET', '/api/photographers?maxBudget=0');
     assertEqual(zeroBudget.json.total, 0, 'maxBudget=0 is valid and matches nobody');
     const negativeBudget = await api('GET', '/api/photographers?maxBudget=-1');
@@ -782,12 +782,12 @@ async function main() {
     assertEqual(textBudget.status, 400, 'non-numeric maxBudget is a 400');
     const emptyBudget = await api('GET', '/api/photographers?maxBudget=');
     assertEqual(emptyBudget.json.total, 12, 'empty maxBudget is ignored');
-    const multiWord = await api('GET', '/api/photographers?q=karthikeya%20tirupati');
+    const multiWord = await api('GET', '/api/photographers?q=ananya%20tirupati');
     assertEqual(multiWord.json.total, 1, 'multi-word search requires every word to match');
     const telugu = await api('GET', '/api/photographers?q=telugu');
     assertEqual(telugu.json.total, 3, 'language search finds the 3 Telugu-speaking photographers');
     const collegeFest = await api('GET', '/api/photographers?q=college%20fest');
-    assertEqual(collegeFest.json.total, 3, 'specialty search finds the 3 college-fest photographers');
+    assertEqual(collegeFest.json.total, 2, 'specialty search finds the 2 college-fest photographers');
     const upperQuery = await api('GET', '/api/photographers?q=TIRUPATI');
     assertEqual(upperQuery.json.total, 1, 'text search is case-insensitive');
     const noMatch = await api('GET', '/api/photographers?q=zzzznotfound');
@@ -821,11 +821,11 @@ async function main() {
     assertEqual(favsUnknown.json.total, 0, 'favOnly with an unknown id returns nobody');
     const favsSpaced = await api('GET', '/api/photographers?favOnly=ph1,%20ph2');
     assertEqual(favsSpaced.json.total, 2, 'favOnly tolerates spaces after commas');
-    const favsCity = await api('GET', '/api/photographers?favOnly=ph1,ph2&city=Jaipur');
+    const favsCity = await api('GET', '/api/photographers?favOnly=ph5,ph2&city=Jaipur');
     assertEqual(favsCity.json.total, 1, 'favourites combine with the city filter');
     const detailPh1 = await api('GET', '/api/photographers/ph1');
     assertEqual(detailPh1.json.photographer.packages.map((p) => p.pricePerDay).join(','),
-      '68000,109000,163000', 'ph1 package prices are Basic/1.6x/2.4x rounded to ₹1,000');
+      '22000,37500,57000', 'ph1 package prices are Basic/1.7x/2.6x rounded to ₹500');
     assertEqual(detailPh1.json.photographer.portfolio.length, 8,
       'portfolio carries exactly 8 frames');
 
@@ -912,9 +912,9 @@ async function main() {
       }),
     });
     assertEqual(sevenDays.status, 201, 'maximum 7-day booking is accepted');
-    assertEqual(sevenDays.json.booking.totalPrice, 163000 * 7,
+    assertEqual(sevenDays.json.booking.totalPrice, 57000 * 7,
       '7-day total is Premium price x 7');
-    assertEqual(sevenDays.json.booking.advanceAmount, 228200,
+    assertEqual(sevenDays.json.booking.advanceAmount, 79800,
       '7-day advance is 20% of the total');
     assertEqual(sevenDays.json.booking.endDate, '2027-09-07',
       '7-day booking endDate spans the full range');
@@ -930,7 +930,7 @@ async function main() {
       }),
     });
     assertEqual(tampered.status, 201, 'booking with tampered money fields is still created safely');
-    assertEqual(tampered.json.booking.totalPrice, 48000,
+    assertEqual(tampered.json.booking.totalPrice, 15000,
       'server recomputes total price; client-sent totalPrice is ignored');
     assertEqual(tampered.json.booking.status, 'WAITING_LIST',
       'client-sent status CONFIRMED is ignored');
@@ -982,7 +982,7 @@ async function main() {
     const adjacentId = adjacent.json.booking.id;
     const adjacentAssign = await api('POST',
       `/api/admin/bookings/${adjacentId}/assign`,
-      { token: adminToken, body: { assignedPhotographer: 'karthikeya varma' } });
+      { token: adminToken, body: { assignedPhotographer: 'ananya rao' } });
     assertEqual(adjacentAssign.status, 200,
       'assignment by lower-case photographer name works');
     for (const badRating of [0, 6, 4.5]) {
@@ -1011,7 +1011,7 @@ async function main() {
     assertEqual(ghostReview.status, 404, 'review for an unknown photographer is a 404');
     const secondReview = await api('POST', '/api/photographers/ph8/reviews', {
       token: custToken,
-      body: { rating: 4, comment: 'Second shoot with Karthikeya, still lovely.' },
+      body: { rating: 4, comment: 'Second shoot with Ananya, still lovely.' },
     });
     assertEqual(secondReview.status, 201,
       'a second confirmed booking earns a second review');
@@ -1028,7 +1028,7 @@ async function main() {
       `/api/admin/bookings/${assignDefault.json.booking.id}/assign`,
       { token: adminToken });
     assertEqual(assignDefaultRes.status, 200, 'assign with no body succeeds');
-    assertEqual(assignDefaultRes.json.booking.assignedPhotographer, 'Vikramaditya Rao',
+    assertEqual(assignDefaultRes.json.booking.assignedPhotographer, 'Kabir Khan',
       'assign with no photographer defaults to the booked photographer');
 
     const seedConflictBooking = await api('POST', '/api/bookings', {
@@ -1178,9 +1178,9 @@ async function main() {
     await api('POST', `/api/admin/bookings/${deltaBooking.json.booking.id}/assign`,
       { token: adminToken, body: { assignedPhotographer: 'ph9' } });
     const statsDelta = await api('GET', '/api/admin/stats', { token: adminToken });
-    assertEqual(statsDelta.json.revenue - statsSnap.json.revenue, 32000,
+    assertEqual(statsDelta.json.revenue - statsSnap.json.revenue, 20000,
       'stats revenue increases by exactly the confirmed booking total');
-    assertEqual(statsDelta.json.advanceDue - statsSnap.json.advanceDue, 6400,
+    assertEqual(statsDelta.json.advanceDue - statsSnap.json.advanceDue, 4000,
       'stats advanceDue increases by exactly the 20% advance');
     assertEqual(statsDelta.json.confirmed - statsSnap.json.confirmed, 1,
       'stats confirmed count increases by one');
@@ -1255,9 +1255,9 @@ async function main() {
       'E2E: Booking ID search finds the waiting booking');
     const e2eAssign = await api('POST',
       `/api/admin/bookings/${e2eBooking.json.booking.id}/assign`,
-      { token: adminToken, body: { assignedPhotographer: 'Nandini Reddy' } });
-    assertEqual(e2eAssign.json.booking.advanceDueNow, 4400,
-      'E2E: 20% of ₹22,000 (₹4,400) due after assignment');
+      { token: adminToken, body: { assignedPhotographer: 'Arjun Nair' } });
+    assertEqual(e2eAssign.json.booking.advanceDueNow, 2000,
+      'E2E: 20% of ₹10,000 (₹2,000) due after assignment');
     const e2eReview = await api('POST', '/api/photographers/ph11/reviews', {
       token: e2eToken,
       body: { rating: 5, comment: 'E2E review after confirmation, all smooth.' },
@@ -1323,7 +1323,7 @@ async function main() {
       { token: custToken, body: { startDate: '2027-11-10', days: 2 } });
     assertEqual(reschedWaiting.status, 200,
       'waiting-list booking reschedules without photographer-informed');
-    assertEqual(reschedWaiting.json.booking.totalPrice, 116000,
+    assertEqual(reschedWaiting.json.booking.totalPrice, 32000,
       'reschedule reprices from the locked package price (2 days)');
     assertEqual(reschedWaiting.json.booking.advanceDueNow, 0,
       'rescheduled waiting booking still pays ₹0');
@@ -1358,7 +1358,7 @@ async function main() {
       { token: custToken, body: { startDate: '2027-11-12', days: 1, photographerInformed: true } });
     assertEqual(reschedConfirmed.status, 200,
       'confirmed booking reschedules after informing the photographer');
-    assertEqual(reschedConfirmed.json.booking.advanceDueNow, 11600,
+    assertEqual(reschedConfirmed.json.booking.advanceDueNow, 3200,
       'advance due follows the repriced total after reschedule');
     assert(reschedConfirmed.json.booking.timeline
       .some((t) => /Rescheduled from/.test(t.note)),
@@ -1371,9 +1371,9 @@ async function main() {
       `INV-${e2eBooking.json.booking.id}`, 'invoice number derives from the booking id');
     assertEqual(invoice.json.invoice.paymentStatus, 'ADVANCE_DUE',
       'confirmed invoice states the advance is due');
-    assertEqual(invoice.json.invoice.advanceDueNow, 4400,
+    assertEqual(invoice.json.invoice.advanceDueNow, 2000,
       'invoice advance due matches the booking');
-    assertEqual(invoice.json.invoice.lineItems[0].amount, 22000,
+    assertEqual(invoice.json.invoice.lineItems[0].amount, 10000,
       'invoice line item matches the package total');
     assert(/GST not included/.test(invoice.json.invoice.taxNote),
       'invoice honestly states GST is not included');
@@ -1523,7 +1523,7 @@ async function main() {
       const res = await rawGet(rawPath);
       assert(res.status === 403 || res.status === 404,
         `raw traversal/sensitive path ${rawPath} is refused (${res.status})`);
-      assert(!res.text.includes('CaptureMoments V5.2 — backend'),
+      assert(!res.text.includes('CaptureMoments Final — backend'),
         `raw path ${rawPath} never leaks server source`);
     }
 
@@ -1799,10 +1799,42 @@ async function main() {
       fs.rmSync(rotDir, { recursive: true, force: true });
     }
 
+
+    // --- Final merge: 48-hour advance deadline + simulated payment -------
+    console.log('Final merge: advance deadline');
+    const advBooking = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: { photographerId: 'ph8', packageTier: 'Basic', eventType: 'Wedding',
+        city: 'Tirupati', startDate: '2028-03-15', days: 1,
+        name: 'Priya Customer', mobile: '9876543210' },
+    });
+    assertEqual(advBooking.status, 201, 'advance-test booking created');
+    const advEarly = await api('POST',
+      `/api/bookings/${advBooking.json.booking.id}/advance-paid`,
+      { token: custToken, body: {} });
+    assertEqual(advEarly.status, 409, 'advance cannot be paid while waiting (₹0 due)');
+    const advAssign = await api('POST',
+      `/api/admin/bookings/${advBooking.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph8' } });
+    assertEqual(advAssign.status, 200, 'advance-test booking assigned');
+    const dueMs = Date.parse(advAssign.json.booking.advanceDueBy) - Date.now();
+    assert(dueMs > 47 * 3600 * 1000 && dueMs <= 48 * 3600 * 1000,
+      'advance deadline is 48 hours after assignment');
+    const advPaid = await api('POST',
+      `/api/bookings/${advBooking.json.booking.id}/advance-paid`,
+      { token: custToken, body: {} });
+    assertEqual(advPaid.status, 200, 'simulated advance payment recorded');
+    assertEqual(advPaid.json.booking.advanceReceived, true, 'advanceReceived is true');
+    assertEqual(advPaid.json.booking.advanceDueNow, 0, 'nothing advance-due after payment');
+    const advAgain = await api('POST',
+      `/api/bookings/${advBooking.json.booking.id}/advance-paid`,
+      { token: custToken, body: {} });
+    assertEqual(advAgain.status, 409, 'double advance payment is a 409');
+
     const traversal = await api('GET', '/..%2fserver.js');
     assert(traversal.status === 403 || traversal.status === 404,
       'path traversal outside public/ is refused');
-    assert(!traversal.text.includes('CaptureMoments V5.2 — backend'),
+    assert(!traversal.text.includes('CaptureMoments Final — backend'),
       'server source is never served statically');
   } finally {
     child.kill('SIGTERM');

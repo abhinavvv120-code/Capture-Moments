@@ -1,6 +1,6 @@
-# CaptureMoments V5.2 — AWS-Powered Photographer Booking System
+# CaptureMoments Final — AWS-Powered Photographer Booking System
 
-> App version **5.2.0** (`package.json`, `GET /api/health`). Complete frontend rebuild: Apple simplicity + editorial references + halvo scroll motion + transparent Liquid Glass (see `DESIGN-V52.md`). Research: `RESEARCH-ROUND-2.md`.
+> App version **1.0.0-final** (`package.json`, `GET /api/health`). Complete frontend rebuild: Apple simplicity + editorial references + halvo scroll motion + transparent Liquid Glass (see `COMPARE.md`). Research: `RESEARCH-ROUND-2.md`.
 
 Book trusted photographers across **9 Indian cities** for **10 kinds of
 events** — weddings to college fests — with a calm, zero-pressure flow:
