@@ -3112,6 +3112,30 @@ function initPointerLight() {
   }, { passive: true });
 }
 
+
+/* ── V4.6 editorial: event strip + scroll-drifting photo arc ────────── */
+function initEditorial() {
+  $$('[data-event-strip]').forEach((el) => el.addEventListener('click', () => {
+    setFilter('event', el.dataset.eventStrip);
+    scrollToPhotographers();
+  }));
+  const track = $('#photoArcTrack');
+  const word = $('.hero-wordmark');
+  if (reducedMotion() || (!track && !word)) return;
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const y = window.scrollY;
+    if (y > window.innerHeight * 1.6) return;
+    if (track) track.style.transform = `translate3d(${(-y * 0.06).toFixed(1)}px,0,0)`;
+    if (word) word.style.transform = `translate3d(${(y * 0.05).toFixed(1)}px,${(y * 0.12).toFixed(1)}px,0)`;
+  };
+  window.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(update);
+  }, { passive: true });
+  update();
+}
+
 /* ── 17. Init ─────────────────────────────────────────────────────────── */
 async function init() {
   initTheme();
@@ -3126,6 +3150,7 @@ async function init() {
   initAdmin();
   initKeyboard();
   initPointerLight();
+  initEditorial();
   observeReveals();
   renderAuthUI();
 

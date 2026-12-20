@@ -2727,3 +2727,173 @@ html.theme-animating .btn-ghost,html.theme-animating .site-footer{
   .hero-search{grid-template-columns:1fr}
   .hs-field-grow,.hs-field-date,.hs-submit{grid-column:auto}
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §29 V4.6 — EDITORIAL reference redesign (see DESIGN-V46.md).
+   References (style only, no assets/branding copied): art-gallery reference
+   (warm off-white, huge serif, tiny letter-spaced labels, hairlines,
+   whitespace, red dot), fashion reference (giant wordmark, black strip/CTAs,
+   B&W restraint), Capture Your Story (cream, serif left / portrait
+   right), portfolio-site video (serif+italic headline, scroll-drifting card arc).
+   Transparent Liquid Glass from V4.5 is RETAINED on the floating layer,
+   re-tinted to the cream editorial palette. Contrast: ink #171512 on
+   #F4F0E8 = 16.0:1; muted #5C554B on cream = 6.5:1; accent emerald
+   #0E5F4A on cream = 6.7:1; cream on ink strip = 16.0:1; dark ink
+   #F2ECE1 on charcoal #16130F = 15.8:1 — all WCAG AA+.
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#F4F0E8; --bg-soft:#ECE5D8; --surface:#FBF8F1; --surface-2:#F1EBDF;
+  --ink:#171512; --ink-2:#3E3A33; --muted:#5C554B; --faint:#5C554B;
+  --line:#DDD3BF; --line-strong:#C9BB9E;
+  --font-display:"Fraunces","Playfair Display",Georgia,"Times New Roman",serif;
+  --dot:#9E2B25; /* single restrained editorial red, dot/accents only */
+  --glass:rgba(244,240,232,.42); --glass-strong:rgba(244,240,232,.58);
+  --glass-card:rgba(251,248,241,.48);
+}
+[data-theme="dark"]{
+  --bg:#16130F; --bg-soft:#1E1A15; --surface:#211C16; --surface-2:#282219;
+  --ink:#F2ECE1; --ink-2:#D8CFBE; --muted:#B4A98F; --faint:#B4A98F;
+  --line:#38301F; --line-strong:#4A3F2A; --dot:#E08A7E;
+  --glass:rgba(28,24,19,.48); --glass-strong:rgba(28,24,19,.62);
+  --glass-card:rgba(38,32,24,.52);
+}
+/* Calm the V4.5 ambient: editorial cream first, colour as a whisper so
+   transparent glass still has something to refract. */
+body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(14,95,74,.20) 0%,transparent 58%),
+  radial-gradient(840px 540px at -16% 16%,rgba(196,154,92,.22) 0%,transparent 60%),
+  radial-gradient(760px 500px at 58% 62%,rgba(158,43,37,.07) 0%,transparent 62%),
+  var(--bg);background-attachment:fixed}
+[data-theme="dark"] body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(67,214,164,.14) 0%,transparent 58%),
+  radial-gradient(840px 540px at -16% 16%,rgba(196,154,92,.13) 0%,transparent 60%),
+  var(--bg);background-attachment:fixed}
+
+/* ── Typography: serif display, italic accents, letter-spaced labels ── */
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:500;letter-spacing:-.015em}
+.hero-title{font-size:clamp(3rem,6.2vw,5.4rem);line-height:1.02;font-weight:500}
+.hero-title em{font-style:italic;color:var(--ink)}
+.hero-title em::after{display:none}
+.hero-dot{color:var(--dot)}
+.section-head h2{font-size:clamp(2.1rem,4.2vw,3.2rem);font-weight:500}
+.section-eyebrow,.eyebrow,.hs-field label,.filter-budget label,.footer-col h3,
+.admin-subhead,.collage-tag{
+  text-transform:uppercase;letter-spacing:.22em;font-size:.68rem;font-weight:600}
+.section-eyebrow{color:var(--muted)}
+.section-eyebrow::before{background:var(--dot)}
+.eyebrow{background:transparent;color:var(--muted);padding-inline:0}
+.eyebrow-dot{background:var(--dot);animation:none}
+.brand-word{font-family:var(--font-display);font-weight:600;letter-spacing:.01em}
+.brand-word em{font-style:italic;color:var(--ink)}
+.hero-sub{color:var(--ink-2)}
+.hero-stats dt{font-family:var(--font-display);font-weight:500}
+.hero-stats dd{text-transform:uppercase;letter-spacing:.18em;font-size:.65rem}
+.hero-stats>div{border-top:1px solid var(--line-strong);padding-top:12px}
+.section{padding-block:clamp(56px,8vw,104px)}
+.section-head{border-top:1px solid var(--line-strong);padding-top:28px}
+
+/* ── Giant wordmark moment (oversized type, editorial restraint) ───── */
+.hero{position:relative;overflow:clip}
+.hero-wordmark{
+  position:absolute;left:50%;bottom:-.18em;transform:translateX(-50%);
+  font-family:var(--font-display);font-weight:600;letter-spacing:.02em;
+  font-size:clamp(5rem,17vw,15rem);line-height:1;white-space:nowrap;
+  color:transparent;-webkit-text-stroke:1px var(--line-strong);
+  opacity:.55;pointer-events:none;user-select:none;z-index:0;will-change:transform}
+[data-theme="dark"] .hero-wordmark{-webkit-text-stroke-color:var(--line-strong)}
+.hero-grid{position:relative;z-index:1}
+
+/* ── CTAs: black pills, emerald kept for accents/focus ──────── */
+.btn-primary{background:var(--ink);color:var(--bg);box-shadow:none;
+  text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;font-weight:600}
+.btn-primary:hover{background:var(--accent-strong);color:#fff}
+[data-theme="dark"] .btn-primary{background:var(--ink);color:#171512}
+[data-theme="dark"] .btn-primary:hover{background:var(--accent);color:var(--accent-ink)}
+.btn-soft{background:transparent;color:var(--ink);border:1px solid var(--line-strong);
+  text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;font-weight:600}
+.btn-soft:hover{border-color:var(--ink)}
+.chip{border-radius:2px;text-transform:uppercase;letter-spacing:.1em;font-size:.7rem}
+.chip.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.main-nav a{text-transform:uppercase;letter-spacing:.14em;font-size:.7rem;font-weight:600}
+
+/* ── Collage: sharper editorial frames, hairline captions ───────────── */
+.hero-collage figure{border-radius:4px;box-shadow:var(--shadow-md)}
+.collage-card{border-radius:4px}
+.collage-card p{font-family:var(--font-display);font-size:1.05rem}
+
+/* ── Photo arc: drifting ribbon (transform only) ────────── */
+.photo-arc{overflow:clip;padding:8px 0 26px;margin-top:-8px}
+.photo-arc-track{display:flex;gap:18px;justify-content:center;will-change:transform}
+.photo-arc figure{margin:0;flex:0 0 clamp(150px,19vw,240px);aspect-ratio:4/5;
+  overflow:hidden;border-radius:4px;box-shadow:var(--shadow-md);
+  transform:rotate(var(--r)) translateY(var(--y))}
+.photo-arc img{width:100%;height:100%;object-fit:cover;filter:saturate(.82) contrast(1.03)}
+
+/* ── Event strip: black editorial band (black band + editorial trio) ────── */
+.event-strip{display:grid;grid-template-columns:repeat(4,1fr);
+  background:#171512;color:#F4F0E8;margin:0}
+.event-strip button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;
+  padding:30px clamp(18px,3vw,40px);text-align:left;color:inherit;
+  border-left:1px solid rgba(244,240,232,.16);transition:background 320ms var(--ease-out)}
+.event-strip button:first-child{border-left:0}
+.event-strip button:hover,.event-strip button:focus-visible{background:#241F18}
+.event-strip span{font-family:var(--font-display);font-size:clamp(1.3rem,2.4vw,1.9rem);font-weight:500}
+.event-strip small{text-transform:uppercase;letter-spacing:.22em;font-size:.62rem;color:#C9BB9E}
+[data-theme="dark"] .event-strip{background:#0E0C09;border-block:1px solid var(--line)}
+
+/* ── Photographer cards: editorial, image-first, serif name ─────────── */
+.card{border-radius:6px;border:1px solid var(--line)}
+.card-img{border-radius:0}
+.card-img img{filter:saturate(.9)}
+.card-body{padding:18px 18px 20px}
+.card-top h3{font-family:var(--font-display);font-size:1.35rem;font-weight:550}
+.card-meta{text-transform:uppercase;letter-spacing:.12em;font-size:.68rem;color:var(--muted)}
+.tag{border-radius:2px;text-transform:uppercase;letter-spacing:.1em;font-size:.62rem;
+  background:transparent;border:1px solid var(--line-strong);color:var(--ink-2)}
+.badge{text-transform:uppercase;letter-spacing:.12em;font-size:.6rem;border-radius:2px}
+.city-tile{border-radius:6px}
+.city-name{font-family:var(--font-display);font-weight:550}
+.step-num{font-family:var(--font-display);font-style:italic;color:var(--dot)}
+.step h3{font-size:1.4rem}
+.modal,.booking-card{border-radius:10px}
+.profile-head h2{font-family:var(--font-display);font-weight:550}
+.site-footer{border-top:1px solid var(--line-strong)}
+.footer-brand p{font-family:var(--font-display);font-style:italic}
+
+/* ── Headline reveal: clip-rise, transform/opacity only ─────────────── */
+.reveal{transition:opacity 900ms var(--ease-out),transform 900ms var(--ease-out)}
+.section-head.reveal{transform:translateY(26px)}
+.section-head.reveal.in{transform:none}
+
+/* ── Responsive audit: 1278 / 1024 / 768 / 390 ──────────────────────── */
+@media (max-width:1024px){
+  .event-strip{grid-template-columns:repeat(2,1fr)}
+  .event-strip button:nth-child(3){border-left:0}
+  .event-strip button{border-top:1px solid rgba(244,240,232,.16)}
+  .event-strip button:nth-child(-n+2){border-top:0}
+  .photo-arc figure{flex-basis:clamp(130px,24vw,200px)}
+}
+@media (max-width:768px){
+  .hero-title{font-size:clamp(2.6rem,11vw,3.6rem)}
+  .hero-wordmark{font-size:26vw;opacity:.4}
+  .photo-arc-track{justify-content:flex-start;padding-left:18px}
+  .photo-arc figure{flex-basis:42vw}
+  .event-strip button{padding:22px 18px}
+}
+@media (max-width:480px){
+  .event-strip{grid-template-columns:1fr}
+  .event-strip button{border-left:0;border-top:1px solid rgba(244,240,232,.16)}
+  .event-strip button:first-child{border-top:0}
+  .photo-arc figure{flex-basis:58vw}
+  .section-head h2{font-size:2rem}
+}
+/* ── Reduced motion / transparency / forced colours ─────────────────── */
+@media (prefers-reduced-motion:reduce){
+  .photo-arc-track,.hero-wordmark{transform:none!important}
+  .photo-arc figure{transform:none}
+  .reveal,.section-head.reveal{transition:none;transform:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .site-header,.filter-bar,.hero-search,.modal,.booking-card,.toast,
+  .compare-drawer-inner,.collage-card{background-color:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+}

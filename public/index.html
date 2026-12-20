@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CaptureMoments — Photographers for your best days</title>
 <meta name="description" content="Book trusted photographers across 9 Indian cities — Tirupati to Goa — for weddings, engagements, birthdays and quiet milestones. Clear pricing. Calm booking.">
-<meta name="theme-color" content="#FAF7F2">
+<meta name="theme-color" content="#F4F0E8">
 <script>
 /* Set theme before first paint so there is never a flash of the wrong mode. */
 (function(){try{var t=localStorage.getItem('cm_theme');
@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://images.unsplash.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230E5F4A'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%23FAF7F2' stroke-width='2.6'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23FAF7F2'/%3E%3C/svg%3E">
 </head>
@@ -76,14 +76,15 @@
   <!-- ══════════════════ HERO ══════════════════ -->
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-wordmark" aria-hidden="true">MOMENTS</div>
     <div class="hero-grid">
       <div class="hero-copy">
         <p class="eyebrow hero-anim" style="--d:0ms">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          9 cities · 10 event types · Verified photographers
+          CaptureMoments — Photography, considered
         </p>
         <h1 class="hero-title hero-anim" id="heroTitle" style="--d:70ms">
-          Your best days,<br><em>beautifully kept.</em>
+          A different way<br>to <em>remember</em><span class="hero-dot" aria-hidden="true">.</span>
         </h1>
         <p class="hero-sub hero-anim" style="--d:150ms">
           Find a photographer whose work feels like your story — a wedding in
@@ -152,6 +153,24 @@
       </div>
     </div>
   </section>
+
+
+  <!-- Editorial photo arc (scroll-drifting, decorative) -->
+  <div class="photo-arc" aria-hidden="true"><div class="photo-arc-track" id="photoArcTrack">
+    <figure style="--r:-4deg;--y:18px"><img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=640&q=80" alt=""></figure>
+    <figure style="--r:-2deg;--y:4px"><img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=640&q=80" alt=""></figure>
+    <figure style="--r:0deg;--y:-6px"><img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=640&q=80" alt=""></figure>
+    <figure style="--r:2deg;--y:4px"><img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=640&q=80" alt=""></figure>
+    <figure style="--r:4deg;--y:18px"><img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=640&q=80" alt=""></figure>
+  </div></div>
+
+  <!-- Event strip -->
+  <nav class="event-strip" aria-label="Browse by event">
+    <button type="button" data-event-strip="Wedding"><span>Weddings</span><small>Form finds meaning</small></button>
+    <button type="button" data-event-strip="Engagement"><span>Engagements</span><small>A quieter world</small></button>
+    <button type="button" data-event-strip="Portrait"><span>Portraits</span><small>Everything reveals more</small></button>
+    <button type="button" data-event-strip="Corporate"><span>Corporate</span><small>Work, in focus</small></button>
+  </nav>
 
   <!-- ══════════════════ RECENTLY VIEWED ══════════════════ -->
   <section class="section section-tight hidden" id="recentSection" aria-labelledby="recentTitle">
@@ -389,7 +408,7 @@
     <p id="privacy"><strong>Privacy.</strong> Your name, mobile number and booking details are used only to arrange your shoot and notify you about it. We do not sell personal data.</p>
   </div>
   <div class="footer-base">
-    <p>© <span id="footerYear">2026</span> CaptureMoments V4.5 · Made in India</p>
+    <p>© <span id="footerYear">2026</span> CaptureMoments V4.6 · Made in India</p>
     <p class="aws-strip">Designed for AWS — deployment after college account setup</p>
   </div>
 </footer>

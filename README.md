@@ -1,6 +1,6 @@
-# CaptureMoments V4.5 — AWS-Powered Photographer Booking System
+# CaptureMoments V4.6 — AWS-Powered Photographer Booking System
 
-> App version **4.5.0** (`package.json`, `GET /api/health`). Transparent-glass + perceived-motion pass (see DESIGN-V45.md; earlier passes in DESIGN-V44.md / DESIGN-V43.md / DESIGN-V42.md). Deep R&D
+> App version **4.6.0** (`package.json`, `GET /api/health`). Editorial reference redesign + transparent glass (see DESIGN-V46.md; earlier DESIGN-V45.md; earlier passes in DESIGN-V44.md / DESIGN-V43.md / DESIGN-V42.md). Deep R&D
 > round 2: see `RESEARCH-ROUND-2.md` for market/AWS/performance/
 > accessibility research and the decisions it drove.
 

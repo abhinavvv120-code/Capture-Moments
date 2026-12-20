@@ -1,9 +1,9 @@
 @echo off
-title CaptureMoments V4.5
+title CaptureMoments V4.6
 cd /d "%~dp0"
 
 echo ============================================
-echo   CaptureMoments V4.5 - Photographer Booking
+echo   CaptureMoments V4.6 - Photographer Booking
 echo ============================================
 echo.
 
@@ -19,7 +19,7 @@ if errorlevel 1 (
 
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)"
 if errorlevel 1 (
-  echo Your Node.js is too old. CaptureMoments V4.5 needs Node.js 18 or newer.
+  echo Your Node.js is too old. CaptureMoments V4.6 needs Node.js 18 or newer.
   echo Please update from https://nodejs.org then double-click start.bat again.
   echo.
   pause
