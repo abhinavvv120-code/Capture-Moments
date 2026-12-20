@@ -67,6 +67,21 @@ capturemoments/
 
 `data/photos.json` describes eight image records per seeded photographer: filename, dimensions, caption, alt text and credit. Real image files belong at `public/photos/<photographer-id>/NN.webp` or `.jpg`. Run `node tools/check-photos.js` to report missing files and files over 400 KB. The current seeded records use sample descriptions and the interface falls back to procedural artwork when local files are absent. Do not use a real photographer's portfolio without permission and a clear credit. In AWS, store licensed originals and derivatives in private S3 and serve approved derivatives through CloudFront; the photographer or rights holder should control the source and license.
 
+### Occasion card sample photos (`public/occasions/`)
+
+The ten homepage occasion tiles (`FIG. 01`–`FIG. 10`) use ten separate, distinct `1200×900` sample Unsplash JPEGs (each under 400 KB, none reused from the 96 photographer portfolio images) purely for editorial demonstration—they do not depict work by the seeded sample photographers:
+
+- `01-wedding.jpg` — Wedding (`images.unsplash.com/photo-1583939003579-730e3918a45a`)
+- `02-engagement.jpg` — Engagement (`images.unsplash.com/photo-1515934751635-c81c6bc9a2d8`)
+- `03-birthday.jpg` — Birthday (`images.unsplash.com/photo-1464349153735-7db50ed83c84`)
+- `04-baby-shower.jpg` — Baby Shower (`images.unsplash.com/photo-1555252333-9f8e92e65df9`)
+- `05-housewarming.jpg` — Housewarming (`images.unsplash.com/photo-1586023492125-27b2c045efd7`)
+- `06-corporate.jpg` — Corporate (`images.unsplash.com/photo-1540575467063-178a50c2df87`)
+- `07-college-fest.jpg` — College Fest (`images.unsplash.com/photo-1470229722913-7c0e2dbbafd3`)
+- `08-portrait.jpg` — Portrait (`images.unsplash.com/photo-1544005313-94ddf0286df2`)
+- `09-product-shoot.jpg` — Product Shoot (`images.unsplash.com/photo-1541643600914-78b084683601`)
+- `10-haldi-mehendi-sangeet.jpg` — Haldi/Mehendi/Sangeet (`images.unsplash.com/photo-1610173827002-62c0f1f05d04`)
+
 ## Motion map
 
 | Element | Trigger | Animated properties | Duration / easing | Reduced-motion fallback |

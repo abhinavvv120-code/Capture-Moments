@@ -46,6 +46,18 @@ async function hydrate() {
   renderEventControls();
   renderPhotographers();
   renderRecent();
+  document.querySelectorAll('#photo-ribbon .ribbon-art').forEach((slot, index) => {
+    const photographer = state.photographers[(index + 1) % state.photographers.length];
+    const photo = photographer?.portfolio?.[0];
+    if (!photo || slot.querySelector('img')) return;
+    const img = document.createElement('img');
+    img.className = 'ribbon-image';
+    img.src = photo.src;
+    img.alt = '';
+    img.decoding = 'async';
+    img.addEventListener('error', () => img.remove(), { once: true });
+    slot.append(img);
+  });
   refreshReveals();
   syncAccountButton();
   if (state.user) await loadBookings();

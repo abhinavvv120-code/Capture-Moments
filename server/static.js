@@ -23,6 +23,8 @@ function resolvePublicPath(rawPath) {
   return resolved.startsWith(`${path.resolve(config.publicDir)}${path.sep}`) ? resolved : null;
 }
 
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.json', '.svg']);
+
 async function serve(request, response, pathname) {
   const filename = resolvePublicPath(pathname);
   if (!filename) return false;
@@ -33,10 +35,14 @@ async function serve(request, response, pathname) {
     content = await fs.readFile(filename);
   } catch { return false; }
 
-  const etag = `"${crypto.createHash('sha1').update(content).digest('hex')}"`;
+  const ext = path.extname(filename).toLowerCase();
+  const baseHash = crypto.createHash('sha1').update(content).digest('hex');
+  const shouldGzip = COMPRESSIBLE.has(ext) && content.length > 512 && /\bgzip\b/.test(request.headers['accept-encoding'] || '');
+  const etag = shouldGzip ? `"${baseHash}-gz"` : `"${baseHash}"`;
   response.setHeader('ETag', etag);
-  response.setHeader('Cache-Control', filename.endsWith('index.html') ? 'no-cache' : 'public, max-age=3600');
-  response.setHeader('Content-Type', MIME[path.extname(filename).toLowerCase()] || 'application/octet-stream');
+  response.setHeader('Cache-Control', ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=3600');
+  response.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+  if (COMPRESSIBLE.has(ext)) response.setHeader('Vary', 'Accept-Encoding');
   if (request.headers['if-none-match'] === etag) {
     response.statusCode = 304;
     response.end();
@@ -47,10 +53,9 @@ async function serve(request, response, pathname) {
     response.end();
     return true;
   }
-  if (content.length > 512 && /\bgzip\b/.test(request.headers['accept-encoding'] || '')) {
+  if (shouldGzip) {
     const compressed = zlib.gzipSync(content, { level: 6 });
     response.setHeader('Content-Encoding', 'gzip');
-    response.setHeader('Vary', 'Accept-Encoding');
     response.setHeader('Content-Length', compressed.length);
     response.end(compressed);
   } else {

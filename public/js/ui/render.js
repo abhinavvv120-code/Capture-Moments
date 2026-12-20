@@ -24,10 +24,22 @@ export function renderEventControls() {
   const marquee = document.querySelector('#event-marquee');
   const row = [...events, ...events].map((event) => html`<button class="event-item" type="button" data-action="event-filter" data-event="${event}">${event}</button>`).join('');
   setHTML(marquee, row);
-  const occasions = ['Wedding', 'Engagement', 'Birthday', 'Baby Shower', 'Housewarming', 'Corporate', 'College Fest', 'Portrait', 'Product Shoot', 'Haldi/Mehendi/Sangeet'];
-  setHTML(document.querySelector('#occasion-grid'), occasions.map((event, index) => html`
+  const occasions = [
+    ['Wedding', '/occasions/01-wedding.jpg', 'Joyful bride and groom showered in petals at an outdoor wedding (sample Unsplash photo)'],
+    ['Engagement', '/occasions/02-engagement.jpg', 'Pair of engagement rings resting on soft blush flowers (sample Unsplash photo)'],
+    ['Birthday', '/occasions/03-birthday.jpg', 'Lit Happy Birthday candles glowing on a celebration cake (sample Unsplash photo)'],
+    ['Baby Shower', '/occasions/04-baby-shower.jpg', 'Newborn baby feet tucked into a soft white blanket (sample Unsplash photo)'],
+    ['Housewarming', '/occasions/05-housewarming.jpg', 'Warm sunlit living room with yellow armchair and brass lamp (sample Unsplash photo)'],
+    ['Corporate', '/occasions/06-corporate.jpg', 'Audience seated at a corporate conference keynote event (sample Unsplash photo)'],
+    ['College Fest', '/occasions/07-college-fest.jpg', 'Live festival stage and crowd bathed in warm concert lights (sample Unsplash photo)'],
+    ['Portrait', '/occasions/08-portrait.jpg', 'Golden-hour editorial portrait photograph (sample Unsplash photo)'],
+    ['Product Shoot', '/occasions/09-product-shoot.jpg', 'Minimal studio product photograph of a perfume bottle (sample Unsplash photo)'],
+    ['Haldi/Mehendi/Sangeet', '/occasions/10-haldi-mehendi-sangeet.jpg', 'Indian wedding and sangeet celebration with couple and friends (sample Unsplash photo)']
+  ];
+  setHTML(document.querySelector('#occasion-grid'), occasions.map(([event, src, alt], index) => html`
     <button class="occasion-tile reveal" type="button" data-action="event-filter" data-event="${event}" aria-label="Browse ${event} photographers">
       <span class="occasion-art occasion-art-${index + 1}" aria-hidden="true"></span>
+      <img class="occasion-image" src="${src}" width="1200" height="900" alt="${alt}" loading="lazy" decoding="async" data-fallback>
       <span class="occasion-plate"><strong>${event}</strong><small>Fig. ${String(index + 1).padStart(2, '0')}</small></span>
     </button>`).join(''));
   const counts = cities.map((city) => ({ city, count: state.photographers.filter((item) => item.city === city).length }));
@@ -56,9 +68,9 @@ export function renderPhotographers() {
   document.querySelector('#empty-state').hidden = results.length !== 0;
   setHTML(document.querySelector('#photographer-grid'), results.map((item) => {
     const image = item.portfolio[0];
-    return html`<article class="photographer-card reveal" data-id="${item.id}">
+    return html`<article class="photographer-card reveal is-visible" data-id="${item.id}">
       <div class="card-media"><div class="card-art" aria-hidden="true"></div>
-        <img class="card-cover" src="${image.src}" width="${image.width}" height="${image.height}" alt="${image.alt}" loading="lazy" decoding="async" data-fallback>
+        <img class="card-cover" src="${image.src}" width="${image.width}" height="${image.height}" alt="${image.alt}" decoding="async" data-fallback>
         <button class="card-open" type="button" data-action="profile" data-id="${item.id}" aria-label="View ${item.name}'s profile"></button>
         <button class="favorite-button" type="button" data-action="favorite" data-id="${item.id}" aria-pressed="${state.favorites.has(item.id)}" aria-label="${state.favorites.has(item.id) ? 'Remove from' : 'Add to'} favourites">${state.favorites.has(item.id) ? '♥' : '♡'}</button>
         <button class="compare-check" type="button" data-action="compare" data-id="${item.id}" aria-pressed="${state.compare.includes(item.id)}" aria-label="${state.compare.includes(item.id) ? 'Remove from' : 'Add to'} compare">${state.compare.includes(item.id) ? '✓' : '+'}</button>
