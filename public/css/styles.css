@@ -1895,3 +1895,247 @@ input,select,textarea{border-radius:var(--r-md)}
   .modal{border-radius:28px 28px 0 0}
   .filter-bar{border-radius:var(--r-lg)}
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   V4.3 — Stronger Liquid Glass + live-QA bug fixes (see DESIGN-V43.md)
+   Live QA of V4.2: glass was real but light-mode opacity (.78) made it
+   read matte until colourful content passed behind it. V4.3 lowers
+   opacity, raises blur/saturation/brightness, adds specular edges and
+   gradient tint, and puts colour behind the hero/header so the glass
+   is visible at the top of the page, not only while scrolling.
+   Contrast (computed, worst case = pure black behind light glass /
+   pure white behind dark glass): light ink 6.44:1, glass-muted
+   5.00:1, glass-accent 4.56:1; dark ink 5.48:1, glass-muted 4.62:1.
+   Inner fields carry their own near-opaque layer (≥15:1 ink).
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --glass:rgba(252,250,246,.64);
+  --glass-strong:rgba(252,250,246,.82);
+  --glass-edge:rgba(60,52,40,.20);
+  --glass-highlight:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 1px 0 0 rgba(255,255,255,.45),
+    inset -1px 0 0 rgba(60,52,40,.06),
+    inset 0 -1px 0 rgba(60,52,40,.12),
+    inset 0 12px 24px -18px rgba(255,255,255,.9);
+  --glass-blur:blur(30px) saturate(2.15) brightness(1.06);
+  --glass-tint:linear-gradient(135deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.08) 38%,rgba(14,95,74,.07) 78%,rgba(232,161,58,.10) 100%);
+  --muted-glass:#35302A;
+  --accent-glass:#063F30;
+  --header-h:64px;
+  --page-max:1320px;
+}
+[data-theme="dark"]{
+  --glass:rgba(28,26,24,.68);
+  --glass-strong:rgba(28,26,24,.86);
+  --glass-edge:rgba(255,255,255,.22);
+  --glass-highlight:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 1px 0 0 rgba(255,255,255,.12),
+    inset -1px 0 0 rgba(0,0,0,.30),
+    inset 0 -1px 0 rgba(0,0,0,.45),
+    inset 0 12px 24px -18px rgba(255,255,255,.22);
+  --glass-tint:linear-gradient(135deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.03) 40%,rgba(67,214,164,.08) 80%,rgba(232,161,58,.06) 100%);
+  --muted-glass:#E8E2D6;
+  --accent-glass:#A7F3D0;
+}
+
+/* Colour behind the glass, even at the very top of the page. */
+body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(14,95,74,.34) 0%,transparent 58%),
+  radial-gradient(820px 520px at -16% 14%,rgba(232,161,58,.32) 0%,transparent 60%),
+  radial-gradient(700px 460px at 62% 108%,rgba(190,90,120,.16) 0%,transparent 62%),
+  var(--bg);background-attachment:fixed}
+[data-theme="dark"] body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(67,214,164,.20) 0%,transparent 58%),
+  radial-gradient(820px 520px at -16% 14%,rgba(232,161,58,.16) 0%,transparent 60%),
+  radial-gradient(700px 460px at 62% 108%,rgba(190,90,120,.12) 0%,transparent 62%),
+  var(--bg);background-attachment:fixed}
+.hero-glow{background:
+  radial-gradient(760px 480px at 90% -14%,rgba(14,95,74,.36) 0%,transparent 62%),
+  radial-gradient(620px 420px at -10% 26%,rgba(232,161,58,.38) 0%,transparent 62%),
+  radial-gradient(520px 360px at 46% 112%,rgba(190,90,120,.20) 0%,transparent 64%);
+  opacity:1}
+[data-theme="dark"] .hero-glow{opacity:.8}
+
+/* Glass surfaces: tint gradient + specular edge + deeper blur. */
+.site-header,.filter-bar,.hero-search,.suggestions,.user-menu,
+.modal,.booking-card,.compare-drawer-inner,.toast,.collage-card,
+.auth-tabs,.lightbox-count,.profile-head{
+  background-color:var(--glass);
+  background-image:var(--glass-tint);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-highlight),var(--shadow-md);
+}
+.modal-small,.modal-compare,.modal-invoice{background-color:var(--glass-strong)}
+.site-header{border-inline:0;border-top:0}
+.site-header.scrolled{box-shadow:var(--glass-highlight),0 14px 40px rgba(29,29,31,.14)}
+
+/* Small text on glass uses the darker glass-safe tokens. */
+.site-header .main-nav a,.hs-field label,.filter-budget label,
+.booking-card .booking-sub,.booking-trust,.compare-drawer-text small,
+.collage-card small,.profile-head-meta,.toast{color:var(--muted-glass)}
+.site-header .main-nav a{color:var(--ink-2)}
+.site-header .main-nav a.active{color:var(--ink)}
+.filter-budget output,.booking-trust svg{color:var(--accent-glass)}
+
+/* Inner control layers: readable fields floating in the glass shell. */
+.main-nav{background:color-mix(in srgb,var(--surface) 62%,transparent);
+  backdrop-filter:blur(18px) saturate(1.9);-webkit-backdrop-filter:blur(18px) saturate(1.9)}
+.icon-btn,.user-chip{background:color-mix(in srgb,var(--surface) 66%,transparent);
+  backdrop-filter:blur(16px) saturate(1.8);-webkit-backdrop-filter:blur(16px) saturate(1.8)}
+.hs-field{background:color-mix(in srgb,var(--surface) 58%,transparent);
+  box-shadow:var(--glass-highlight)}
+.hs-field:hover,.hs-field:focus-within{background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.hs-field + .hs-field{box-shadow:var(--glass-highlight),inset 1px 0 0 var(--glass-edge)}
+.filter-field select,.filter-search input,.filter-budget,.fav-toggle{
+  background-color:color-mix(in srgb,var(--surface) 84%,transparent);
+  backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7)}
+.booking-card .form-stack input,.booking-card .form-stack select,
+.booking-card .form-stack textarea,.booking-card .stepper,.booking-card .check-row{
+  background-color:color-mix(in srgb,var(--surface) 88%,transparent)}
+.chip{background:color-mix(in srgb,var(--surface) 56%,transparent);
+  backdrop-filter:blur(16px) saturate(1.9);-webkit-backdrop-filter:blur(16px) saturate(1.9)}
+.btn-ghost{background:color-mix(in srgb,var(--surface) 52%,transparent);
+  backdrop-filter:blur(16px) saturate(1.9);-webkit-backdrop-filter:blur(16px) saturate(1.9)}
+.card-price-chip,.card-fav,.card-compare{
+  background:rgba(252,250,246,.70);
+  backdrop-filter:blur(18px) saturate(1.95) brightness(1.05);
+  -webkit-backdrop-filter:blur(18px) saturate(1.95) brightness(1.05);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:var(--glass-highlight),var(--shadow-sm)}
+[data-theme="dark"] .card-price-chip,[data-theme="dark"] .card-fav,
+[data-theme="dark"] .card-compare{
+  background:rgba(28,26,24,.66);border-color:rgba(255,255,255,.26);color:var(--ink)}
+
+/* ── Bug 2: hero search truncation ────────────────────────────────────
+   Wider copy column + explicit field minimums so "All 9 cities",
+   "All events", the full date (with year) and the placeholder all fit
+   at 1278px; two-row reflow below 1240px instead of clipping. */
+.hero-grid{grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:clamp(28px,3.4vw,44px)}
+.hero-search{
+  grid-template-columns:minmax(178px,1.3fr) minmax(122px,.78fr) minmax(116px,.72fr) minmax(152px,.88fr) auto;
+  padding:7px;gap:5px}
+.hs-field{padding:7px 12px;min-height:54px}
+.hs-field input,.hs-field select{font-size:.93rem}
+.hs-field select{padding-right:15px}
+.hs-submit{padding:0 18px}
+@media (max-width:1240px) and (min-width:861px){
+  .hero-search{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr) auto}
+  .hs-field-grow{grid-column:1 / span 3}
+  .hs-submit{grid-row:1;grid-column:4}
+}
+@media (max-width:1080px){
+  .hero-grid{grid-template-columns:1fr}
+}
+
+/* ── Bugs 1+3: collage labels ─────────────────────────────────────────
+   Caption is now a glass scrim pill that wraps inside its tile, so
+   "Bengaluru" fits and "Hyderabad" survives the sun flare. */
+.hero-collage figcaption{
+  left:12px;right:12px;bottom:12px;max-width:calc(100% - 24px);
+  flex-wrap:wrap;row-gap:5px;width:fit-content;
+  padding:6px 12px 6px 6px;border-radius:var(--r-pill);
+  background:rgba(20,16,12,.46);
+  backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.34);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),var(--shadow-sm);
+  text-shadow:0 1px 8px rgba(0,0,0,.65);line-height:1.25;
+}
+.collage-main figcaption{top:12px;bottom:auto}
+.collage-tag{background:rgba(252,250,246,.88);flex:none}
+.hero-collage figure::after{height:52%;
+  background:linear-gradient(to top,rgba(20,16,12,.52),transparent)}
+.hero-collage .collage-main::before{
+  content:"";position:absolute;inset:0 0 auto;height:38%;pointer-events:none;z-index:1;
+  background:linear-gradient(to bottom,rgba(20,16,12,.44),transparent)}
+
+/* ── Bug 4: sticky header + filter ate the top third ──────────────────
+   Header 72→64px, filter bar compacted (44px controls, 8px padding),
+   sticky offset tightened: combined ≈132px instead of ≈160px+. */
+@media (min-width:861px){
+  .filter-bar{top:calc(var(--header-h) + 8px);padding:8px;gap:8px}
+}
+.filter-field select,.filter-search input{min-height:44px;padding-block:9px}
+.filter-budget{padding:4px 14px 5px}
+.filter-budget input[type="range"]{height:18px}
+.fav-toggle{min-height:44px;padding-block:9px}
+html{scroll-padding-top:calc(var(--header-h) + 84px)}
+
+/* ── Bug 5: profile sheet ─────────────────────────────────────────────
+   Booking card compacted, CTA sticks to the sheet's bottom edge so it
+   is always visible, layout keeps clear of the scrollbar, and fact
+   cards no longer stretch to equal height. */
+.modal{scrollbar-gutter:stable}
+.profile-layout{padding:clamp(20px,3vw,30px);padding-right:clamp(26px,3.4vw,40px);
+  gap:clamp(22px,2.8vw,32px)}
+.fact-grid{align-items:start;
+  grid-template-columns:1.05fr 1.25fr 1.55fr .95fr}
+.fact{padding:13px 15px}
+.booking-card{top:104px;padding:20px 22px}
+.booking-card .booking-sub{margin:4px 0 2px}
+.booking-card .step-indicator{margin:12px 0 2px}
+.booking-card .form-stack label{margin-top:10px;font-size:.83rem}
+.booking-card .form-stack label:first-child{margin-top:0}
+.booking-card .form-stack input,.booking-card .form-stack select{
+  min-height:44px;padding:9px 13px}
+.booking-card .form-stack textarea{min-height:54px;padding:9px 13px}
+.booking-card .stepper button{width:40px;height:40px}
+.booking-card .price-breakdown{margin-top:14px;padding-top:13px;gap:7px}
+.booking-card #bkSubmit{
+  position:sticky;bottom:12px;z-index:5;margin-top:14px;
+  box-shadow:var(--shadow-accent),0 14px 34px rgba(29,29,31,.22)}
+.booking-card .booking-trust{margin-top:11px}
+@media (max-width:1120px){
+  .booking-card{position:static}
+  .booking-card #bkSubmit{position:static}
+}
+@media (max-width:860px){
+  .fact-grid{grid-template-columns:1fr 1fr}
+  .profile-layout{padding-right:clamp(20px,3vw,30px)}
+}
+
+/* ── Bug 6: toast ─────────────────────────────────────────────────────
+   Glass in both themes (dark cream pill removed), parked bottom-right
+   so it stops covering centred content. */
+.toast-stack{
+  left:auto;right:24px;transform:none;align-items:flex-end;
+  bottom:calc(24px + env(safe-area-inset-bottom));
+  width:min(400px,calc(100vw - 48px))}
+.toast{background-color:var(--glass-strong);background-image:var(--glass-tint);
+  color:var(--ink);border-radius:20px}
+[data-theme="dark"] .toast{background-color:var(--glass-strong);
+  background-image:var(--glass-tint);color:var(--ink)}
+body:has(.compare-drawer:not(.hidden)) .toast-stack{bottom:118px}
+@media (max-width:640px){
+  .toast-stack{left:16px;right:16px;width:auto;align-items:stretch;
+    bottom:calc(16px + env(safe-area-inset-bottom))}
+  body:has(.compare-drawer:not(.hidden)) .toast-stack{bottom:118px}
+}
+
+/* Fallbacks stay honest: no blur support or reduced transparency
+   means near-opaque / opaque surfaces, tint gradient removed. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,.booking-card,
+  .compare-drawer-inner,.toast,.collage-card,.auth-tabs,.chip,.btn-ghost,.site-footer,
+  .profile-head,.hs-field,.main-nav{
+    background-color:var(--glass-strong);background-image:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,.booking-card,
+  .compare-drawer-inner,.toast,.collage-card,.auth-tabs,.chip,.btn-ghost,.site-footer,
+  .card-price-chip,.card-fav,.card-compare,.collage-tag,.lightbox .icon-btn,
+  .profile-head,.hs-field,.main-nav,.hero-collage figcaption{
+    background-color:var(--surface);background-image:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
+  .hero-collage figcaption{color:var(--ink);text-shadow:none}
+  body,[data-theme="dark"] body{background:var(--bg)}
+  .hero-glow{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .collage-card{animation:none}
+}
+@media (max-width:860px){
+  :root{--header-h:60px}
+}

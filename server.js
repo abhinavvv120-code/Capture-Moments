@@ -88,7 +88,7 @@ const { CITIES, EVENTS, PHOTOGRAPHERS, SEED_REVIEWS } = require('./seed');
 // ---------------------------------------------------------------------------
 
 const SERVICE_NAME = 'CaptureMoments';
-const VERSION = '4.2.0';
+const VERSION = '4.3.0';
 const PORT = (() => {
   const parsed = Number(process.env.PORT);
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
