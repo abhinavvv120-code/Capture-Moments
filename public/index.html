@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CaptureMoments — Photographers for your best days</title>
-<meta name="description" content="Book trusted photographers across 9 Indian cities for weddings, engagements, birthdays and quiet milestones. Clear pricing. Calm booking.">
+<meta name="description" content="Book trusted photographers for weddings, engagements, birthdays, haldi, mehendi, sangeet, baby showers and housewarmings across India. Clear pricing. Calm booking.">
 <meta name="theme-color" content="#F4F0E8">
 <script>
 /* Set theme before first paint so there is never a flash of the wrong mode. */
@@ -32,9 +32,10 @@
     </a>
 
     <nav class="main-nav" id="mainNav" aria-label="Primary">
+      <a href="#occasions">Occasions</a>
       <a href="#photographers">Photographers</a>
-      <a href="#cities">Cities</a>
       <a href="#how">How it works</a>
+      <a href="#cities">Cities</a>
       <a href="#bookingsSection" id="navBookings" class="hidden">My Bookings</a>
       <a href="#adminSection" id="navAdmin" class="hidden">Admin</a>
     </nav>
@@ -78,35 +79,36 @@
     <div class="hero-copy">
       <p class="eyebrow hero-anim" style="--d:0ms">
         <span class="eyebrow-dot" aria-hidden="true"></span>
-        Photography, considered
+        Weddings · Birthdays · Every best day
       </p>
       <h1 class="hero-title" id="heroTitle">
-        <span class="hero-line"><span>A different way</span></span>
-        <span class="hero-line"><span>to <em>remember</em><span class="hero-dot" aria-hidden="true">.</span></span></span>
+        <span class="hero-line"><span>Every occasion,</span></span>
+        <span class="hero-line"><span>beautifully <em>kept</em><span class="hero-dot" aria-hidden="true">.</span></span></span>
       </h1>
       <p class="hero-sub hero-anim" style="--d:150ms">
-        Trusted photographers in nine Indian cities. Clear prices, calm booking —
-        nothing due until your date is confirmed.
+        Weddings, engagements, birthdays, haldi to housewarmings — trusted
+        photographers for the day itself. Clear prices, calm booking, nothing
+        due until your date is confirmed.
       </p>
 
-      <form class="hero-search hero-anim" id="heroSearch" style="--d:230ms" role="search" aria-label="Search photographers">
+      <form class="hero-search hero-anim" id="heroSearch" style="--d:160ms" role="search" aria-label="Search photographers by occasion">
+        <div class="hs-field hs-field-event">
+          <label for="hsEvent">Occasion</label>
+          <select id="hsEvent"><option value="">All occasions</option></select>
+        </div>
         <div class="hs-field hs-field-grow">
           <label for="hsQuery">Photographer or style</label>
-          <input type="search" id="hsQuery" placeholder="Name, city or language…" autocomplete="off"
+          <input type="search" id="hsQuery" placeholder="Name, style or language…" autocomplete="off"
                  role="combobox" aria-expanded="false" aria-controls="hsSuggestions" aria-autocomplete="list">
           <div class="suggestions hidden" id="hsSuggestions" role="listbox" aria-label="Search suggestions"></div>
-        </div>
-        <div class="hs-field">
-          <label for="hsCity">City</label>
-          <select id="hsCity"><option value="">All 9 cities</option></select>
-        </div>
-        <div class="hs-field">
-          <label for="hsEvent">Event</label>
-          <select id="hsEvent"><option value="">All events</option></select>
         </div>
         <div class="hs-field hs-field-date">
           <label for="hsDate">Date</label>
           <input type="date" id="hsDate">
+        </div>
+        <div class="hs-field hs-field-city">
+          <label for="hsCity">City</label>
+          <select id="hsCity"><option value="">All cities</option></select>
         </div>
         <button class="btn btn-primary hs-submit" type="submit">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -114,11 +116,23 @@
         </button>
       </form>
 
+      <div class="occasion-chips hero-anim" id="occasionChips" style="--d:230ms" role="group" aria-label="Browse photographers by occasion">
+        <button type="button" class="occasion-chip" data-event-chip="Wedding" data-event="Wedding" aria-pressed="false">Wedding / Marriage</button>
+        <button type="button" class="occasion-chip" data-event-chip="Engagement" data-event="Engagement" aria-pressed="false">Engagement</button>
+        <button type="button" class="occasion-chip" data-event-chip="Birthday" data-event="Birthday" aria-pressed="false">Birthday</button>
+        <button type="button" class="occasion-chip" data-event-chip="Haldi/Mehendi/Sangeet" data-event="Haldi/Mehendi/Sangeet" aria-pressed="false">Haldi · Mehendi · Sangeet</button>
+        <button type="button" class="occasion-chip" data-event-chip="Baby Shower" data-event="Baby Shower" aria-pressed="false">Baby Shower</button>
+        <button type="button" class="occasion-chip" data-event-chip="Housewarming" data-event="Housewarming" aria-pressed="false">Housewarming</button>
+        <button type="button" class="occasion-chip" data-event-chip="Portrait" data-event="Portrait" aria-pressed="false">Portraits</button>
+        <button type="button" class="occasion-chip" data-event-chip="Corporate" data-event="Corporate" aria-pressed="false">Corporate</button>
+      </div>
+
+      <p class="chips-label hero-anim" style="--d:290ms">Or browse by city</p>
       <div class="city-chips hero-anim" id="cityChips" style="--d:310ms" role="group" aria-label="Browse by city"></div>
 
       <dl class="hero-stats hero-anim" id="heroStats" style="--d:390ms" aria-label="CaptureMoments in numbers">
         <div><dt><span class="counter" data-counter="photographers">12</span></dt><dd>Photographers</dd></div>
-        <div><dt><span class="counter" data-counter="cities">9</span></dt><dd>Cities</dd></div>
+        <div><dt><span class="counter" data-counter="events">10</span></dt><dd>Occasions</dd></div>
         <div><dt><span class="counter" data-counter="avgRating" data-decimals="1">4.8</span><span class="stat-star" aria-hidden="true">★</span></dt><dd>Average rating</dd></div>
       </dl>
     </div>
@@ -137,13 +151,21 @@
     </div>
   </section>
 
-  <!-- Event strip -->
-  <nav class="event-strip" aria-label="Browse by event">
-    <button type="button" data-event-strip="Wedding"><span>Weddings</span><small>The big day, quietly kept</small></button>
-    <button type="button" data-event-strip="Engagement"><span>Engagements</span><small>Just the two of you</small></button>
-    <button type="button" data-event-strip="Portrait"><span>Portraits</span><small>You, at your best</small></button>
-    <button type="button" data-event-strip="Corporate"><span>Corporate</span><small>Work, in focus</small></button>
-  </nav>
+  <!-- Occasions first -->
+  <section class="occasions" id="occasions" aria-labelledby="occasionsTitle">
+    <div class="occasions-head">
+      <p class="section-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Start with the day</p>
+      <h2 id="occasionsTitle">What are we celebrating?</h2>
+    </div>
+    <nav class="event-strip" aria-label="Browse photographers by occasion">
+      <button type="button" data-event-strip="Wedding"><span>Weddings</span><small>The big day, quietly kept</small></button>
+      <button type="button" data-event-strip="Engagement"><span>Engagements</span><small>Just the two of you</small></button>
+      <button type="button" data-event-strip="Birthday"><span>Birthdays</span><small>Cake, chaos, everyone you love</small></button>
+      <button type="button" data-event-strip="Haldi/Mehendi/Sangeet"><span>Haldi · Mehendi · Sangeet</span><small>Turmeric, henna, dancing</small></button>
+      <button type="button" data-event-strip="Baby Shower"><span>Baby Showers</span><small>A small guest of honour</small></button>
+      <button type="button" data-event-strip="Housewarming"><span>Housewarmings</span><small>First light in a new home</small></button>
+    </nav>
+  </section>
 
   <!-- Recently viewed -->
   <section class="section section-tight hidden" id="recentSection" aria-labelledby="recentTitle">
@@ -185,8 +207,8 @@
         <select id="fCity"><option value="">All cities</option></select>
       </div>
       <div class="filter-field">
-        <label class="sr-only" for="fEvent">Event type</label>
-        <select id="fEvent"><option value="">All events</option></select>
+        <label class="sr-only" for="fEvent">Occasion</label>
+        <select id="fEvent"><option value="">All occasions</option></select>
       </div>
 
       <div class="filter-field filter-budget">
@@ -226,12 +248,12 @@
   </section>
 
   <!-- Cities -->
-  <section class="section" id="cities" aria-labelledby="citiesTitle">
+  <section class="section section-cities" id="cities" aria-labelledby="citiesTitle">
     <div class="section-head reveal">
       <div>
-        <p class="section-eyebrow"><span class="section-index">№ 02</span> Where we shoot</p>
-        <h2 id="citiesTitle">Nine cities</h2>
-        <p class="section-sub">Tirupati mornings to Goa golden hour.</p>
+        <p class="section-eyebrow"><span class="section-index">№ 02</span> Also near you</p>
+        <h2 id="citiesTitle">Wherever the day is</h2>
+        <p class="section-sub">Nine cities, from Tirupati mornings to Goa golden hour — pick the occasion first, we will handle the where.</p>
       </div>
     </div>
     <div class="city-grid" id="cityGrid"></div>
@@ -349,17 +371,19 @@
         </span>
         <span class="brand-word">Capture<em>Moments</em></span>
       </a>
-      <p>Photographers for your best days, across India.</p>
+      <p>Photographers for weddings, birthdays and every best day in between.</p>
     </div>
     <nav class="footer-col" aria-label="Explore">
       <h3>Explore</h3>
+      <a href="#occasions">Occasions</a>
       <a href="#photographers">Photographers</a>
-      <a href="#cities">Cities</a>
       <a href="#how">How it works</a>
+      <a href="#cities">Cities</a>
     </nav>
     <div class="footer-col">
-      <h3>Cities</h3>
-      <p class="footer-cities">Tirupati · Hyderabad · Bengaluru · Chennai · Mumbai · Jaipur · Udaipur · Kochi · Goa</p>
+      <h3>Occasions</h3>
+      <p class="footer-cities">Weddings · Engagements · Birthdays · Haldi · Mehendi · Sangeet · Baby showers · Housewarmings</p>
+      <p class="footer-cities footer-cities-small">Tirupati · Hyderabad · Bengaluru · Chennai · Mumbai · Jaipur · Udaipur · Kochi · Goa</p>
     </div>
     <nav class="footer-col" aria-label="Support and legal">
       <h3>Support</h3>
@@ -377,8 +401,8 @@
   </div>
   <p class="footer-colophon" aria-hidden="true">Capture<em>Moments</em><span class="hero-dot">.</span></p>
   <div class="footer-base">
-    <p>© <span id="footerYear">2026</span> CaptureMoments V5 · Made in India</p>
-    <p class="aws-strip">Designed for AWS — deployment after college account setup</p>
+    <p>© <span id="footerYear">2026</span> CaptureMoments · Made in India</p>
+    <p>Photographers for your best days.</p>
   </div>
 </footer>
 

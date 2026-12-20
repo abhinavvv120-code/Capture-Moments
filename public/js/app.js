@@ -91,6 +91,12 @@ const todayISO = () => isoDate(new Date());
 const minBookingISO = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoDate(d); };
 /* "Goa, Goa" fix: never repeat city as its own state. */
 const placeLabel = (city, state) => (state && state !== city ? `${city}, ${state}` : city);
+/* Occasions first: internal value stays 'Wedding' (API contract), the
+   user-facing label says what Indian families actually search for. */
+const OCCASION_LABELS = { Wedding: 'Wedding / Marriage' };
+const occasionLabel = (event) => OCCASION_LABELS[event] || String(event ?? '');
+const occasionSearchText = (event) =>
+  `${event} ${occasionLabel(event)}${event === 'Wedding' ? ' marriage shaadi vivah' : ''}`;
 const addDaysISO = (iso, days) => {
   const d = new Date(iso + 'T00:00:00');
   d.setDate(d.getDate() + days);
@@ -205,6 +211,7 @@ function normalisePhotographer(p) {
     image: p.image || p.photo || p.avatar || '',
     specialties: Array.isArray(p.specialties) ? p.specialties : [],
     verified: Boolean(p.verified),
+    style: p.style || '',
     responseTime: p.responseTime || '',
     bookedDates: Array.isArray(p.bookedDates) ? p.bookedDates.map(String) : [],
   };
@@ -275,6 +282,11 @@ const apiPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify
 
 function toast(message, kind = 'success') {
   const stack = $('#toastStack');
+  /* Positioning hook: CSS keeps toasts clear of card prices and lifts
+     the stack above the compare tray when body.has-compare-tray. */
+  stack.classList.add('toast-stack--safe');
+  stack.classList.toggle('toast-stack--above-tray',
+    document.body.classList.contains('has-compare-tray'));
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
@@ -302,40 +314,85 @@ async function withLoading(btn, label, fn) {
 
 /* ── 5. Motion: reveal-on-scroll + animated counters ──────────────────── */
 let revealObserver = null;
+function markRevealed(el) {
+  el.classList.add('in');
+  if (el.style.transitionDelay) {
+    setTimeout(() => { el.style.transitionDelay = ''; }, 1100);
+  }
+}
 function observeReveals(root = document) {
+  const pending = $$('.reveal:not(.in)', root);
+  if (!pending.length) return;
   if (!('IntersectionObserver' in window) || reducedMotion()) {
-    $$('.reveal', root).forEach((el) => { el.classList.add('in'); el.style.transitionDelay = ''; });
+    pending.forEach(markRevealed);
     return;
   }
   revealObserver ??= new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        entry.target.classList.add('in');
+        markRevealed(entry.target);
         revealObserver.unobserve(entry.target);
-        /* The inline stagger delay must not linger: it would also delay
-           every later hover/focus transition on the same element. */
-        if (entry.target.style.transitionDelay) {
-          setTimeout(() => { entry.target.style.transitionDelay = ''; }, 1100);
-        }
       }
     });
-  }, { threshold: 0.05, rootMargin: '0px 0px 8% 0px' });
-  $$('.reveal:not(.in)', root).forEach((el) => revealObserver.observe(el));
+  }, { threshold: 0, rootMargin: '0px 0px 12% 0px' });
+  pending.forEach((el) => {
+    revealObserver.observe(el);
+    /* Fallback so content can never stay stuck invisible if IO is
+       delayed/throttled (background tab, glide-scroll, slow paint):
+       anything in or near the viewport reveals within ~1.2s. Elements
+       genuinely below the fold keep their scroll reveal. */
+    setTimeout(() => {
+      if (el.classList.contains('in') || !el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight * 1.15 && r.bottom > -80) {
+        markRevealed(el);
+        revealObserver?.unobserve(el);
+      }
+    }, 1200);
+  });
+}
+
+/* Hero reveal must always complete: CSS animation does the pretty
+   part, this guarantees the end state even if the animation is
+   interrupted, throttled or the stylesheet changes underneath us. */
+function initHeroReveal() {
+  const settle = () => {
+    document.documentElement.classList.add('hero-settled');
+    $$('.hero-anim, .hero-line > span').forEach((el) => {
+      el.classList.add('in');
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+    });
+  };
+  document.documentElement.classList.add('hero-ready');
+  if (reducedMotion()) { settle(); return; }
+  /* Longest hero delay (390ms) + rise (950ms) ≈ 1.34s; settle just after. */
+  setTimeout(settle, 1450);
+  /* If the tab was backgrounded, animations may not have run at all. */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) setTimeout(settle, 300);
+  }, { once: true });
 }
 
 function animateCounter(el, target, decimals = 0) {
   const end = Number(target) || 0;
-  if (reducedMotion() || end === 0) {
-    el.textContent = end.toFixed(decimals);
-    return;
-  }
-  const duration = 1300;
+  const finalText = decimals ? end.toFixed(decimals) : numIN(Math.round(end));
+  /* Screen readers (and anyone glancing mid-count) get the real number,
+     never a misleading in-between value. */
+  el.setAttribute('aria-hidden', 'true');
+  el.closest('dt')?.setAttribute('aria-label', finalText);
+  const token = (Number(el.dataset.countToken) || 0) + 1;
+  el.dataset.countToken = String(token);
+  if (reducedMotion() || end === 0) { el.textContent = finalText; return; }
+  const duration = 600; /* settles fast — no lingering wrong numbers */
   const start = performance.now();
   const tick = (now) => {
+    if (Number(el.dataset.countToken) !== token) return; /* superseded */
     const t = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - t, 4); // easeOutQuart — fast, then settles
+    const eased = 1 - Math.pow(1 - t, 3);
     const value = end * eased;
-    el.textContent = decimals ? value.toFixed(decimals) : numIN(Math.round(value));
+    el.textContent = t >= 1 ? finalText
+      : (decimals ? value.toFixed(decimals) : numIN(Math.round(value)));
     if (t < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -351,7 +408,12 @@ function renderHeroStats() {
   };
   $$('#heroStats .counter').forEach((el) => {
     const key = el.dataset.counter;
-    if (values[key] === null) { el.textContent = '—'; return; }
+    if (values[key] === null) {
+      el.textContent = '—';
+      el.removeAttribute('aria-hidden');
+      el.closest('dt')?.removeAttribute('aria-label');
+      return;
+    }
     animateCounter(el, values[key], Number(el.dataset.decimals) || 0);
   });
 }
@@ -500,17 +562,17 @@ async function loadMeta() {
   }
   fillSelect($('#hsCity'), state.cities.map((c) => c.name));
   fillSelect($('#fCity'), state.cities.map((c) => c.name));
-  fillSelect($('#hsEvent'), state.events);
-  fillSelect($('#fEvent'), state.events);
+  fillSelect($('#hsEvent'), state.events, occasionLabel);
+  fillSelect($('#fEvent'), state.events, occasionLabel);
   renderCityChips();
   renderCityGrid();
   renderHeroStats();
 }
-function fillSelect(select, values) {
+function fillSelect(select, values, labelFor = (v) => v) {
   values.forEach((value) => {
     const opt = document.createElement('option');
-    opt.value = value;
-    opt.textContent = value;
+    opt.value = value; /* internal value unchanged */
+    opt.textContent = labelFor(value);
     select.appendChild(opt);
   });
 }
@@ -518,7 +580,7 @@ function fillSelect(select, values) {
 function renderCityChips() {
   const wrap = $('#cityChips');
   const chip = (name, count, active) => `
-    <button type="button" class="chip ${active ? 'active' : ''}" data-city="${esc(name)}"
+    <button type="button" class="chip city-chip ${active ? 'active is-active' : ''}" data-city="${esc(name)}"
             aria-pressed="${active}">${esc(name || 'All cities')}${
       count !== null && count !== undefined ? `<small>${numIN(count)}</small>` : ''}</button>`;
   wrap.innerHTML = chip('', null, !state.filters.city)
@@ -527,6 +589,51 @@ function renderCityChips() {
     setFilter('city', el.dataset.city);
     scrollToPhotographers();
   }));
+}
+
+/* Active states for every occasion/city entry point, however the HTML
+   worker marks them up: [data-event-chip], [data-event-strip],
+   [data-occasion], [data-city-chip], [data-city-tile]. */
+function syncOccasionCityUI() {
+  const { event, city } = state.filters;
+  $$('[data-event-chip],[data-event-strip],[data-occasion]').forEach((el) => {
+    const value = el.dataset.eventChip ?? el.dataset.eventStrip ?? el.dataset.occasion ?? '';
+    const on = Boolean(event) && value === event;
+    el.classList.toggle('active', on);
+    el.classList.toggle('is-active', on);
+    if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
+      el.setAttribute('aria-pressed', String(on));
+    }
+  });
+  $$('[data-city-tile],[data-city-chip]').forEach((el) => {
+    const value = el.dataset.cityTile ?? el.dataset.cityChip ?? '';
+    const on = Boolean(city) && value === city;
+    el.classList.toggle('active', on);
+    el.classList.toggle('is-active', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(on));
+  });
+}
+
+/* OCCASIONS FIRST: one delegated handler for occasion chips/tiles and
+   the event strip — set the occasion filter, glide to the roster.
+   Tapping the active occasion again clears it. Delegation means it
+   works for static HTML and anything rendered later. */
+function initOccasionFirst() {
+  document.addEventListener('click', (e) => {
+    const occ = e.target.closest?.('[data-event-chip],[data-event-strip],[data-occasion]');
+    if (occ) {
+      const value = occ.dataset.eventChip ?? occ.dataset.eventStrip ?? occ.dataset.occasion ?? '';
+      setFilter('event', state.filters.event === value ? '' : value);
+      scrollToPhotographers();
+      return;
+    }
+    const cityEl = e.target.closest?.('[data-city-chip]');
+    if (cityEl) {
+      const value = cityEl.dataset.cityChip ?? '';
+      setFilter('city', state.filters.city === value ? '' : value);
+      scrollToPhotographers();
+    }
+  });
 }
 
 const CITY_BLURB = {
@@ -554,6 +661,7 @@ function renderCityGrid() {
     setFilter('city', el.dataset.cityTile);
     scrollToPhotographers();
   }));
+  syncOccasionCityUI();
   observeReveals();
 }
 
@@ -566,12 +674,22 @@ function suggestionItems(query) {
   const q = query.trim().toLowerCase();
   if (q.length < 1) return [];
   const items = [];
+  /* Occasions first, then photographers, then cities. */
+  state.events
+    .filter((e) => occasionSearchText(e).toLowerCase().includes(q))
+    .slice(0, 3)
+    .forEach((e) => items.push({
+      kind: 'Occasion', label: occasionLabel(e),
+      sub: 'Photographers for this occasion',
+      action: () => { setFilter('event', e); scrollToPhotographers(); },
+    }));
   state.allPhotographers
-    .filter((p) => p.name.toLowerCase().includes(q) || p.city.toLowerCase().includes(q))
+    .filter((p) => p.name.toLowerCase().includes(q) || p.city.toLowerCase().includes(q)
+      || p.specialties.some((sp) => occasionSearchText(sp).toLowerCase().includes(q)))
     .slice(0, 4)
     .forEach((p) => items.push({
       kind: 'Photographer', label: p.name,
-      sub: `${p.city} · ★ ${Number(p.rating).toFixed(1)} · ${inr(p.pricePerDay)}/day`,
+      sub: `${p.specialties[0] ? occasionLabel(p.specialties[0]) + ' · ' : ''}${p.city} · ★ ${Number(p.rating).toFixed(1)} · ${inr(p.pricePerDay)}/day`,
       image: p.image, action: () => openProfile(p.id),
     }));
   state.cities.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 3)
@@ -580,15 +698,10 @@ function suggestionItems(query) {
       sub: c.count != null ? plural(c.count, 'photographer') : 'Browse photographers',
       action: () => { setFilter('city', c.name); scrollToPhotographers(); },
     }));
-  state.events.filter((e) => e.toLowerCase().includes(q)).slice(0, 3)
-    .forEach((e) => items.push({
-      kind: 'Event', label: e, sub: 'Photographers for this event',
-      action: () => { setFilter('event', e); scrollToPhotographers(); },
-    }));
   return items.slice(0, 7);
 }
 
-function attachSuggestions(input, box) {
+function attachSuggestions(input, box, onEnter = null) {
   let items = [];
   let activeIndex = -1;
   const close = () => {
@@ -600,6 +713,7 @@ function attachSuggestions(input, box) {
   const render = () => {
     items = suggestionItems(input.value);
     if (!input.value.trim()) { close(); return; }
+    box.classList.add('suggestions-solid');
     box.innerHTML = items.length
       ? items.map((item, i) => `
           <div class="suggestion ${i === activeIndex ? 'active' : ''}" id="${box.id}-opt-${i}"
@@ -608,7 +722,7 @@ function attachSuggestions(input, box) {
             <span class="sug-main"><strong>${highlightHTML(item.label, input.value)}</strong><small>${highlightHTML(item.sub, input.value)}</small></span>
             <span class="sug-kind">${esc(item.kind)}</span>
           </div>`).join('')
-      : '<p class="suggestions-empty">No matches yet — press Enter to search anyway.</p>';
+      : '<p class="suggestions-empty">No quick matches — press Enter to search anyway.</p>';
     box.classList.remove('hidden');
     input.setAttribute('aria-expanded', 'true');
     if (activeIndex >= 0) input.setAttribute('aria-activedescendant', `${box.id}-opt-${activeIndex}`);
@@ -623,6 +737,14 @@ function attachSuggestions(input, box) {
   input.addEventListener('focus', render);
   input.addEventListener('blur', () => setTimeout(close, 160));
   input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (box.classList.contains('hidden')
+        || activeIndex < 0 || !items[activeIndex])) {
+      /* Enter always submits the search — never swallowed by the
+         suggestion box when nothing is highlighted. */
+      if (onEnter) { e.preventDefault(); close(); onEnter(); }
+      else close(); /* hero: let the form submit naturally */
+      return;
+    }
     if (box.classList.contains('hidden')) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -638,15 +760,25 @@ function attachSuggestions(input, box) {
   });
 }
 
+/* 'marriage' / 'shaadi' typed as a search means the Wedding occasion. */
+function normaliseSearchQuery(raw) {
+  const q = String(raw ?? '').trim();
+  if (/^(wedding|marriage|shaadi|vivah)s?$/i.test(q)) return { q: '', event: 'Wedding' };
+  const match = state.events.find((e) => e.toLowerCase() === q.toLowerCase());
+  return match ? { q: '', event: match } : { q, event: null };
+}
+
 function initHeroSearch() {
   const dateInput = $('#hsDate');
   dateInput.min = minBookingISO();
-  attachSuggestions($('#hsQuery'), $('#hsSuggestions'));
+  attachSuggestions($('#hsQuery'), $('#hsSuggestions'),
+    () => $('#heroSearch').requestSubmit());
   $('#heroSearch').addEventListener('submit', (e) => {
     e.preventDefault();
-    state.filters.q = $('#hsQuery').value.trim();
+    const parsed = normaliseSearchQuery($('#hsQuery').value);
+    state.filters.q = parsed.q;
     state.filters.city = $('#hsCity').value;
-    state.filters.event = $('#hsEvent').value;
+    state.filters.event = parsed.event ?? $('#hsEvent').value;
     if (dateInput.value) state.preferredDate = dateInput.value;
     syncFilterUI();
     loadPhotographers();
@@ -675,7 +807,12 @@ function syncFilterUI() {
   slider.value = f.maxBudget || BUDGET_MAX;
   paintBudgetSlider();
   $('#fFavs').setAttribute('aria-pressed', String(f.favsOnly));
+  $('#fFavs').classList.toggle('active', f.favsOnly);
+  $('#fFavs').classList.toggle('is-active', f.favsOnly);
+  const hsCity = $('#hsCity'); if (hsCity) hsCity.value = f.city;
+  const hsEvent = $('#hsEvent'); if (hsEvent) hsEvent.value = f.event;
   renderCityChips();
+  syncOccasionCityUI();
   renderActivePills();
 }
 function paintBudgetSlider() {
@@ -698,7 +835,7 @@ function renderActivePills() {
   const pills = [];
   if (f.q) pills.push({ key: 'q', label: `“${f.q}”` });
   if (f.city) pills.push({ key: 'city', label: f.city });
-  if (f.event) pills.push({ key: 'event', label: f.event });
+  if (f.event) pills.push({ key: 'event', label: occasionLabel(f.event) });
   if (f.maxBudget) pills.push({ key: 'maxBudget', label: `Under ${inr(f.maxBudget)}/day` });
   if (f.favsOnly) pills.push({ key: 'favsOnly', label: 'Favourites only' });
   const wrap = $('#activePills');
@@ -716,10 +853,18 @@ function renderActivePills() {
 }
 
 function initFilters() {
-  attachSuggestions($('#fSearch'), $('#fSuggestions'));
+  attachSuggestions($('#fSearch'), $('#fSuggestions'), () => {
+    const parsed = normaliseSearchQuery($('#fSearch').value);
+    state.filters.q = parsed.q;
+    if (parsed.event) state.filters.event = parsed.event;
+    syncFilterUI();
+    loadPhotographers();
+  });
   $('#fSearch').addEventListener('input', debounce((e) => {
-    state.filters.q = e.target.value.trim();
-    renderActivePills();
+    const parsed = normaliseSearchQuery(e.target.value);
+    state.filters.q = parsed.q;
+    if (parsed.event) { state.filters.event = parsed.event; syncFilterUI(); }
+    else renderActivePills();
     loadPhotographers();
   }, 320));
   $('#fCity').addEventListener('change', (e) => setFilter('city', e.target.value));
@@ -764,7 +909,7 @@ function filterLocally(list) {
     if (f.maxBudget && p.pricePerDay > f.maxBudget) return false;
     if (f.favsOnly && !state.favourites.has(String(p.id))) return false;
     if (f.q) {
-      const hay = `${p.name} ${p.city} ${p.specialties.join(' ')}`.toLowerCase();
+      const hay = `${p.name} ${p.city} ${p.specialties.map(occasionSearchText).join(' ')}`.toLowerCase();
       if (!hay.includes(f.q.toLowerCase())) return false;
     }
     return true;
@@ -834,18 +979,23 @@ function cardHTML(p, index) {
   const id = String(p.id);
   const isFav = state.favourites.has(id);
   const inCompare = state.compare.has(id);
+  /* Caption order: occasion/style first, city second. If the user
+     filtered by an occasion this photographer shoots, lead with that. */
+  const primaryOccasion = (state.filters.event
+      && p.specialties.includes(state.filters.event))
+    ? state.filters.event : (p.specialties[0] || '');
   return `
   <article class="card reveal" style="transition-delay:${Math.min(index, 8) * 55}ms"
            data-card="${esc(id)}">
     <div class="card-img">
-      <img loading="lazy" decoding="async" fetchpriority="low" width="800" height="600" src="${safeUrl(p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
+      <img loading="lazy" decoding="async" fetchpriority="low" width="800" height="600" src="${safeUrl(p.image)}" alt="${esc(primaryOccasion ? occasionLabel(primaryOccasion) + ' photography by ' : 'Photography by ')}${esc(p.name)} in ${esc(p.city)}">
       <button type="button" class="card-compare" data-compare="${esc(id)}"
               aria-pressed="${inCompare}" aria-label="${inCompare ? 'Remove' : 'Add'} ${esc(p.name)} ${inCompare ? 'from' : 'to'} comparison">
         <span class="compare-box" aria-hidden="true">${inCompare ? ICON.check : ''}</span>Compare
       </button>
-      <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(id)}"
+      <button type="button" class="card-fav ${isFav ? 'is-fav fav-active' : ''}" data-fav="${esc(id)}"
               aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
-      <span class="card-plate" aria-hidden="true">No. ${String(index + 1).padStart(2, '0')} — ${esc(p.city)}</span>
+      <span class="card-plate" aria-hidden="true">${esc(primaryOccasion ? occasionLabel(primaryOccasion) : 'Photography')} — ${esc(p.city)}</span>
       <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic 4 hrs</small></span>
     </div>
     <div class="card-body">
@@ -854,12 +1004,13 @@ function cardHTML(p, index) {
         <span class="badge ${p.verified ? '' : 'rising'}">${p.verified ? `${ICON.check} Verified` : 'Rising talent'}</span>
       </div>
       <p class="card-meta">
+        ${primaryOccasion ? `<span class="meta-item meta-occasion">${esc(occasionLabel(primaryOccasion))}${p.style ? ` · ${esc(p.style)}` : ''}</span>` : ''}
         <span class="meta-item">${ICON.pin}${esc(placeLabel(p.city, p.state))}</span>
         <span class="meta-item"><span class="rating-star" aria-hidden="true">★</span>
           <span class="rating-num">${Number(p.rating).toFixed(1)}</span>
           (${plural(p.reviewsCount, 'verified rating')})</span>
       </p>
-      <div class="tags">${p.specialties.slice(0, 3).map((s) => `<span class="tag">${esc(s)}</span>`).join('')}</div>
+      <div class="tags">${p.specialties.slice(0, 3).map((s) => `<span class="tag${s === state.filters.event ? ' tag-active' : ''}">${esc(occasionLabel(s))}</span>`).join('')}</div>
       <div class="card-foot">
         <span class="card-response"><span class="dot-live" aria-hidden="true"></span>
           ${p.responseTime ? `Responds ${esc(p.responseTime)}` : 'Responds quickly'}</span>
@@ -873,8 +1024,9 @@ function renderGrid(list) {
   const grid = $('#photoGrid');
   const f = state.filters;
   const where = f.city ? ` in ${f.city}` : ' across India';
+  const forWhat = f.event ? ` for ${occasionLabel(f.event)}` : '';
   $('#resultCount').textContent = list.length
-    ? `Showing ${plural(list.length, 'photographer')}${where}`
+    ? `Showing ${plural(list.length, 'photographer')}${forWhat}${where}`
     : '';
   $('#gridEmpty').classList.toggle('hidden', list.length > 0);
   grid.innerHTML = list.map(cardHTML).join('');
@@ -902,6 +1054,7 @@ function toggleFavourite(id) {
   store.set('cm_favs', [...state.favourites]);
   $$(`[data-fav="${CSS.escape(id)}"]`).forEach((btn) => {
     btn.classList.toggle('is-fav', nowFav);
+    btn.classList.toggle('fav-active', nowFav);
     btn.setAttribute('aria-pressed', String(nowFav));
     if (nowFav && !reducedMotion()) {
       const burst = document.createElement('span');
@@ -920,7 +1073,8 @@ function toggleFavourite(id) {
 /* Recently viewed strip */
 function pushRecent(p) {
   state.recent = [
-    { id: String(p.id), name: p.name, city: p.city, image: p.image, rating: p.rating },
+    { id: String(p.id), name: p.name, city: p.city, image: p.image, rating: p.rating,
+      occasion: p.specialties?.[0] || '' },
     ...state.recent.filter((r) => String(r.id) !== String(p.id)),
   ].slice(0, 8);
   store.set('cm_recent', state.recent);
@@ -928,15 +1082,28 @@ function pushRecent(p) {
 }
 function renderRecent() {
   const section = $('#recentSection');
-  section.classList.toggle('hidden', state.recent.length === 0);
-  $('#recentStrip').innerHTML = state.recent.map((r) => `
+  const strip = $('#recentStrip');
+  /* Always rendered at the same height (empty state included) so the
+     roster below never jumps when the first profile is viewed or the
+     strip is cleared. CSS hook: .recent-empty .recent-placeholder. */
+  section.classList.remove('hidden');
+  section.classList.toggle('recent-empty', state.recent.length === 0);
+  section.dataset.state = state.recent.length ? 'filled' : 'empty';
+  const clearBtn = $('#recentClear');
+  if (clearBtn) clearBtn.disabled = state.recent.length === 0;
+  strip.innerHTML = state.recent.length
+    ? state.recent.map((r) => `
     <button type="button" class="recent-card" data-recent="${esc(r.id)}"
             aria-label="View ${esc(r.name)} again">
       <img src="${safeUrl(r.image)}" alt="" loading="lazy" decoding="async" width="56" height="56">
       <span><strong>${esc(r.name)}</strong>
-      <small>${esc(r.city)} · ★ ${Number(r.rating).toFixed(1)}</small></span>
-    </button>`).join('');
-  $$('[data-recent]').forEach((el) =>
+      <small>${esc(r.occasion ? occasionLabel(r.occasion) + ' · ' : '')}${esc(r.city)} · ★ ${Number(r.rating).toFixed(1)}</small></span>
+    </button>`).join('')
+    : `<div class="recent-card recent-placeholder" aria-hidden="true">
+      <span><strong>Your shortlist starts here</strong>
+      <small>Photographers you view will appear in this strip.</small></span>
+    </div>`;
+  $$('[data-recent]', strip).forEach((el) =>
     el.addEventListener('click', () => openProfile(el.dataset.recent)));
 }
 function initRecent() {
@@ -986,6 +1153,8 @@ function syncCompareUI() {
   });
   const people = comparePhotographers();
   const drawer = $('#compareDrawer');
+  document.body.classList.toggle('has-compare-tray', people.length > 0);
+  $('#toastStack')?.classList.toggle('toast-stack--above-tray', people.length > 0);
   if (!people.length) {
     /* Animate out instead of vanishing, unless already hidden/leaving. */
     if (!drawer.classList.contains('hidden') && !drawer.classList.contains('leaving')
@@ -1074,7 +1243,7 @@ async function openCompare() {
             ${enriched.map((p) => cell(esc(p.responseTime || 'Quickly'))).join('')}</tr>
           <tr><th scope="row">Specialties</th>
             ${enriched.map((p) => `<td><span class="compare-tags">${
-              p.specialties.map((s) => `<span class="tag">${esc(s)}</span>`).join('') || '—'
+              p.specialties.map((s) => `<span class="tag">${esc(occasionLabel(s))}</span>`).join('') || '—'
             }</span></td>`).join('')}</tr>
           <tr><th scope="row">Packages</th>
             ${enriched.map((p) => `<td>${packageSummary(p)}</td>`).join('')}</tr>
@@ -1164,13 +1333,23 @@ function normalisePackages(p) {
 }
 function normalisePortfolio(p) {
   const raw = Array.isArray(p.portfolio) ? p.portfolio : [];
+  const seen = new Set();
   const items = raw.map((item) => (typeof item === 'string'
     ? { url: item, caption: `${p.name} · ${p.city}` }
     : {
         url: item.url || item.image || '',
-        caption: item.caption || [item.event, item.city].filter(Boolean).join(' · ')
+        /* Occasion first, city second; Wedding reads Wedding / Marriage. */
+        caption: (item.caption
+          ? item.caption.replace(/^Wedding\b/, 'Wedding / Marriage')
+          : [item.event ? occasionLabel(item.event) : '', item.city]
+              .filter(Boolean).join(' · '))
           || `${p.name} · ${p.city}`,
-      })).filter((item) => item.url);
+        event: item.event || '',
+      })).filter((item) => {
+        if (!item.url || seen.has(item.url)) return false; /* no repeats */
+        seen.add(item.url);
+        return true;
+      });
   if (!items.length && p.image) items.push({ url: p.image, caption: `${p.name} · ${p.city}` });
   return items;
 }
@@ -1283,7 +1462,7 @@ function renderProfile(p, reviews, eligibility) {
       </p>
     </div>
     <div class="profile-head-actions">
-      <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(p.id)}"
+      <button type="button" class="card-fav ${isFav ? 'is-fav fav-active' : ''}" data-fav="${esc(p.id)}"
               aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
       <button type="button" class="icon-btn" data-profile-close aria-label="Close profile">${ICON.x}</button>
     </div>
@@ -1298,8 +1477,8 @@ function renderProfile(p, reviews, eligibility) {
         </button>
         <h3 style="margin-top:28px">About ${esc(firstName(p.name))}</h3>
         <p class="profile-bio">${esc(p.bio ||
-          `${p.name} photographs ${p.specialties.join(', ').toLowerCase() || 'celebrations'} across ${p.city} with a calm, candid eye — present for the big moments, invisible for the quiet ones.`)}</p>
-        <div class="tags" style="margin-top:16px">${p.specialties.map((s) => `<span class="tag">${esc(s)}</span>`).join('')}</div>
+          `${p.name} photographs ${p.specialties.map((sp) => occasionLabel(sp).toLowerCase()).join(', ') || 'celebrations'} across ${p.city} with a calm, candid eye — present for the big moments, invisible for the quiet ones.`)}</p>
+        <div class="tags" style="margin-top:16px">${p.specialties.map((s) => `<span class="tag">${esc(occasionLabel(s))}</span>`).join('')}</div>
         <div class="fact-grid">
           <div class="fact"><small>Based in</small><strong>${esc(placeLabel(p.city, p.state))}</strong></div>
           <div class="fact"><small>Languages</small><strong>${esc(
@@ -1391,7 +1570,7 @@ function renderProfile(p, reviews, eligibility) {
 
           <label for="bkEvent">Event type</label>
           <select id="bkEvent">${state.events.map((e) =>
-            `<option ${e === p.specialties[0] ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
+            `<option value="${esc(e)}" ${e === p.specialties[0] ? 'selected' : ''}>${esc(occasionLabel(e))}</option>`).join('')}</select>
 
           <label for="bkCity">Event city</label>
           <select id="bkCity">${state.cities.map((c) =>
@@ -1460,7 +1639,7 @@ function reviewHTML(r) {
     <div class="review-head">
       <span class="review-avatar" aria-hidden="true">${esc(initials(r.authorName))}</span>
       <span><strong>${esc(r.authorName)}</strong>
-      <small>${esc([r.eventType, r.createdAt ? fmtDate(r.createdAt) : ''].filter(Boolean).join(' · '))}</small></span>
+      <small>${esc([r.eventType ? occasionLabel(r.eventType) : '', r.createdAt ? fmtDate(r.createdAt) : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="badge">${ICON.check} Verified booking</span>
       <span class="review-stars" role="img" aria-label="Rated ${r.rating} out of 5">${starsHTML(r.rating)}</span>
     </div>
@@ -1493,7 +1672,7 @@ function reviewFormHTML(p, eligibility) {
     <p class="star-hint" id="starHint">Tap a star to rate</p>
     <div class="form-stack">
       <label for="revEvent">Event type</label>
-      <select id="revEvent">${state.events.map((e) => `<option>${esc(e)}</option>`).join('')}</select>
+      <select id="revEvent">${state.events.map((e) => `<option value="${esc(e)}">${esc(occasionLabel(e))}</option>`).join('')}</select>
       <label for="revComment">Your experience</label>
       <textarea id="revComment" rows="3" required placeholder="What stood out about the shoot?"></textarea>
       <p class="field-error" id="revError"></p>
@@ -2059,7 +2238,7 @@ function bookingCardHTML(b) {
       <div>
         <h3>${esc(b.photographerName)}</h3>
         <p class="booking-item-meta">Booking ID <strong>${esc(b.id)}</strong> ·
-          ${esc(b.eventType)} · ${fmtDate(b.startDate)} · ${b.days} day${b.days > 1 ? 's' : ''}${
+          ${esc(occasionLabel(b.eventType))} · ${fmtDate(b.startDate)} · ${b.days} day${b.days > 1 ? 's' : ''}${
           b.city ? ` · ${esc(b.city)}` : ''}${b.venue ? ` · ${esc(b.venue)}` : ''}</p>
       </div>
       <span class="status ${esc(b.status)}">${esc(STATUS_LABEL[b.status] || b.status)}</span>
@@ -2200,7 +2379,7 @@ function paintInvoiceSheet(b, invoice) {
         paymentLabel ? ` · ${esc(paymentLabel)}` : ''}</p>
       <dl class="invoice-rows">
         <div><dt>Photographer</dt><dd>${esc(photographerName)}${waiting ? ' <span class="muted">(assignment pending)</span>' : ''}</dd></div>
-        <div><dt>Event</dt><dd>${esc(eventType)}${city ? ` · ${esc(city)}` : ''}${venue ? ` · ${esc(venue)}` : ''}</dd></div>
+        <div><dt>Event</dt><dd>${esc(occasionLabel(eventType))}${city ? ` · ${esc(city)}` : ''}${venue ? ` · ${esc(venue)}` : ''}</dd></div>
         <div><dt>Date</dt><dd>${dateLabel}</dd></div>
         <div><dt>Package</dt><dd>${esc(b.packageTier)}</dd></div>
         ${customerName ? `<div><dt>Booked for</dt><dd>${esc(customerName)}${mobile ? ` · ${esc(mobile)}` : ''}</dd></div>` : ''}
@@ -2276,7 +2455,7 @@ function openCancelFlow(bookingId) {
     <div class="modal-close-row">
       <div><h2>Cancel this booking?</h2>
       <p class="muted" style="margin-top:6px">${esc(bookingId)}${
-        booking ? ` · ${esc(booking.eventType)} · ${fmtDate(booking.startDate)}` : ''}</p></div>
+        booking ? ` · ${esc(occasionLabel(booking.eventType))} · ${fmtDate(booking.startDate)}` : ''}</p></div>
       <button type="button" class="icon-btn" data-cancel-close aria-label="Close">${ICON.x}</button>
     </div>
     <p style="margin:18px 0;color:var(--ink-2);line-height:1.65">
@@ -2341,7 +2520,7 @@ function openReschedule(bookingId) {
   modal.innerHTML = `
     <div class="modal-close-row">
       <div><h2>Reschedule booking</h2>
-      <p class="muted" style="margin-top:6px">${esc(booking.id)} · ${esc(booking.eventType)} ·
+      <p class="muted" style="margin-top:6px">${esc(booking.id)} · ${esc(occasionLabel(booking.eventType))} ·
         currently ${fmtDate(booking.startDate)} · ${booking.days} day${booking.days > 1 ? 's' : ''} ·
         ${inr(booking.totalPrice)}</p></div>
       <button type="button" class="icon-btn" data-rs-close aria-label="Close reschedule">${ICON.x}</button>
@@ -2778,7 +2957,7 @@ function adminTableHTML(bookings, { assignable = false } = {}) {
             <span class="cell-sub">${fmtDate(b.startDate)} · ${b.days} day${b.days > 1 ? 's' : ''}</span></td>
         <td>${esc(b.customerName || '—')}<span class="cell-sub">${esc(b.mobile || '')}</span></td>
         <td>${esc(b.assignedPhotographer || b.photographerName)}</td>
-        <td>${esc(b.eventType)}<span class="cell-sub">${esc(b.city)}${b.venue ? ` · ${esc(b.venue)}` : ''}</span></td>
+        <td>${esc(occasionLabel(b.eventType))}<span class="cell-sub">${esc(b.city)}${b.venue ? ` · ${esc(b.venue)}` : ''}</span></td>
         <td>${esc(b.packageTier)}</td>
         <td><span class="cell-strong">${inr(b.totalPrice)}</span>
             <span class="cell-sub">Advance ${inr(b.advanceAmount)}</span></td>
@@ -3120,44 +3299,77 @@ function initPointerLight() {
    settle like a ribbon), the giant wordmark drifts opposite, and the
    hero copy eases away. Stops past the hero; off for reduced-motion. */
 function initEditorial() {
-  $$('[data-event-strip]').forEach((el) => el.addEventListener('click', () => {
-    setFilter('event', el.dataset.eventStrip);
-    scrollToPhotographers();
-  }));
-  if (reducedMotion()) return;
+  const hero = $('.hero');
   const track = $('#photoArcTrack');
-  const figs = track ? $$('figure', track) : [];
+  const arc = track?.closest('.photo-arc') || $('.photo-arc');
+  /* The arc is decoration: it must never cover or block the search. */
+  if (arc) { arc.style.pointerEvents = 'none'; arc.setAttribute('aria-hidden', 'true'); }
+  if (reducedMotion() || !track) return;
+  const figs = $$('figure', track);
   const word = $('.hero-wordmark');
   const copy = $('.hero-copy');
+  /* Base rotation/offset come from the markup's --r/--y custom props. */
+  const base = figs.map((fig) => ({
+    r: parseFloat(fig.style.getPropertyValue('--r')) || 0,
+    y: parseFloat(fig.style.getPropertyValue('--y')) || 0,
+  }));
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   let frame = 0;
-  const update = () => {
+  let mouseX = 0; let mouseY = 0;      /* target, -1..1 */
+  let depthX = 0; let depthY = 0;      /* eased current value */
+  const render = () => {
     frame = 0;
-    const y = window.scrollY;
-    const vh = window.innerHeight;
-    if (y > vh * 1.8) return;
-    const t = Math.min(1, y / (vh * 0.85));
+    const vh = window.innerHeight || 1;
+    const heroH = hero ? hero.offsetHeight : vh;
+    if (window.scrollY > heroH + vh * 0.4) return; /* past hero: rest */
+    /* Gentle scroll parallax — a drift, not a pinned scroll-jack. */
+    const t = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroH)));
     const ease = 1 - Math.pow(1 - t, 3);
-    if (track) track.style.transform =
-      `translate3d(${(-ease * vh * 0.22).toFixed(1)}px,${(ease * vh * 0.10).toFixed(1)}px,0)`;
+    /* Ease mouse depth toward its target for a soft, physical feel. */
+    depthX += (mouseX - depthX) * 0.08;
+    depthY += (mouseY - depthY) * 0.08;
+    track.style.transform =
+      `translate3d(${(-ease * 46 + depthX * -14).toFixed(1)}px,`
+      + `${(ease * 26 + depthY * -8).toFixed(1)}px,0) `
+      + `rotate(${(-ease * 1.4 + depthX * 0.5).toFixed(2)}deg)`;
     figs.forEach((fig, i) => {
       const c = i - (figs.length - 1) / 2;
-      const rot = c * (3 + ease * 7);
-      const lift = Math.abs(c) * (14 + ease * 44) - ease * 26;
-      const scale = 1 - Math.abs(c) * 0.03 + ease * 0.05;
+      const rot = base[i].r + c * ease * 1.6 + depthX * c * 0.35;
+      const lift = base[i].y + Math.abs(c) * ease * 10 - ease * 8
+        + depthY * (6 - Math.abs(c) * 1.5);
+      const shift = depthX * c * 4;
       fig.style.transform =
-        `rotate(${rot.toFixed(2)}deg) translate3d(0,${lift.toFixed(1)}px,0) scale(${scale.toFixed(3)})`;
+        `rotate(${rot.toFixed(2)}deg) translate3d(${shift.toFixed(1)}px,`
+        + `${lift.toFixed(1)}px,0)`;
     });
-    if (word) word.style.transform =
-      `translate3d(calc(-50% + ${(ease * 90).toFixed(1)}px),${(ease * 130).toFixed(1)}px,0)`;
+    if (word) {
+      word.style.transform =
+        `translate3d(calc(-50% + ${(ease * 42 + depthX * 18).toFixed(1)}px),`
+        + `${(ease * 54 + depthY * 10).toFixed(1)}px,0)`;
+    }
     if (copy) {
-      copy.style.transform = `translate3d(0,${(-ease * 34).toFixed(1)}px,0)`;
-      copy.style.opacity = String(1 - ease * 0.25);
+      /* Drift only — copy (and the search in it) never fades out. */
+      copy.style.transform = `translate3d(0,${(-ease * 14).toFixed(1)}px,0)`;
+      copy.style.opacity = '1';
+    }
+    /* Keep easing while the mouse depth is still settling. */
+    if (Math.abs(mouseX - depthX) > 0.001 || Math.abs(mouseY - depthY) > 0.001) {
+      frame = requestAnimationFrame(render);
     }
   };
-  window.addEventListener('scroll', () => {
-    if (!frame) frame = requestAnimationFrame(update);
-  }, { passive: true });
-  update();
+  const queue = () => { if (!frame) frame = requestAnimationFrame(render); };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue, { passive: true });
+  if (finePointer && hero) {
+    hero.addEventListener('pointermove', (e) => {
+      const r = hero.getBoundingClientRect();
+      mouseX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      mouseY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      queue();
+    }, { passive: true });
+    hero.addEventListener('pointerleave', () => { mouseX = 0; mouseY = 0; queue(); });
+  }
+  render();
 }
 
 /* ── 17. Init ─────────────────────────────────────────────────────────── */
@@ -3174,6 +3386,8 @@ async function init() {
   initAdmin();
   initKeyboard();
   initPointerLight();
+  initHeroReveal();
+  initOccasionFirst();
   initEditorial();
   observeReveals();
   renderAuthUI();

@@ -50,27 +50,35 @@ const STATE_BY_CITY = Object.fromEntries(CITIES.map((c) => [c.name, c.state]));
 // never shows a corporate stage photo captioned as a baby shower.
 // ---------------------------------------------------------------------------
 
-const img = (id, w = 900) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
+/* Focal crops: faces first (heads never cropped), entropy as the
+   fallback for decor/interiors/product frames with no faces. */
+const img = (id, w = 900, crop = 'faces,entropy') =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&crop=${crop}&w=${w}&q=80`;
+const CROP_BY_EVENT = {
+  Housewarming: 'entropy', Corporate: 'entropy', 'Product Shoot': 'entropy',
+  'College Fest': 'entropy',
+};
+/* User-facing occasion names; internal values (API/filter) unchanged. */
+const EVENT_LABELS = { Wedding: 'Wedding / Marriage' };
+const eventLabel = (event) => EVENT_LABELS[event] || event;
 
 const IMAGE_POOLS = {
+  /* NOTE: only photo IDs already present in this catalogue are used —
+     no invented IDs that might 404. Each ID sits in exactly one pool,
+     so occasions never borrow each other's frames. */
   Wedding: [
     'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc',
     'photo-1465495976277-4387d4b0b4c6', 'photo-1520854221256-17451cc331bf',
-    'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff',
-    'photo-1522673607200-164d1b6ce486', 'photo-1606800052052-a08af7148866',
-    'photo-1519225421980-715cb0215aed', 'photo-1529634806980-85c3dd6d34ac',
-    'photo-1532712938310-34cb3982ef74', 'photo-1469371670807-013ccf25f16a',
+    'photo-1583939003579-730e3918a45a', 'photo-1522673607200-164d1b6ce486',
+    'photo-1606800052052-a08af7148866', 'photo-1519225421980-715cb0215aed',
   ],
   Engagement: [
     'photo-1515934751635-c81c6bc9a2d8', 'photo-1529636798458-92182e662485',
-    'photo-1583939003579-730e3918a45a', 'photo-1522673607200-164d1b6ce486',
-    'photo-1465495976277-4387d4b0b4c6', 'photo-1494774157365-9e04c6720e47',
+    'photo-1494774157365-9e04c6720e47', 'photo-1529634806980-85c3dd6d34ac',
+    'photo-1532712938310-34cb3982ef74',
   ],
   'Haldi/Mehendi/Sangeet': [
-    'photo-1591604466107-ec97de577aff', 'photo-1583939003579-730e3918a45a',
-    'photo-1519741497674-611481863552', 'photo-1469371670807-013ccf25f16a',
-    'photo-1530103862676-de8c9debad1d', 'photo-1513151233558-d860c5398176',
+    'photo-1591604466107-ec97de577aff', 'photo-1469371670807-013ccf25f16a',
   ],
   Birthday: [
     'photo-1530103862676-de8c9debad1d', 'photo-1464349153735-7db50ed83c84',
@@ -194,28 +202,53 @@ function buildPackages(base, style) {
 // specialties so captions always match the image pool they came from.
 // ---------------------------------------------------------------------------
 
+/* Captions lead with the occasion, then the city. */
 const CAPTION_TEMPLATES = [
-  (event, city) => `${event} in ${city} — candid, unposed, exactly as it felt`,
-  (event, city) => `${event} · ${city} · golden-hour frames`,
-  (event, city) => `${event} story from ${city}`,
-  (event, city) => `${city} ${event.toLowerCase()} — the quiet moments between the big ones`,
-  (event, city) => `${event} in ${city}, shot on natural light`,
-  (event, city) => `${event} · ${city} · family, laughter, real light`,
-  (event, city) => `Recent ${event.toLowerCase()} work in ${city}`,
-  (event, city) => `${event} in ${city} — delivered ahead of schedule`,
+  (event, city) => `${eventLabel(event)} · ${city} — candid, unposed, exactly as it felt`,
+  (event, city) => `${eventLabel(event)} · ${city} · golden-hour frames`,
+  (event, city) => `${eventLabel(event)} story · ${city}`,
+  (event, city) => `${eventLabel(event)} · ${city} — the quiet moments between the big ones`,
+  (event, city) => `${eventLabel(event)} · ${city}, shot on natural light`,
+  (event, city) => `${eventLabel(event)} · ${city} · family, laughter, real light`,
+  (event, city) => `Recent ${eventLabel(event).toLowerCase()} work · ${city}`,
+  (event, city) => `${eventLabel(event)} · ${city} — delivered ahead of schedule`,
 ];
 
 function buildPortfolio(seed, index) {
   const frames = [];
+  /* Never repeat a frame inside one portfolio, and never reuse the
+     photographer's card/hero image — card, profile hero and portfolio
+     are three different surfaces and should look like it. */
+  const used = new Set([HERO_IMAGES[index]]);
   for (let k = 0; k < 8; k += 1) {
     const event = seed.specialties[k % seed.specialties.length];
     const pool = IMAGE_POOLS[event] || IMAGE_POOLS.Wedding;
-    const photoId = pool[(index * 2 + k) % pool.length];
+    let at = (index * 3 + k) % pool.length; /* spread rotations across photographers */
+    let guard = 0;
+    while (used.has(pool[at]) && guard < pool.length) {
+      at = (at + 1) % pool.length;
+      guard += 1;
+    }
+    /* Pool exhausted (small pools, e.g. Haldi): borrow the next unused
+       frame from the photographer's other specialties before ever
+       repeating one. Caption still follows the frame's own occasion. */
+    let frameEvent = event;
+    if (used.has(pool[at])) {
+      for (const alt of seed.specialties) {
+        const altPool = IMAGE_POOLS[alt] || [];
+        const free = altPool.find((id) => !used.has(id));
+        if (free) { frameEvent = alt; at = altPool.indexOf(free); break; }
+      }
+    }
+    const sourcePool = IMAGE_POOLS[frameEvent] || pool;
+    const photoId = sourcePool[at % sourcePool.length];
+    used.add(photoId);
+    const url = img(photoId, 1100, CROP_BY_EVENT[frameEvent]);
     frames.push({
-      url: img(photoId, 1100),
-      image: img(photoId, 1100), // alias for older frontend code
-      caption: CAPTION_TEMPLATES[k % CAPTION_TEMPLATES.length](event, seed.city),
-      event,
+      url,
+      image: url, // alias for older frontend code
+      caption: CAPTION_TEMPLATES[k % CAPTION_TEMPLATES.length](frameEvent, seed.city),
+      event: frameEvent,
       city: seed.city,
     });
   }
@@ -448,6 +481,9 @@ const PHOTOGRAPHERS = PHOTOGRAPHER_SEED.map((seed, index) => ({
   eventsShot: seed.eventsShot,
   weddingsShot: seed.weddingsShot,
   specialties: seed.specialties,
+  style: seed.style,
+  primaryOccasion: seed.specialties[0],
+  primaryOccasionLabel: eventLabel(seed.specialties[0]),
   languages: seed.languages,
   equipment: seed.equipment,
   responseTime: seed.responseTime,
@@ -522,6 +558,7 @@ const SEED_REVIEWS = PHOTOGRAPHER_SEED.flatMap((seed, index) =>
 module.exports = {
   CITIES,
   EVENTS,
+  EVENT_LABELS,
   STATE_BY_CITY,
   PHOTOGRAPHERS,
   SEED_REVIEWS,
