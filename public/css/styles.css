@@ -2340,3 +2340,390 @@ body:has(.compare-drawer:not(.hidden)) .toast-stack{bottom:118px}
   .card:hover{transform:none}
   .card:hover .card-img img{transform:none}
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §28 V4.5 — TRANSPARENT glass + perceived motion + live-QA fixes
+   (see DESIGN-V45.md). Live QA of V4.4: shells read 80–85% opaque
+   milky (α.64 shell + white .42 tint + caustic stacked), fields/cards/
+   booking card/profile sheet solid, motion present but not perceived.
+   V4.5: shell α .42 light / .48 dark, tint+caustic cut to a sheen,
+   fields α .38/.42, in-flow cards translucent over the ambient
+   gradient, stronger colour behind everything. Contrast (computed,
+   backdrop brightness applied): field text AA even over pure
+   black/white (light ink 6.60 / muted 5.89; dark ink 7.78 / muted
+   7.02); shell-only text AA over realistic worst backdrops (light
+   over dark photo ink 5.48 / muted 4.89; dark over bright photo ink
+   5.06 / muted 4.56). Shell-only text over a hypothetical pure
+   black/white backdrop would fail — it never occurs in-app, and a
+   text halo is added as extra safety (not counted above).
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --glass:rgba(252,250,246,.42);
+  --glass-strong:rgba(252,250,246,.58);
+  --glass-field:rgba(255,255,255,.38);
+  --glass-field-hover:rgba(255,255,255,.52);
+  --glass-card:rgba(255,255,255,.48);
+  --glass-edge:rgba(60,52,40,.22);
+  --glass-blur:blur(34px) saturate(2.3) brightness(1.10);
+  --glass-tint:linear-gradient(135deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.03) 42%,rgba(14,95,74,.05) 80%,rgba(232,161,58,.07) 100%);
+  --caustic:radial-gradient(420px 180px at var(--mx) var(--my),rgba(255,255,255,.20),transparent 62%),
+            radial-gradient(260px 140px at 88% -10%,rgba(232,161,58,.10),transparent 65%),
+            radial-gradient(300px 160px at 6% 110%,rgba(14,95,74,.09),transparent 65%);
+  --muted-glass:#2A2620;
+  --accent-glass:#04382A;
+  --glass-halo:0 1px 14px rgba(255,255,255,.65),0 0 2px rgba(255,255,255,.5);
+}
+[data-theme="dark"]{
+  --glass:rgba(24,22,20,.48);
+  --glass-strong:rgba(24,22,20,.62);
+  --glass-field:rgba(16,14,13,.42);
+  --glass-field-hover:rgba(16,14,13,.56);
+  --glass-card:rgba(35,32,29,.52);
+  --glass-edge:rgba(255,255,255,.24);
+  --glass-blur:blur(34px) saturate(2.1) brightness(.84);
+  --glass-tint:linear-gradient(135deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.015) 42%,rgba(67,214,164,.05) 80%,rgba(232,161,58,.04) 100%);
+  --caustic:radial-gradient(420px 180px at var(--mx) var(--my),rgba(255,255,255,.13),transparent 62%),
+            radial-gradient(260px 140px at 88% -10%,rgba(232,161,58,.08),transparent 65%),
+            radial-gradient(300px 160px at 6% 110%,rgba(67,214,164,.09),transparent 65%);
+  --muted-glass:#F0E9DB;
+  --accent-glass:#A7F3D0;
+  --glass-halo:0 1px 14px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.5);
+}
+
+/* Colourful ambient behind the glass, everywhere on the page. */
+body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(14,95,74,.44) 0%,transparent 58%),
+  radial-gradient(840px 540px at -16% 16%,rgba(232,161,58,.42) 0%,transparent 60%),
+  radial-gradient(760px 500px at 58% 62%,rgba(190,90,120,.22) 0%,transparent 62%),
+  radial-gradient(700px 460px at 88% 108%,rgba(64,120,190,.20) 0%,transparent 62%),
+  var(--bg);background-attachment:fixed}
+[data-theme="dark"] body{background:
+  radial-gradient(980px 560px at 94% -12%,rgba(67,214,164,.28) 0%,transparent 58%),
+  radial-gradient(840px 540px at -16% 16%,rgba(232,161,58,.24) 0%,transparent 60%),
+  radial-gradient(760px 500px at 58% 62%,rgba(190,90,120,.18) 0%,transparent 62%),
+  radial-gradient(700px 460px at 88% 108%,rgba(64,120,190,.16) 0%,transparent 62%),
+  var(--bg);background-attachment:fixed}
+
+/* ── Transparent shells: header/filter/search/modals/sheet/booking/
+      tray/toast/menus/collage. Blurred colour + shapes show through. */
+.site-header,.filter-bar,.hero-search,.suggestions,.user-menu,
+.modal,.booking-card,.compare-drawer-inner,.toast,.collage-card,
+.auth-tabs,.lightbox-count,.profile-head{
+  background-color:var(--glass);
+  background-image:var(--caustic),var(--glass-tint);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-highlight),var(--shadow-md);
+}
+.modal-small,.modal-compare,.modal-invoice,.toast{
+  background-color:var(--glass-strong)}
+.site-header{border-inline:0;border-top:0}
+.profile-head{border-inline:0;border-top:0}
+.lightbox-count{padding:6px 14px;border-radius:var(--r-pill)}
+.site-footer{
+  background-color:var(--glass);background-image:var(--glass-tint);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+
+/* Shell-only text: darker ink tokens + halo for readability. */
+.site-header .brand-word,.site-header .main-nav a,
+.booking-card h3,.booking-card .form-stack label,
+.profile-head h2,.compare-drawer-text,.toast,.collage-card p{
+  text-shadow:var(--glass-halo)}
+.site-header .main-nav a{color:var(--ink);font-weight:600}
+.booking-card .booking-sub,.booking-trust,.collage-card small,
+.profile-head-meta,.compare-drawer-text small,.hs-field label,
+.filter-budget label{color:var(--muted-glass);text-shadow:var(--glass-halo)}
+.filter-budget output{color:var(--ink);font-weight:800}
+.booking-trust svg{color:var(--accent-glass)}
+
+/* ── Translucent fields/controls inside the glass (never solid). ──── */
+.main-nav{background:rgba(255,255,255,.28);
+  backdrop-filter:blur(20px) saturate(2);-webkit-backdrop-filter:blur(20px) saturate(2);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight)}
+[data-theme="dark"] .main-nav{background:rgba(16,14,13,.30)}
+.main-nav a.active{background:rgba(255,255,255,.55);color:var(--ink);
+  box-shadow:var(--glass-highlight),var(--shadow-sm)}
+[data-theme="dark"] .main-nav a.active{background:rgba(255,255,255,.20)}
+.icon-btn,.user-chip{background:rgba(255,255,255,.30);
+  backdrop-filter:blur(18px) saturate(2);-webkit-backdrop-filter:blur(18px) saturate(2);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight)}
+[data-theme="dark"] .icon-btn,[data-theme="dark"] .user-chip{background:rgba(16,14,13,.32)}
+.icon-btn:hover,.user-chip:hover{background:var(--glass-field-hover)}
+.hs-field{background:var(--glass-field);
+  backdrop-filter:blur(14px) saturate(1.9);-webkit-backdrop-filter:blur(14px) saturate(1.9);
+  border:1px solid rgba(255,255,255,.45);box-shadow:var(--glass-highlight)}
+[data-theme="dark"] .hs-field{border-color:rgba(255,255,255,.18)}
+.hs-field:hover,.hs-field:focus-within{background:var(--glass-field-hover)}
+.filter-field select,.filter-search input,.filter-budget,.fav-toggle,
+.form-stack input,.form-stack select,.form-stack textarea,.input,
+.stepper,.check-row,.assign-row select,.blocked-field input,.blocked-field select{
+  background-color:var(--glass-field);
+  backdrop-filter:blur(14px) saturate(1.9);-webkit-backdrop-filter:blur(14px) saturate(1.9);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight)}
+.form-stack input:focus,.form-stack select:focus,.form-stack textarea:focus,
+.input:focus,.filter-search input:focus{
+  background-color:var(--glass-field-hover);border-color:var(--accent)}
+.stepper button{background:var(--glass-field);border:1px solid var(--glass-edge)}
+.check-row:has(input:checked){background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+.chip{background:rgba(255,255,255,.34);
+  backdrop-filter:blur(16px) saturate(2);-webkit-backdrop-filter:blur(16px) saturate(2);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight);color:var(--ink)}
+[data-theme="dark"] .chip{background:rgba(16,14,13,.36)}
+.chip small{color:var(--muted-glass)}
+.chip.active{background:var(--accent);color:var(--accent-ink)}
+.chip.active small{color:var(--accent-ink)}
+.btn-ghost{background:rgba(255,255,255,.32);
+  backdrop-filter:blur(16px) saturate(2);-webkit-backdrop-filter:blur(16px) saturate(2);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight);color:var(--ink)}
+[data-theme="dark"] .btn-ghost{background:rgba(16,14,13,.34)}
+.btn-ghost:hover{background:var(--glass-field-hover)}
+.auth-tab[aria-pressed="true"]{background:rgba(255,255,255,.55);
+  box-shadow:var(--glass-highlight),var(--shadow-sm)}
+[data-theme="dark"] .auth-tab[aria-pressed="true"]{background:rgba(255,255,255,.20)}
+.suggestion:hover,.suggestion.active,.user-menu a:hover,.user-menu button:hover{
+  background:var(--glass-field)}
+.eyebrow{background:rgba(255,255,255,.36);border:1px solid var(--glass-edge);
+  backdrop-filter:blur(12px) saturate(1.9);-webkit-backdrop-filter:blur(12px) saturate(1.9);
+  color:var(--accent-glass)}
+[data-theme="dark"] .eyebrow{background:rgba(16,14,13,.38)}
+.badge{background:color-mix(in srgb,var(--accent-soft) 62%,transparent);color:var(--accent-glass)}
+.badge.rising{background:color-mix(in srgb,var(--warning-soft) 68%,transparent)}
+.tag{background:rgba(255,255,255,.42);border:1px solid var(--glass-edge);color:var(--ink-2)}
+[data-theme="dark"] .tag{background:rgba(255,255,255,.10)}
+.pkg-specs span{background:rgba(255,255,255,.42)}
+[data-theme="dark"] .pkg-specs span{background:rgba(255,255,255,.10)}
+
+/* Placeholders: readable on glass, never washed out. */
+.filter-search input::placeholder,.hs-field input::placeholder,
+.form-stack input::placeholder,.form-stack textarea::placeholder,
+.input::placeholder{color:var(--muted-glass);opacity:1;font-weight:550}
+
+/* ── In-flow cards: translucent over the ambient gradient. No
+      backdrop-filter here on purpose — 12+ blurred cards repainting
+      on scroll is what causes stutter; translucency + sheen reads as
+      glass while staying 60fps. Floating layer keeps real blur. ──── */
+.card,.city-tile,.step,.recent-card,.pkg,.review,.fact,.calendar,
+.stat,.chart-card,.table-wrap,.notification,.booking-card-item,
+.empty-state,.review-locked,.kv,.invoice,.blocked-panel,.skeleton-card{
+  background-color:var(--glass-card);
+  background-image:linear-gradient(150deg,rgba(255,255,255,.20),transparent 46%);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight),var(--shadow-sm)}
+[data-theme="dark"] .card,[data-theme="dark"] .city-tile,[data-theme="dark"] .step,
+[data-theme="dark"] .recent-card,[data-theme="dark"] .pkg,[data-theme="dark"] .review,
+[data-theme="dark"] .fact,[data-theme="dark"] .calendar,[data-theme="dark"] .stat,
+[data-theme="dark"] .chart-card,[data-theme="dark"] .table-wrap,
+[data-theme="dark"] .notification,[data-theme="dark"] .booking-card-item,
+[data-theme="dark"] .empty-state,[data-theme="dark"] .review-locked,
+[data-theme="dark"] .kv,[data-theme="dark"] .invoice,
+[data-theme="dark"] .blocked-panel,[data-theme="dark"] .skeleton-card{
+  background-image:linear-gradient(150deg,rgba(255,255,255,.07),transparent 46%)}
+.how{background:color-mix(in srgb,var(--bg-soft) 42%,transparent);
+  border-block:1px solid var(--glass-edge)}
+.how-note,.pay-note,.alert-success{
+  background:color-mix(in srgb,var(--accent-soft) 52%,transparent);
+  border:1px solid var(--glass-edge)}
+.compare-table thead th,.compare-table tbody th,.admin-table th{
+  background:var(--glass-field)}
+.compare-foot{background:transparent}
+.dist-bar,.bar-track{background:rgba(127,120,110,.28)}
+
+/* Photo pills: transparent glass over the photo. */
+.card-price-chip,.card-fav,.card-compare{
+  background:rgba(252,250,246,.52);
+  backdrop-filter:blur(20px) saturate(2.1) brightness(1.08);
+  -webkit-backdrop-filter:blur(20px) saturate(2.1) brightness(1.08);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:var(--glass-highlight),var(--shadow-sm);color:#1D1D1F}
+[data-theme="dark"] .card-price-chip,[data-theme="dark"] .card-fav,
+[data-theme="dark"] .card-compare{
+  background:rgba(24,22,20,.58);
+  backdrop-filter:blur(20px) saturate(2) brightness(.86);
+  -webkit-backdrop-filter:blur(20px) saturate(2) brightness(.86);
+  border-color:rgba(255,255,255,.30);color:var(--ink)}
+.card-price-chip small{color:#35302A}
+[data-theme="dark"] .card-price-chip small{color:var(--muted-glass)}
+.card-fav.is-fav{color:#E60023}
+.card-fav.is-fav svg{fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+[data-theme="dark"] .card-fav.is-fav{color:#FF8FA3}
+.profile-head .card-fav{background:var(--glass-field);border:1px solid var(--glass-edge)}
+.profile-head .icon-btn{background:var(--glass-field)}
+
+/* ── Perceived motion ─────────────────────────────────────────────── */
+/* Anchor nav: smooth glide + sticky-header offset (JS also enforces). */
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 14px)}
+section[id],main[id]{scroll-margin-top:calc(var(--header-h) + 14px)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Theme cross-fade (View Transitions where supported, class fallback). */
+::view-transition-old(root),::view-transition-new(root){
+  animation-duration:480ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+html.theme-animating body,html.theme-animating .site-header,
+html.theme-animating .filter-bar,html.theme-animating .hero-search,
+html.theme-animating .card,html.theme-animating .modal,
+html.theme-animating .booking-card,html.theme-animating .chip,
+html.theme-animating .btn-ghost,html.theme-animating .site-footer{
+  transition:background-color 480ms var(--ease-butter),color 480ms var(--ease-butter),
+    border-color 480ms var(--ease-butter),box-shadow 480ms var(--ease-butter)}
+
+/* Stronger hover lift/zoom + visible cursor light. */
+.card{transition:transform 560ms var(--ease-butter),box-shadow 560ms var(--ease-butter),
+  border-color 240ms,background-color 300ms}
+.card:hover{transform:translateY(-14px) scale(1.012);
+  box-shadow:var(--glass-highlight),0 34px 70px rgba(29,29,31,.22)}
+[data-theme="dark"] .card:hover{box-shadow:var(--glass-highlight),0 34px 70px rgba(0,0,0,.55)}
+.card:active{transform:translateY(-5px) scale(.99);transition-duration:140ms}
+.card:hover .card-img img{transform:scale(1.13)}
+.card::after{background:radial-gradient(380px 250px at var(--mx) var(--my),
+  rgba(255,255,255,.36),rgba(255,255,255,.10) 42%,transparent 64%)}
+.city-tile:hover{transform:translateY(-9px)}
+.recent-card:hover{transform:translateY(-7px)}
+.pkg:hover{transform:translateY(-7px)}
+.step:hover{transform:translateY(-8px)}
+
+/* Entrances with visible duration/ease — never already-finished. */
+.modal{animation:modal-in-v45 640ms var(--ease-spring-soft)}
+@keyframes modal-in-v45{from{opacity:0;transform:translateY(56px) scale(.965)}
+  55%{opacity:1}to{opacity:1;transform:none}}
+.modal-backdrop{animation:backdrop-in 420ms var(--ease-butter)}
+.compare-drawer{animation:drawer-in-v45 700ms var(--ease-spring-soft)}
+@keyframes drawer-in-v45{from{opacity:0;transform:translate(-50%,56px) scale(.96)}
+  55%{opacity:1}to{opacity:1;transform:translate(-50%,0)}}
+.compare-drawer.leaving{animation:drawer-out-v45 300ms var(--ease-glide) forwards}
+@keyframes drawer-out-v45{to{opacity:0;transform:translate(-50%,36px) scale(.97)}}
+.toast{animation:toast-in-v45 640ms var(--ease-spring-soft)}
+@keyframes toast-in-v45{from{opacity:0;transform:translateY(38px) scale(.92)}
+  55%{opacity:1}to{opacity:1;transform:none}}
+.toast.leaving{animation:toast-out 300ms var(--ease-glide) forwards}
+.card-fav.is-fav svg{animation:heart-pop-v45 640ms var(--ease-spring-snappy)}
+@keyframes heart-pop-v45{0%{transform:scale(.5)}45%{transform:scale(1.55)}
+  70%{transform:scale(.92)}100%{transform:scale(1)}}
+.card-fav .burst{animation:heart-burst 760ms var(--ease-butter) forwards}
+.reveal{transition:opacity 900ms var(--ease-butter),transform 900ms var(--ease-butter)}
+
+/* ── Bug fixes ────────────────────────────────────────────────────── */
+/* HIGH: sticky CTA overlapped Venue/name/breakdown. CTA is back in
+   normal flow with reserved space — it can never cover form content.
+   Booking card compacted so the CTA is reachable with less scroll. */
+.booking-card #bkSubmit{position:static;margin-top:16px}
+.booking-card{padding-bottom:22px}
+.profile-layout{padding-bottom:clamp(28px,4vw,44px)}
+.modal{scroll-padding-bottom:28px}
+
+/* MEDIUM: hero search truncation at 1278px. Copy column widened,
+   collage narrowed, field minimums sized to real text widths:
+   placeholder ≈196 + city 118 + event 112 + date 156 + submit ≈112
+   + gaps/padding ≈34 → ≈728px needed; copy column ≈758px at 1278. */
+@media (max-width:1400px) and (min-width:1081px){
+  .hero-grid{grid-template-columns:minmax(0,1.45fr) minmax(0,.75fr);gap:32px}
+  .hero-collage{grid-template-rows:260px 170px}
+}
+.hero-search{
+  grid-template-columns:minmax(196px,1.5fr) minmax(118px,.8fr)
+    minmax(112px,.75fr) minmax(156px,.9fr) auto;
+  padding:7px;gap:5px}
+.hs-field{padding:7px 10px;min-height:54px}
+.hs-field input,.hs-field select{font-size:.9rem;text-overflow:clip}
+.hs-field select{padding-right:15px}
+.hs-submit{padding:0 16px}
+@media (max-width:1240px) and (min-width:861px){
+  .hero-search{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr) auto}
+  .hs-field-grow{grid-column:1 / span 3}
+  .hs-submit{grid-row:1;grid-column:4}
+}
+
+/* MEDIUM: card row misalignment — fixed meta/tag heights, foot pinned
+   to the card bottom so buttons share one baseline per row. */
+.card{display:flex;flex-direction:column}
+.card-body{display:flex;flex-direction:column;flex:1}
+.card-top{min-height:34px}
+.card-meta{min-height:45px;align-content:flex-start}
+.card .tags{min-height:64px;align-content:flex-start}
+.card-foot{margin-top:auto}
+
+/* LOW: recently-viewed cut-off — visible thin scrollbar, edge fade,
+   snap padding so the last card can scroll fully into view. */
+.recent-strip{scrollbar-width:thin;padding:4px 28px 14px 4px;
+  scroll-padding-inline:4px;
+  mask-image:linear-gradient(to right,#000 92%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to right,#000 92%,transparent 100%)}
+.recent-strip::-webkit-scrollbar{display:block;height:6px}
+.recent-strip::-webkit-scrollbar-thumb{background:var(--line-strong);
+  border-radius:99px;border:0}
+.recent-strip::-webkit-scrollbar-track{background:transparent}
+
+/* LOW: profile info tiles equal height. */
+.fact-grid{align-items:stretch;grid-auto-rows:1fr}
+.fact{height:100%}
+
+/* Breakpoint audit 1278/1024/768/390. */
+@media (max-width:1024px){
+  .card:hover{transform:translateY(-9px) scale(1.008)}
+}
+@media (max-width:768px){
+  .card:hover{transform:translateY(-6px)}
+  .card-meta{min-height:0}
+  .card .tags{min-height:64px}
+}
+@media (max-width:480px){
+  .card:hover{transform:none}
+  .hero-search{grid-template-columns:1fr}
+  .hs-field-grow{grid-column:auto}
+  .hs-submit{grid-row:auto;grid-column:auto}
+}
+
+/* Fallbacks: no blur support or reduced transparency → opaque. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,
+  .booking-card,.compare-drawer-inner,.toast,.collage-card,.auth-tabs,
+  .chip,.btn-ghost,.site-footer,.profile-head,.hs-field,.main-nav,
+  .icon-btn,.user-chip,.eyebrow,.lightbox-count{
+    background-color:var(--glass-strong);background-image:none}
+  .card,.city-tile,.step,.recent-card,.pkg,.review,.fact,.calendar,
+  .stat,.chart-card,.table-wrap,.notification,.booking-card-item{
+    background-color:var(--surface);background-image:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,
+  .booking-card,.compare-drawer-inner,.toast,.collage-card,.auth-tabs,
+  .chip,.btn-ghost,.site-footer,.card-price-chip,.card-fav,.card-compare,
+  .collage-tag,.lightbox .icon-btn,.profile-head,.hs-field,.main-nav,
+  .icon-btn,.user-chip,.eyebrow,.lightbox-count,.hero-collage figcaption{
+    background-color:var(--surface);background-image:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
+  .card,.city-tile,.step,.recent-card,.pkg,.review,.fact,.calendar,
+  .stat,.chart-card,.table-wrap,.notification,.booking-card-item,
+  .empty-state,.review-locked,.kv,.invoice,.blocked-panel,.skeleton-card,
+  .tag,.badge,.how,.how-note{
+    background-color:var(--surface);background-image:none}
+  .filter-field select,.filter-search input,.filter-budget,.fav-toggle,
+  .form-stack input,.form-stack select,.form-stack textarea,.input,
+  .stepper,.check-row{
+    background-color:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .hero-collage figcaption{color:var(--ink);text-shadow:none}
+  body,[data-theme="dark"] body{background:var(--bg)}
+  .hero-glow{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .modal,.compare-drawer,.toast,.card-fav.is-fav svg,.card-fav .burst{
+    animation:none!important}
+  .card:hover,.city-tile:hover,.recent-card:hover,.pkg:hover,.step:hover{
+    transform:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
+@media (hover:none){
+  .card:hover{transform:none}
+  .card:hover .card-img img{transform:none}
+}
+
+/* §28 responsive guard: the widened desktop hero-search columns above
+   must not override the tablet/phone stacked layouts (§21). */
+@media (max-width:860px){
+  .hero-search{grid-template-columns:1fr 1fr;gap:5px;padding:7px}
+  .hs-field-grow,.hs-field-date{grid-column:span 2}
+  .hs-submit{grid-column:span 2;grid-row:auto;padding:14px 16px}
+  .hs-field{padding:9px 13px}
+}
+@media (max-width:640px){
+  .hero-search{grid-template-columns:1fr}
+  .hs-field-grow,.hs-field-date,.hs-submit{grid-column:auto}
+}

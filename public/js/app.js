@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════════════
-   CaptureMoments V4 — Frontend application
+   CaptureMoments V4.5 — Frontend application
    ────────────────────────────────────────────────────────────────────────
    Vanilla JS, no build step, organised in modules:
      1. Utilities (escaping, INR/date formatting, storage, debounce)
@@ -230,7 +230,18 @@ function applyTheme(theme, announce = false) {
 function initTheme() {
   applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   $('#themeToggle').addEventListener('click', () => {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    /* Cross-fade the swap instead of an instant flash: View Transitions
+       where supported, a brief transition class elsewhere. */
+    if (!reducedMotion() && document.startViewTransition) {
+      document.startViewTransition(() => applyTheme(next, true));
+    } else if (!reducedMotion()) {
+      document.documentElement.classList.add('theme-animating');
+      applyTheme(next, true);
+      setTimeout(() => document.documentElement.classList.remove('theme-animating'), 520);
+    } else {
+      applyTheme(next, true);
+    }
   });
 }
 
@@ -304,11 +315,11 @@ function observeReveals(root = document) {
         /* The inline stagger delay must not linger: it would also delay
            every later hover/focus transition on the same element. */
         if (entry.target.style.transitionDelay) {
-          setTimeout(() => { entry.target.style.transitionDelay = ''; }, 900);
+          setTimeout(() => { entry.target.style.transitionDelay = ''; }, 1100);
         }
       }
     });
-  }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' });
+  }, { threshold: 0.05, rootMargin: '0px 0px 8% 0px' });
   $$('.reveal:not(.in)', root).forEach((el) => revealObserver.observe(el));
 }
 
@@ -374,6 +385,17 @@ function initHeader() {
     toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   });
   $$('#mainNav a').forEach((a) => a.addEventListener('click', closeNav));
+  /* Anchor nav glides instead of jumping; scroll-margin-top in CSS
+     keeps section heads clear of the sticky glass header. */
+  $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+    const hash = a.getAttribute('href');
+    if (!hash || hash === '#' || hash.startsWith('#ph-')) return;
+    const target = document.querySelector(hash);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    history.pushState(null, '', hash);
+  }));
   document.addEventListener('click', (e) => {
     if (nav.classList.contains('open') && !nav.contains(e.target) && !toggle.contains(e.target)) closeNav();
   });
@@ -884,7 +906,7 @@ function toggleFavourite(id) {
       const burst = document.createElement('span');
       burst.className = 'burst'; burst.setAttribute('aria-hidden', 'true');
       btn.appendChild(burst);
-      setTimeout(() => burst.remove(), 600);
+      setTimeout(() => burst.remove(), 800);
     }
   });
   const person = state.allPhotographers.find((p) => String(p.id) === id);
@@ -972,7 +994,7 @@ function syncCompareUI() {
       compareDrawerTimer = setTimeout(() => {
         drawer.classList.add('hidden');
         drawer.classList.remove('leaving');
-      }, 230);
+      }, 320);
     } else if (reducedMotion()) {
       drawer.classList.add('hidden');
     }
@@ -1425,8 +1447,9 @@ function renderProfile(p, reviews, eligibility) {
   modal.querySelector('[data-profile-close]')?.focus({ preventScroll: true });
   if (!reducedMotion()) {
     modal.animate(
-      [{ opacity: 0.55, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+      [{ opacity: 0, transform: 'translateY(26px) scale(.985)' },
+       { opacity: 1, transform: 'none' }],
+      { duration: 560, easing: 'cubic-bezier(.34,1.3,.64,1)' });
   }
 }
 
@@ -3066,7 +3089,7 @@ function initKeyboard() {
 }
 
 
-/* ── V4.4 pointer light: cursor-follow specular on cards + glass ──────
+/* ── V4.5 pointer light: cursor-follow specular on cards + glass ──────
    Desktop fine-pointer only, rAF-throttled, transform/opacity-free
    (writes --mx/--my custom properties consumed by gradients).
    Disabled for touch and prefers-reduced-motion. */
@@ -3075,7 +3098,7 @@ function initPointerLight() {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   let frame = 0; let target = null; let x = 0; let y = 0;
   document.addEventListener('pointermove', (e) => {
-    const el = e.target.closest?.('.card,.filter-bar,.hero-search,.booking-card,.compare-drawer-inner,.collage-card');
+    const el = e.target.closest?.('.card,.filter-bar,.hero-search,.booking-card,.compare-drawer-inner,.collage-card,.site-header,.modal,.profile-head,.toast');
     if (!el) return;
     target = el; x = e.clientX; y = e.clientY;
     if (frame) return;
