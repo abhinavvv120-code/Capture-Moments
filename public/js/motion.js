@@ -1,0 +1,95 @@
+let frame = 0;
+let targetY = 0;
+let currentY = 0;
+let heroVisible = true;
+const hero = document.querySelector('#hero-art');
+const ribbon = document.querySelector('#photo-ribbon');
+const title = document.querySelector('.display-title');
+const cards = [];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let heroTop = 0;
+let heroHeight = 1;
+
+function cacheHeroSize() {
+  if (!hero) return;
+  const rect = hero.getBoundingClientRect();
+  heroTop = rect.top + window.scrollY;
+  heroHeight = Math.max(rect.height, 1);
+}
+
+function setRevealDelays(root) {
+  root.querySelectorAll('.reveal').forEach((element, index) => {
+    element.style.setProperty('--reveal-delay', `${Math.min(index, 8) * 50}ms`);
+  });
+}
+
+export function initMotion() {
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal, .section-heading').forEach((element) => {
+    element.classList.add('reveal');
+    revealObserver.observe(element);
+  });
+  setRevealDelays(document);
+  document.body.classList.add('is-ready');
+
+  if (ribbon) {
+    for (let index = 0; index < 7; index += 1) {
+      const card = document.createElement('div');
+      card.className = 'ribbon-card';
+      const art = document.createElement('div');
+      art.className = `ribbon-art ribbon-art-${index + 1}`;
+      card.append(art);
+      ribbon.append(card);
+      cards.push(card);
+    }
+  }
+
+  if (!reduced && hero) {
+    cacheHeroSize();
+    const observer = new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }, { threshold: 0 });
+    observer.observe(hero);
+    window.addEventListener('scroll', () => {
+      targetY = Math.max(-1, Math.min(1, (window.scrollY - heroTop) / heroHeight));
+      if (!frame && heroVisible) frame = requestAnimationFrame(tick);
+    }, { passive: true });
+    window.addEventListener('resize', () => { cacheHeroSize(); if (heroVisible && !frame) frame = requestAnimationFrame(tick); }, { passive: true });
+  }
+
+  document.addEventListener('pointermove', (event) => {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const target = event.target.closest('.glass');
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    target.style.setProperty('--pointer-x', `${event.clientX - rect.left}px`);
+    target.style.setProperty('--pointer-y', `${event.clientY - rect.top}px`);
+  }, { passive: true });
+}
+
+function tick() {
+  frame = 0;
+  currentY += (targetY - currentY) * 0.08;
+  cards.forEach((card, index) => {
+    const arc = Math.sin((index / cards.length) * Math.PI * 1.5 + currentY * 2.3);
+    const y = arc * 45 - currentY * 90;
+    const rotate = arc * 8 - currentY * (index % 2 ? 9 : -9);
+    card.style.transform = `translate3d(0, ${y}px, 0) rotate(${rotate}deg)`;
+  });
+  if (title) title.style.transform = `translate3d(0, ${currentY * -22}px, 0)`;
+  if (Math.abs(targetY - currentY) > 0.004 && heroVisible) frame = requestAnimationFrame(tick);
+}
+
+export function refreshReveals(root = document) {
+  if (reduced) return;
+  setRevealDelays(root);
+  const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); }
+  }), { threshold: 0.1 });
+  root.querySelectorAll('.reveal:not(.is-visible)').forEach((element) => observer.observe(element));
+}

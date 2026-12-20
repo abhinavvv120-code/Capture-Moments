@@ -1,27 +1,9 @@
 {
-  "dependencies": {},
-  "description": "CaptureMoments Final \u2014 AWS-Powered Photographer Booking System. Combined best-of build: editorial voice and realistic data with transparent Liquid Glass, fluid motion, real photography and a 48-hour advance deadline. Zero-dependency Node.js; local JSON database with RDS MySQL schema for AWS.",
-  "engines": {
-    "node": ">=18"
-  },
-  "keywords": [
-    "aws",
-    "photographer-booking",
-    "ec2",
-    "rds",
-    "s3",
-    "cloudfront",
-    "sns",
-    "lambda"
-  ],
-  "license": "UNLICENSED",
-  "main": "server.js",
-  "name": "capturemoments-final",
-  "private": true,
+  "version": "1.0.0",
   "scripts": {
-    "start": "node server.js",
-    "test": "node tests/test.js",
-    "check": "node --check server.js && node --check seed.js && node --check tests/test.js"
-  },
-  "version": "1.0.0-final"
+    "start": "node server/server.js",
+    "test": "node --test tests/*.test.js",
+    "sizes": "node tools/sizes.js",
+    "check:photos": "node tools/check-photos.js"
+  }
 }

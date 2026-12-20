@@ -1,471 +1,96 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<!doctype html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CaptureMoments — photographs, thoughtfully found</title>
-<meta name="description" content="Book trusted photographers for weddings, engagements, birthdays, haldi, mehendi, sangeet, baby showers and housewarmings across India. Clear pricing. Calm booking.">
-<meta name="theme-color" content="#F4F0E8">
-<script>
-/* Set theme before first paint so there is never a flash of the wrong mode. */
-(function(){try{var t=localStorage.getItem('cm_theme');
-  if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
-  document.documentElement.dataset.theme=t;}catch(e){}})();
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://images.unsplash.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230E5F4A'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%23FAF7F2' stroke-width='2.6'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23FAF7F2'/%3E%3C/svg%3E">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <meta name="description" content="Find thoughtful photographers for the moments worth keeping.">
+  <title>CaptureMoments — photographs, thoughtfully found</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/glass.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/motion.css">
+  <script type="module" src="/js/app.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#photographers">Skip to photographers</a>
-
-<header class="site-header" id="siteHeader">
-  <div class="header-inner">
-    <a class="brand" href="#top" aria-label="CaptureMoments home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="9" fill="currentColor" opacity=".14"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
-      </span>
-      <span class="brand-word">Capture<em>Moments</em></span>
-    </a>
-
-    <nav class="main-nav" id="mainNav" aria-label="Primary">
-      <a href="#occasions">Occasions</a>
-      <a href="#photographers">Photographers</a>
-      <a href="#how">How it works</a>
-      <a href="#cities">Cities</a>
-      <a href="#bookingsSection" id="navBookings" class="hidden">My Bookings</a>
-      <a href="#adminSection" id="navAdmin" class="hidden">Admin</a>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header glass" id="site-header">
+    <a class="wordmark" href="#home" aria-label="CaptureMoments home">capture<span>moments</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#occasions">Occasions</a><a href="#photographers">Photographers</a><a href="#cities">Cities</a>
     </nav>
-
     <div class="header-actions">
-      <button class="icon-btn theme-toggle" id="themeToggle" type="button"
-              aria-label="Switch to dark mode" aria-pressed="false" title="Toggle dark mode">
-        <svg class="icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-      </button>
-
-      <div class="user-menu-wrap hidden" id="userMenuWrap">
-        <button class="user-chip" id="userChip" type="button" aria-haspopup="menu" aria-expanded="false">
-          <span class="user-avatar" id="userAvatar" aria-hidden="true">A</span>
-          <span class="user-chip-name" id="userChipName">Account</span>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div class="user-menu hidden" id="userMenu" role="menu" aria-label="Account menu">
-          <p class="user-menu-head"><strong id="userMenuName"></strong><small id="userMenuEmail"></small></p>
-          <a href="#bookingsSection" role="menuitem">My Bookings</a>
-          <a href="#adminSection" role="menuitem" id="userMenuAdmin" class="hidden">Admin dashboard</a>
-          <button type="button" role="menuitem" id="changePasswordBtn">Change password</button>
-          <button type="button" role="menuitem" id="signOutBtn">Sign out</button>
-        </div>
-      </div>
-
-      <button class="btn btn-primary btn-sm" id="authBtn" type="button">Sign in</button>
-      <button class="icon-btn nav-toggle" id="navToggle" type="button"
-              aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
+      <button class="icon-button theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+      <button class="text-button" id="account-button">Sign in</button>
     </div>
-  </div>
-</header>
+  </header>
 
-<main id="top">
-
-  <!-- Hero: one headline, one search, one ribbon of photos. -->
-  <section class="hero" aria-labelledby="heroTitle">
-    <div class="hero-wordmark" aria-hidden="true">MOMENTS</div>
-    <div class="hero-copy">
-      <p class="eyebrow hero-anim" style="--d:0ms">
-        <span class="eyebrow-dot" aria-hidden="true"></span>
-        Weddings · Birthdays · Every best day
-      </p>
-      <h1 class="hero-title" id="heroTitle">
-        <span class="hero-line"><span>Hold on to</span></span>
-        <span class="hero-line"><span>the <em>feeling</em><span class="hero-dot" aria-hidden="true">.</span></span></span>
-      </h1>
-      <p class="hero-sub hero-anim" style="--d:150ms">
-        Photographs, thoughtfully found — for weddings, engagements, birthdays,
-        haldi to housewarmings. Join the waiting list for ₹0 today; the 20%
-        advance is due only after a photographer is assigned to your date.
-      </p>
-
-      <form class="hero-search hero-anim" id="heroSearch" style="--d:160ms" role="search" aria-label="Search photographers by occasion">
-        <div class="hs-field hs-field-event">
-          <label for="hsEvent">Occasion</label>
-          <select id="hsEvent"><option value="">All occasions</option></select>
-        </div>
-        <div class="hs-field hs-field-grow">
-          <label for="hsQuery">Photographer or style</label>
-          <input type="search" id="hsQuery" placeholder="Name, style or language…" autocomplete="off"
-                 role="combobox" aria-expanded="false" aria-controls="hsSuggestions" aria-autocomplete="list">
-          <div class="suggestions hidden" id="hsSuggestions" role="listbox" aria-label="Search suggestions"></div>
-        </div>
-        <div class="hs-field hs-field-date">
-          <label for="hsDate">Date</label>
-          <input type="date" id="hsDate">
-        </div>
-        <div class="hs-field hs-field-city">
-          <label for="hsCity">City</label>
-          <select id="hsCity"><option value="">All cities</option></select>
-        </div>
-        <button class="btn btn-primary hs-submit" type="submit">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          Search
-        </button>
+  <main id="main">
+    <section class="hero section-wrap" id="home" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow reveal">A considered way to find your photographer</p>
+        <h1 id="hero-title" class="display-title"><span class="line-mask"><span>Hold on</span></span><span class="line-mask"><span>to the <i>feeling</i><b class="red-period">.</b></span></span></h1>
+        <p class="hero-intro reveal">Photographers for the people, places and days you want to remember.</p>
+      </div>
+      <div class="hero-art" id="hero-art" aria-label="Wedding photography in Tirupati (sample portfolio photo)">
+        <div class="hero-photo sample-art" data-art="hero" role="img" aria-label="Wedding photography in Tirupati (sample portfolio photo)"></div>
+        <img class="hero-image" id="hero-cover" src="/photos/ananya-rao/01.jpg" width="1200" height="900" alt="Wedding photography in Tirupati (sample portfolio photo)" fetchpriority="high" decoding="async" data-fallback>
+        <div class="hero-wordmark" aria-hidden="true">CM</div>
+        <div class="hero-caption glass"><span>THE ART OF BEING THERE</span><span>01 — 08</span></div>
+        <div class="photo-ribbon" id="photo-ribbon" aria-hidden="true"></div>
+      </div>
+      <form class="search-pill glass" id="search-form" role="search">
+        <label><span>Occasion</span><select name="event" id="search-event"><option value="">Any occasion</option></select></label>
+        <label><span>City</span><select name="city" id="search-city"><option value="">Any city</option></select></label>
+        <label><span>Date</span><input type="date" name="date" id="search-date" aria-label="Event date"></label>
+        <label class="search-name"><span>Name or language</span><input name="q" id="search-query" placeholder="Try a name or language"></label>
+        <button class="pill-button" type="submit">Find a photographer <span aria-hidden="true">↗</span></button>
       </form>
+    </section>
 
-      <div class="occasion-chips hero-anim" id="occasionChips" style="--d:230ms" role="group" aria-label="Browse photographers by occasion">
-        <button type="button" class="occasion-chip" data-event-chip="Wedding" data-event="Wedding" aria-pressed="false">Wedding / Marriage</button>
-        <button type="button" class="occasion-chip" data-event-chip="Engagement" data-event="Engagement" aria-pressed="false">Engagement</button>
-        <button type="button" class="occasion-chip" data-event-chip="Birthday" data-event="Birthday" aria-pressed="false">Birthday</button>
-        <button type="button" class="occasion-chip" data-event-chip="Haldi/Mehendi/Sangeet" data-event="Haldi/Mehendi/Sangeet" aria-pressed="false">Haldi · Mehendi · Sangeet</button>
-        <button type="button" class="occasion-chip" data-event-chip="Baby Shower" data-event="Baby Shower" aria-pressed="false">Baby Shower</button>
-        <button type="button" class="occasion-chip" data-event-chip="Housewarming" data-event="Housewarming" aria-pressed="false">Housewarming</button>
-        <button type="button" class="occasion-chip" data-event-chip="Portrait" data-event="Portrait" aria-pressed="false">Portraits</button>
-        <button type="button" class="occasion-chip" data-event-chip="Corporate" data-event="Corporate" aria-pressed="false">Corporate</button>
+    <section class="event-strip" aria-label="Browse occasions">
+      <div class="event-marquee" id="event-marquee"></div>
+    </section>
+
+    <section class="section-wrap occasions-section" id="occasions" aria-labelledby="occasions-title">
+      <div class="section-heading reveal"><p class="eyebrow">No. 01 <span>Occasions</span></p><h2 id="occasions-title" class="section-title">A day with <i>meaning.</i></h2></div>
+      <div class="occasion-grid" id="occasion-grid"></div>
+    </section>
+
+    <section class="section-wrap photographers-section" id="photographers" aria-labelledby="photographers-title">
+      <div class="section-heading photographer-heading reveal"><div><p class="eyebrow">No. 02 <span>Photographers</span></p><h2 id="photographers-title" class="section-title">The people behind <i>the frame.</i></h2></div><p id="result-count" class="result-count" aria-live="polite"></p></div>
+      <div class="filter-bar glass" id="filter-bar">
+        <label class="filter-search"><span class="sr-only">Search photographers</span><input id="grid-query" type="search" placeholder="Name, language or style"></label>
+        <label><span class="sr-only">Filter by city</span><select id="grid-city"><option value="">All cities</option></select></label>
+        <label><span class="sr-only">Filter by occasion</span><select id="grid-event"><option value="">All occasions</option></select></label>
+        <label><span class="sr-only">Maximum Basic package price</span><select id="grid-budget"><option value="">Any budget</option><option value="10000">Up to ₹10,000</option><option value="15000">Up to ₹15,000</option><option value="20000">Up to ₹20,000</option><option value="25000">Up to ₹25,000</option></select></label>
+        <label><span class="sr-only">Sort photographers</span><select id="grid-sort"><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="rating">Rating</option></select></label>
+        <button class="outline-button favorites-filter" id="favorites-only" type="button" aria-pressed="false">♡ Saved</button>
       </div>
-
-      <p class="chips-label hero-anim" style="--d:290ms">Or browse by city</p>
-      <div class="city-chips hero-anim" id="cityChips" style="--d:310ms" role="group" aria-label="Browse by city"></div>
-
-      <dl class="hero-stats hero-anim" id="heroStats" style="--d:390ms" aria-label="CaptureMoments in numbers">
-        <div><dt><span class="counter" data-counter="photographers">12</span></dt><dd>Photographers</dd></div>
-        <div><dt><span class="counter" data-counter="events">10</span></dt><dd>Occasions</dd></div>
-        <div><dt><span class="counter" data-counter="avgRating" data-decimals="1">4.8</span><span class="stat-star" aria-hidden="true">★</span></dt><dd>Average rating</dd></div>
-      </dl>
-    </div>
-
-    <!-- Photo arc: sweeps through the headline on scroll (decorative). -->
-    <div class="photo-arc" aria-hidden="true">
-      <div class="photo-arc-track" id="photoArcTrack">
-        <figure style="--r:-6deg;--y:26px"><img src="https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="eager" fetchpriority="high" decoding="async"></figure>
-        <figure style="--r:-4deg;--y:10px"><img src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
-        <figure style="--r:-2deg;--y:0px"><img src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
-        <figure style="--r:0deg;--y:-6px"><img src="https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
-        <figure style="--r:2deg;--y:0px"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
-        <figure style="--r:4deg;--y:10px"><img src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
-        <figure style="--r:6deg;--y:26px"><img src="https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&w=640&q=80" alt="" width="640" height="800" loading="lazy" fetchpriority="low" decoding="async"></figure>
+      <div class="photographer-grid" id="photographer-grid" aria-live="polite" aria-busy="true">
+        <article class="skeleton-card" aria-hidden="true"><div class="skeleton-media"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></article>
+        <article class="skeleton-card" aria-hidden="true"><div class="skeleton-media"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></article>
+        <article class="skeleton-card" aria-hidden="true"><div class="skeleton-media"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></article>
       </div>
-    </div>
-  </section>
+      <div class="empty-state" id="empty-state" hidden><p class="serif">No frames found.</p><p>Try a different city or occasion.</p><button class="quiet-button" id="clear-filters">Clear filters</button></div>
+      <div class="recently-viewed" id="recently-viewed" hidden><p class="eyebrow">Recently viewed</p><div id="recent-list"></div></div>
+    </section>
 
-  <!-- Occasions first -->
-  <section class="occasions" id="occasions" aria-labelledby="occasionsTitle">
-    <div class="occasions-head">
-      <p class="section-eyebrow"><span class="section-index">№ 01</span> Occasions — a day with meaning</p>
-      <h2 id="occasionsTitle">What are we celebrating?</h2>
-    </div>
-    <nav class="event-strip" aria-label="Browse photographers by occasion">
-      <button type="button" data-event-strip="Wedding"><span>Weddings</span><small>The big day, quietly kept</small></button>
-      <button type="button" data-event-strip="Engagement"><span>Engagements</span><small>Just the two of you</small></button>
-      <button type="button" data-event-strip="Birthday"><span>Birthdays</span><small>Cake, chaos, everyone you love</small></button>
-      <button type="button" data-event-strip="Haldi/Mehendi/Sangeet"><span>Haldi · Mehendi · Sangeet</span><small>Turmeric, henna, dancing</small></button>
-      <button type="button" data-event-strip="Baby Shower"><span>Baby Showers</span><small>A small guest of honour</small></button>
-      <button type="button" data-event-strip="Housewarming"><span>Housewarmings</span><small>First light in a new home</small></button>
-    </nav>
-  </section>
+    <section class="section-wrap cities-section" id="cities" aria-labelledby="cities-title">
+      <div class="section-heading reveal"><p class="eyebrow">No. 03 <span>Cities</span></p><h2 id="cities-title" class="section-title">Close to <i>your day.</i></h2></div>
+      <div class="city-list" id="city-list"></div>
+    </section>
 
-  <!-- Recently viewed -->
-  <section class="section section-tight hidden" id="recentSection" aria-labelledby="recentTitle">
-    <div class="section-head">
-      <div>
-        <p class="section-eyebrow">Pick up where you left off</p>
-        <h2 id="recentTitle">Recently viewed</h2>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="recentClear" type="button">Clear</button>
-    </div>
-    <div class="recent-strip" id="recentStrip"></div>
-  </section>
+    <section class="waiting-note section-wrap"><span class="note-mark" aria-hidden="true">↗</span><p>Every request begins on a waiting list. An admin confirms your photographer after checking their dates.</p></section>
+  </main>
 
-  <!-- Photographers -->
-  <section class="section" id="photographers" aria-labelledby="photographersTitle" tabindex="-1">
-    <div class="section-head reveal">
-      <div>
-        <p class="section-eyebrow"><span class="section-index">№ 02</span> Photographers — the people behind the frame</p>
-        <h2 id="photographersTitle">Photographers</h2>
-        <p class="section-sub">Real packages, per-day pricing up front. No “DM for price”.</p>
-      </div>
-      <div class="section-head-actions">
-        <p class="result-count" id="resultCount" role="status" aria-live="polite"></p>
-        <button class="btn btn-ghost btn-sm" id="fReset" type="button">Clear all</button>
-      </div>
-    </div>
+  <footer class="site-footer section-wrap"><a class="wordmark" href="#home">capture<span>moments</span></a><p>Sample data for a student capstone. Photographer names, reviews and portfolios are illustrative.</p><div class="footer-meta"><span id="footer-version">CaptureMoments</span><a href="#photographers">Browse photographers</a><a href="#home">Back to top ↑</a></div></footer>
 
-    <div class="filter-bar reveal" role="search" aria-label="Filter photographers">
-      <div class="filter-field filter-search">
-        <label class="sr-only" for="fSearch">Search by name, city or style</label>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" id="fSearch" placeholder="Search name, city or style…" autocomplete="off"
-               role="combobox" aria-expanded="false" aria-controls="fSuggestions" aria-autocomplete="list">
-        <div class="suggestions hidden" id="fSuggestions" role="listbox" aria-label="Filter suggestions"></div>
-      </div>
-
-      <div class="filter-field">
-        <label class="sr-only" for="fCity">City</label>
-        <select id="fCity"><option value="">All cities</option></select>
-      </div>
-      <div class="filter-field">
-        <label class="sr-only" for="fEvent">Occasion</label>
-        <select id="fEvent"><option value="">All occasions</option></select>
-      </div>
-
-      <div class="filter-field filter-budget">
-        <label for="fBudget">Max budget <output id="fBudgetOut" for="fBudget">Any</output></label>
-        <input type="range" id="fBudget" min="5000" max="30000" step="1000" value="30000"
-               aria-describedby="fBudgetOut">
-      </div>
-
-      <div class="filter-field">
-        <label class="sr-only" for="fSort">Sort photographers</label>
-        <select id="fSort">
-          <option value="rating">Highest rated</option>
-          <option value="reviews">Most reviews</option>
-          <option value="priceAsc">Price: low to high</option>
-          <option value="priceDesc">Price: high to low</option>
-        </select>
-      </div>
-
-      <button class="fav-toggle" id="fFavs" type="button" aria-pressed="false">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg>
-        Favourites
-      </button>
-    </div>
-
-    <div class="active-pills hidden" id="activePills" aria-label="Active filters"></div>
-
-    <div class="grid" id="photoGrid" aria-live="polite" aria-busy="true"></div>
-
-    <div class="empty-state hidden" id="gridEmpty">
-      <div class="empty-art" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg>
-      </div>
-      <h3>No photographers match that yet</h3>
-      <p>Try a wider budget, another city, or clear a filter or two.</p>
-      <button class="btn btn-primary" id="gridEmptyReset" type="button">Clear all filters</button>
-    </div>
-  </section>
-
-  <!-- Cities -->
-  <section class="section section-cities" id="cities" aria-labelledby="citiesTitle">
-    <div class="section-head reveal">
-      <div>
-        <p class="section-eyebrow"><span class="section-index">№ 03</span> Cities — close to your day</p>
-        <h2 id="citiesTitle">Close to your day</h2>
-        <p class="section-sub">Nine cities, from Tirupati mornings to Goa golden hour — pick the occasion first, we will handle the where.</p>
-      </div>
-    </div>
-    <div class="city-grid" id="cityGrid"></div>
-  </section>
-
-  <!-- How it works -->
-  <section class="section how" id="how" aria-labelledby="howTitle">
-    <div class="section-head reveal">
-      <div>
-        <p class="section-eyebrow"><span class="section-index">№ 04</span> No chaos, no chasing</p>
-        <h2 id="howTitle">How it works</h2>
-      </div>
-    </div>
-    <ol class="steps">
-      <li class="step reveal">
-        <span class="step-num" aria-hidden="true">01</span>
-        <h3>Choose</h3>
-        <p>Browse portfolios, compare packages, pick your date on a real availability calendar.</p>
-      </li>
-      <li class="step reveal">
-        <span class="step-num" aria-hidden="true">02</span>
-        <h3>We confirm</h3>
-        <p>Requesting costs nothing. Your date is locked once a photographer is assigned — only then is the advance due.</p>
-      </li>
-      <li class="step reveal">
-        <span class="step-num" aria-hidden="true">03</span>
-        <h3>Be present</h3>
-        <p>Live the day. Edited photos arrive within your package’s delivery window.</p>
-      </li>
-    </ol>
-    <div class="how-note reveal">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 5.8v5.4c0 4.6 3.2 7.7 7.5 9.3 4.3-1.6 7.5-4.7 7.5-9.3V5.8L12 3Z"/><path d="m9 11.5 2.2 2.2L15.5 9.4"/></svg>
-      <p><strong>Reviews you can trust.</strong> Only customers with a confirmed booking can review — every rating is from a real shoot.</p>
-    </div>
-  </section>
-
-  <!-- My bookings -->
-  <section class="section hidden" id="bookingsSection" aria-labelledby="bookingsTitle">
-    <div class="section-head reveal">
-      <div>
-        <p class="section-eyebrow">Your dates</p>
-        <h2 id="bookingsTitle">My Bookings</h2>
-        <p class="section-sub">Nothing is due until your photographer is assigned.</p>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="bookingRefresh" type="button">Refresh</button>
-    </div>
-    <div class="booking-search reveal">
-      <div class="filter-field filter-search">
-        <label class="sr-only" for="bookingSearch">Search by booking ID</label>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" id="bookingSearch" placeholder="Search by Booking ID, e.g. CM-2026-1001" autocomplete="off">
-      </div>
-      <button class="btn btn-soft" id="bookingSearchBtn" type="button">Find booking</button>
-    </div>
-    <div id="bookingsList" aria-live="polite"></div>
-  </section>
-
-  <!-- Admin -->
-  <section class="section hidden" id="adminSection" aria-labelledby="adminTitle">
-    <div class="section-head reveal">
-      <div>
-        <p class="section-eyebrow">Operations</p>
-        <h2 id="adminTitle">Admin dashboard</h2>
-        <p class="section-sub">Assign photographers, confirm bookings, watch revenue.</p>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="adminRefresh" type="button">Refresh</button>
-    </div>
-    <div class="stats" id="adminStats"></div>
-    <div class="admin-charts" id="adminCharts"></div>
-    <h3 class="admin-subhead">Waiting for assignment</h3>
-    <div id="adminWaiting"></div>
-    <h3 class="admin-subhead">All bookings</h3>
-    <div id="adminList"></div>
-
-    <h3 class="admin-subhead">Photographer availability</h3>
-    <p class="section-sub admin-note">Block leave or personal days. Blocked dates show as unavailable
-      and can never be double-booked. A date with an existing booking cannot be blocked —
-      cancel or reschedule that booking first.</p>
-    <div class="blocked-panel">
-      <form class="blocked-form" id="blockedForm" novalidate>
-        <div class="blocked-field blocked-field-grow">
-          <label for="blockedPhotographer">Photographer</label>
-          <select id="blockedPhotographer"></select>
-        </div>
-        <div class="blocked-field">
-          <label for="blockedDate">Date to block</label>
-          <input type="date" id="blockedDate" required>
-        </div>
-        <div class="blocked-field blocked-field-grow">
-          <label for="blockedReason">Reason <span class="muted">(optional)</span></label>
-          <input type="text" id="blockedReason" maxlength="200" autocomplete="off"
-                 placeholder="e.g. Family function, leave">
-        </div>
-        <button type="submit" class="btn btn-primary" id="blockedAdd">Block date</button>
-      </form>
-      <p class="field-hint">Earliest blockable date is tomorrow — same notice rule as bookings.</p>
-      <div id="blockedMsg" aria-live="polite"></div>
-      <div id="blockedList" tabindex="-1" aria-live="polite" aria-label="Blocked dates">
-        <p class="blocked-placeholder">Loading availability…</p>
-      </div>
-    </div>
-
-    <h3 class="admin-subhead">Notification log</h3>
-    <p class="section-sub admin-note">Every booking event that would notify the customer and photographer.</p>
-    <div id="adminNotifications"></div>
-  </section>
-</main>
-
-<footer class="site-footer">
-  <div class="footer-inner">
-    <div class="footer-brand">
-      <a class="brand" href="#top" aria-label="CaptureMoments home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="9" fill="currentColor" opacity=".14"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
-        </span>
-        <span class="brand-word">Capture<em>Moments</em></span>
-      </a>
-      <p>Photographs, thoughtfully found. Sample photographers and reviews are shown for this student project; they do not represent real businesses.</p>
-    </div>
-    <nav class="footer-col" aria-label="Explore">
-      <h3>Explore</h3>
-      <a href="#occasions">Occasions</a>
-      <a href="#photographers">Photographers</a>
-      <a href="#how">How it works</a>
-      <a href="#cities">Cities</a>
-    </nav>
-    <div class="footer-col">
-      <h3>Occasions</h3>
-      <p class="footer-cities">Weddings · Engagements · Birthdays · Haldi · Mehendi · Sangeet · Baby showers · Housewarmings</p>
-      <p class="footer-cities footer-cities-small">Tirupati · Hyderabad · Bengaluru · Chennai · Mumbai · Jaipur · Udaipur · Kochi · Goa</p>
-    </div>
-    <nav class="footer-col" aria-label="Support and legal">
-      <h3>Support</h3>
-      <a href="#how">Help &amp; how booking works</a>
-      <a href="#bookingsSection">Track a booking</a>
-      <a href="#cancellationPolicy">Cancellation policy</a>
-      <a href="#terms">Terms of use</a>
-      <a href="#privacy">Privacy</a>
-    </nav>
-  </div>
-  <div class="footer-legal" id="terms">
-    <p id="cancellationPolicy"><strong>Rescheduling &amp; cancellation.</strong> You can move a waiting or confirmed booking to a new date from My Bookings — for a confirmed booking, please inform your photographer first. You can also cancel there after informing your photographer. No advance is due before assignment, so cancelling before confirmation costs nothing.</p>
-    <p><strong>Terms.</strong> A booking is confirmed only after a photographer is assigned to your date. Package price, hours and delivery window are those shown on the photographer’s profile when you book.</p>
-    <p id="privacy"><strong>Privacy.</strong> Your name, mobile number and booking details are used only to arrange your shoot and notify you about it. We do not sell personal data.</p>
-  </div>
-  <p class="footer-colophon" aria-hidden="true">Capture<em>Moments</em><span class="hero-dot">.</span></p>
-  <div class="footer-base">
-    <p>© <span id="footerYear">2026</span> CaptureMoments · Made in India · Final</p>
-    <p>Hold on to the feeling.</p>
-  </div>
-</footer>
-
-<!-- Compare drawer -->
-<div class="compare-drawer hidden" id="compareDrawer" role="region" aria-label="Photographers selected for comparison">
-  <div class="compare-drawer-inner">
-    <div class="compare-thumbs" id="compareThumbs"></div>
-    <p class="compare-drawer-text" id="compareDrawerText"></p>
-    <div class="compare-drawer-actions">
-      <button class="btn btn-ghost btn-sm" id="compareClear" type="button">Clear</button>
-      <button class="btn btn-primary btn-sm" id="compareOpen" type="button">Compare now</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modals (content rendered by app.js) -->
-<div class="modal-backdrop hidden" id="profileBackdrop">
-  <div class="modal modal-profile" id="profileModal" role="dialog" aria-modal="true" aria-label="Photographer profile"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="compareBackdrop">
-  <div class="modal modal-compare" id="compareModal" role="dialog" aria-modal="true" aria-label="Compare photographers"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="authBackdrop">
-  <div class="modal modal-small" id="authModal" role="dialog" aria-modal="true" aria-label="Sign in or create account"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="invoiceBackdrop">
-  <div class="modal modal-invoice" id="invoiceModal" role="dialog" aria-modal="true" aria-label="Booking receipt"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="cancelBackdrop">
-  <div class="modal modal-small" id="cancelModal" role="dialog" aria-modal="true" aria-label="Cancel booking"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="rescheduleBackdrop">
-  <div class="modal modal-small" id="rescheduleModal" role="dialog" aria-modal="true" aria-label="Reschedule booking"></div>
-</div>
-
-<div class="modal-backdrop hidden" id="passwordBackdrop">
-  <div class="modal modal-small" id="passwordModal" role="dialog" aria-modal="true" aria-label="Change password"></div>
-</div>
-
-<div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
-  <button class="icon-btn lightbox-close" id="lightboxClose" type="button" aria-label="Close photo viewer">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-  </button>
-  <button class="icon-btn lightbox-nav lightbox-prev" id="lightboxPrev" type="button" aria-label="Previous photo">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5"/></svg>
-  </button>
-  <figure class="lightbox-figure">
-    <img id="lightboxImg" alt="" decoding="async">
-    <figcaption id="lightboxCap"></figcaption>
-  </figure>
-  <button class="icon-btn lightbox-nav lightbox-next" id="lightboxNext" type="button" aria-label="Next photo">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6 6.5-6 6.5"/></svg>
-  </button>
-  <p class="lightbox-count" id="lightboxCount" aria-live="polite"></p>
-</div>
-
-<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
-
-<script src="/js/app.js" defer></script>
+  <dialog class="modal glass" id="modal" aria-labelledby="modal-title"><div class="modal-inner" id="modal-content"></div><button class="icon-button modal-close" id="modal-close" aria-label="Close dialog">×</button></dialog>
+  <div class="compare-tray glass" id="compare-tray" hidden><div id="compare-content"></div><button class="pill-button" id="compare-open">Compare</button><button class="icon-button" id="compare-clear" aria-label="Clear comparison">×</button></div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

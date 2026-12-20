@@ -1,34 +1,7 @@
-# Secrets — never commit
 .env
-.env.*
-!.env.example
-jwt-secret
-jwt-secret.*
-.jwt-secret
-*jwt-secret*
-*.pem
-*.key
-
-# Dependencies (this project has none, but keep the rule)
+data/.runtime-secret
+data/database.json
+data/database.json.*.tmp
 node_modules/
-
-# Local database and runtime data — contains user accounts (scrypt
-# password hashes), bookings and notifications. The server recreates
-# data/ and data/db.json on first boot, so nothing here is needed in git.
-data/
-*.corrupt-*
-# Atomic-save temp files (db.json.<pid>.tmp) if a crash strands one
-*.tmp
-
-# Logs
 *.log
-logs/
-
-# OS / editor noise
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Local env tooling
-.envrc
