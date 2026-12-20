@@ -14,6 +14,9 @@ export function showModal(markup, title = 'CaptureMoments') {
   ist.setUTCDate(ist.getUTCDate() + 1);
   const minimumDate = ist.toISOString().slice(0, 10);
   content.querySelectorAll('input[type="date"]').forEach((input) => input.setAttribute('min', minimumDate));
+  content.querySelectorAll('img[data-fallback]').forEach((img) => {
+    if (img.complete) img.classList.add(img.naturalWidth > 0 ? 'is-loaded' : 'is-missing');
+  });
   modal.setAttribute('aria-label', title);
   if (!modal.open) modal.showModal();
   heading?.focus({ preventScroll: true });

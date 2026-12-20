@@ -49,6 +49,8 @@ async function hydrate() {
   refreshReveals();
   syncAccountButton();
   if (state.user) await loadBookings();
+  const initialProfile = location.hash.match(/^#\/profile\/([^/]+)$/);
+  if (initialProfile && !modal.open) openProfile(decodeURIComponent(initialProfile[1]));
 }
 
 function syncAccountButton() {
@@ -119,7 +121,7 @@ async function openAdmin() {
   const [stats, bookings, notices, blocked] = await Promise.all([get('/api/admin/stats'), get('/api/admin/bookings'), get('/api/admin/notifications'), get('/api/admin/blocked-dates')]);
   const rows = bookings.bookings.map((booking) => {
     const customer = booking.customerId;
-    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status)} · ${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)}</p><p>Customer ${escapeHTML(customer)} · ${booking.days} day(s) · ${money(booking.pricing.total)}</p>${booking.status === 'WAITING_LIST' ? `<label class="form-field">Assign photographer<select data-assign-select="${escapeHTML(booking.id)}">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><button class="outline-button" data-action="admin-assign" data-id="${escapeHTML(booking.id)}" type="button">Assign and confirm</button>` : ''}${booking.status === 'CONFIRMED' ? `<p>Advance deadline ${escapeHTML(booking.advanceDueBy || '')} · ${booking.advanceReceived ? 'Received (simulated)' : 'Not yet recorded'}</p><button class="outline-button" data-action="admin-advance" data-id="${escapeHTML(booking.id)}" type="button">Mark advance received</button> <button class="outline-button" data-action="admin-complete" data-id="${escapeHTML(booking.id)}" type="button">Mark completed</button>` : ''}</article>`;
+    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status)} · ${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)}</p><p>Customer ${escapeHTML(customer)} · ${booking.days} day(s) · ${money(booking.pricing.total)}</p>${booking.status === 'WAITING_LIST' ? `<label class="form-field">Assign photographer<select data-assign-select="${escapeHTML(booking.id)}">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><button class="outline-button" data-action="admin-assign" data-id="${escapeHTML(booking.id)}" type="button">Assign and confirm</button>` : ''}${booking.status === 'CONFIRMED' ? `<p>Advance deadline ${escapeHTML(booking.advanceDueBy || '')} · ${booking.advanceReceived ? 'Received (simulated)' : 'Not yet recorded'}</p>${booking.advanceReceived ? '' : `<button class="outline-button" data-action="admin-advance" data-id="${escapeHTML(booking.id)}" type="button">Mark advance received</button> `}<button class="outline-button" data-action="admin-complete" data-id="${escapeHTML(booking.id)}" type="button">Mark completed</button>` : ''}</article>`;
   }).join('');
   const blockedRows = blocked.blockedDates.map((item) => `<p>${escapeHTML(state.photographers.find((photo) => photo.id === item.photographerId)?.name || item.photographerId)} · ${escapeHTML(item.date)} ${escapeHTML(item.reason)} <button class="quiet-button" type="button" data-action="unblock-date" data-photographer="${escapeHTML(item.photographerId)}" data-date="${escapeHTML(item.date)}">Remove block</button></p>`).join('');
   showModal(`<p class="eyebrow">Admin panel · sample data · CaptureMoments v${version}</p><h2>Booking desk.</h2><button class="outline-button" type="button" data-action="logout">Sign out</button><div class="city-list">${Object.entries(stats.stats).map(([key, value]) => `<div class="city-row"><span>${escapeHTML(key)}</span><strong>${value}</strong></div>`).join('')}</div><section class="modal-section"><p class="eyebrow">Waiting list and active bookings</p>${rows || '<p>No booking requests yet.</p>'}</section><section class="modal-section"><p class="eyebrow">Block a photographer date</p><form id="block-date-form" class="booking-form"><label class="form-field">Photographer<select name="photographerId">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><label class="form-field">Date<input type="date" name="date" required min="${tomorrowString()}"></label><label class="form-field full">Reason<input name="reason" maxlength="200"></label><button class="pill-button full" type="submit">Block date</button></form>${blockedRows || '<p>No blocked dates.</p>'}</section><section class="modal-section"><p class="eyebrow">Notification log</p>${notices.notifications.map((item) => `<p>${escapeHTML(item.event)} · ${escapeHTML(item.timestamp)} · ${escapeHTML(item.payload.bookingId)}</p>`).join('') || '<p>No notifications yet.</p>'}</section>`, 'Admin dashboard');
@@ -229,11 +231,18 @@ document.addEventListener('click', async (event) => {
     }
     if (action === 'invoice') await showInvoice(id);
     if (action === 'cancel-booking') {
-      const informed = button.dataset.status !== 'CONFIRMED' || window.confirm('Have you informed the photographer? Confirm to complete cancellation.');
-      if (!informed) return;
-      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: informed });
+      if (button.dataset.status === 'CONFIRMED') {
+        showModal(`<p class="eyebrow">Cancel booking · ${escapeHTML(id)}</p><h2>Confirm cancellation.</h2><p>Have you informed the photographer about cancelling this confirmed booking?</p><div class="card-bottom"><button class="pill-button" type="button" data-action="confirm-cancel" data-id="${escapeHTML(id)}">Yes, I informed them</button><button class="outline-button" type="button" data-action="back-to-bookings">Keep booking</button></div>`, 'Cancel booking');
+        return;
+      }
+      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: false });
       await loadBookings(); renderBookings(); toast('Booking cancelled.');
     }
+    if (action === 'confirm-cancel') {
+      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: true });
+      await loadBookings(); openBookings(); toast('Booking cancelled.');
+    }
+    if (action === 'back-to-bookings') openBookings();
     if (action === 'reschedule') {
       const booking = state.bookings.find((item) => item.id === id);
       showModal(`<p class="eyebrow">Reschedule · ${escapeHTML(id)}</p><h2>Choose new dates.</h2><form id="reschedule-form" class="booking-form"><input type="hidden" name="id" value="${escapeHTML(id)}"><label class="form-field">New event date<input name="eventDate" type="date" value="${escapeHTML(booking.eventDate)}" min="${tomorrowString()}" required></label><label class="form-field">Days<select name="days">${[1,2,3,4,5,6,7].map((days) => `<option value="${days}" ${days === booking.days ? 'selected' : ''}>${days} days</option>`).join('')}</select></label>${booking.status === 'CONFIRMED' ? '<label class="form-field full"><span>If the assigned photographer is busy</span><select name="returnToWaitingList"><option value="false">Keep booking and show the conflict</option><option value="true">I agree to return to the waiting list</option></select></label>' : ''}<button class="pill-button full" type="submit">Save new date</button></form>`, 'Reschedule booking');
@@ -341,9 +350,11 @@ document.addEventListener('load', (event) => {
   if (event.target instanceof HTMLImageElement && event.target.hasAttribute('data-fallback')) event.target.classList.add('is-loaded');
 }, true);
 const heroCover = document.querySelector('#hero-cover');
-heroCover.addEventListener('load', () => heroCover.classList.add('is-loaded'), { once: true });
-heroCover.addEventListener('error', () => heroCover.classList.add('is-missing'), { once: true });
-if (heroCover.complete && !heroCover.naturalWidth) heroCover.classList.add('is-missing');
+if (heroCover) {
+  heroCover.addEventListener('load', () => heroCover.classList.add('is-loaded'), { once: true });
+  heroCover.addEventListener('error', () => heroCover.classList.add('is-missing'), { once: true });
+  if (heroCover.complete) heroCover.classList.add(heroCover.naturalWidth > 0 ? 'is-loaded' : 'is-missing');
+}
 
 document.addEventListener('keydown', (event) => {
   if (!modal.open) return;
@@ -360,6 +371,7 @@ window.addEventListener('hashchange', () => {
 });
 
 document.documentElement.dataset.theme = localStorage.getItem('cm-theme') || 'light';
+document.querySelector('#search-date')?.setAttribute('min', tomorrowString());
 initMotion();
 updateCompareTray();
 hydrate().catch((error) => {

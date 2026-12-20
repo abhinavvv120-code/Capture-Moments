@@ -47,7 +47,7 @@ const config = Object.freeze({
   dataDir: DATA_DIR,
   publicDir: PUBLIC_DIR,
   dbFile: DB_FILE,
-  host: process.env.HOST || '127.0.0.1',
+  host: process.env.HOST || '0.0.0.0',
   port: Number(process.env.PORT || 3000),
   jwtSecret: loadJwtSecret(),
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),

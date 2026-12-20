@@ -64,23 +64,23 @@ async function dispatch(request, response, url) {
   if (method === 'POST' && pathname === '/api/auth/register') {
     const body = await security.readJson(request); security.exactFields(body, ['name', 'email', 'password']);
     const result = await auth.register(body);
-    send(response, 201, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token) }); return true;
+    send(response, 201, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, undefined, request) }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/login') {
     const body = await security.readJson(request); security.exactFields(body, ['email', 'password']);
     const result = await auth.login(body);
-    send(response, 200, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token) }); return true;
+    send(response, 200, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, undefined, request) }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/logout') {
     await auth.logout(session);
-    send(response, 200, { loggedOut: true }, { 'Set-Cookie': security.sessionCookie('', 0) }); return true;
+    send(response, 200, { loggedOut: true }, { 'Set-Cookie': security.sessionCookie('', 0, request) }); return true;
   }
   if (method === 'GET' && pathname === '/api/auth/me') {
     send(response, 200, { user: session ? auth.publicUser(session.user) : null }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/change-password') {
     requireSession(session); const body = await security.readJson(request); security.exactFields(body, ['currentPassword', 'newPassword']);
-    await auth.changePassword(session, body); send(response, 200, { changed: true }, { 'Set-Cookie': security.sessionCookie('', 0) }); return true;
+    await auth.changePassword(session, body); send(response, 200, { changed: true }, { 'Set-Cookie': security.sessionCookie('', 0, request) }); return true;
   }
   if (method === 'GET' && pathname === '/api/photographers') {
     const database = await db.read(); send(response, 200, { photographers: searchPhotographers(database, url) }); return true;

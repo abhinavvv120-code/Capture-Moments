@@ -49,8 +49,10 @@ function parseCookies(header = '') {
   return result;
 }
 
-function sessionCookie(token, maxAge = 7200) {
-  return `cm_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${config.secureCookies ? '; Secure' : ''}`;
+function sessionCookie(token, maxAge = 7200, request = null) {
+  const isHttps = config.secureCookies || request?.headers?.['x-forwarded-proto'] === 'https';
+  const sameSite = isHttps ? 'SameSite=None; Secure' : 'SameSite=Strict';
+  return `cm_session=${encodeURIComponent(token)}; HttpOnly; ${sameSite}; Path=/; Max-Age=${maxAge}`;
 }
 
 async function authenticate(request) {
@@ -92,11 +94,10 @@ async function checkPassword(password, salt, expectedHash) {
 }
 
 function securityHeaders(response) {
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://aistudio.google.com https://*.aistudio.google.com https://*.google.com https://*.run.app; form-action 'self'");
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.setHeader('X-Frame-Options', 'DENY');
 }
 
 function safeObject(value, depth = 0) {

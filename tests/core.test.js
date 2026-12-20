@@ -215,9 +215,9 @@ test('input validation, fuzz, rate limits, headers, path rules and template esca
   const headers = new Map();
   security.securityHeaders({ setHeader: (name, value) => headers.set(name, value) });
   assert.match(headers.get('Content-Security-Policy'), /default-src 'self'/);
-  assert.match(headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+  assert.match(headers.get('Content-Security-Policy'), /frame-ancestors 'self' https:\/\/aistudio\.google\.com/);
   assert.equal(headers.get('X-Content-Type-Options'), 'nosniff');
-  assert.equal(headers.get('X-Frame-Options'), 'DENY');
+  assert.equal(headers.get('X-Frame-Options'), undefined);
   const request = { headers: {}, socket: { remoteAddress: 'test-auth-limit' } };
   for (let index = 0; index < 10; index += 1) assert.equal(security.rateLimit(request, true).allowed, true);
   assert.equal(security.rateLimit(request, true).allowed, false);

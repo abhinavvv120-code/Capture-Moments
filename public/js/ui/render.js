@@ -68,8 +68,13 @@ export function renderPhotographers() {
         <div class="card-bottom"><p class="card-price">${money(item.fromPrice)}<small> / day · Basic 4 hrs</small></p><button class="outline-button" type="button" data-action="profile" data-id="${item.id}">View profile</button></div></div>
     </article>`;
   }).join(''));
-  document.querySelectorAll('.card-cover').forEach((image) => image.addEventListener('error', () => image.classList.add('is-missing'), { once: true }));
-  document.querySelectorAll('.card-cover').forEach((image) => image.addEventListener('load', () => image.classList.add('is-loaded'), { once: true }));
+  document.querySelectorAll('.card-cover').forEach((image) => {
+    if (image.complete) image.classList.add(image.naturalWidth > 0 ? 'is-loaded' : 'is-missing');
+    else {
+      image.addEventListener('error', () => image.classList.add('is-missing'), { once: true });
+      image.addEventListener('load', () => image.classList.add('is-loaded'), { once: true });
+    }
+  });
 }
 
 export function renderRecent() {

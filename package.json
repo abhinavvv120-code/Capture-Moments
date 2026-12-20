@@ -1,6 +1,10 @@
 {
+  "name": "capturemoments",
   "version": "1.0.0",
   "scripts": {
+    "dev": "node server/server.js",
+    "build": "node --check server/server.js server/router.js server/config.js server/security.js server/bookings.js server/auth.js server/db.js server/static.js",
+    "lint": "node --check server/*.js data/seed.js public/js/*.js public/js/ui/*.js",
     "start": "node server/server.js",
     "test": "node --test tests/*.test.js",
     "sizes": "node tools/sizes.js",
