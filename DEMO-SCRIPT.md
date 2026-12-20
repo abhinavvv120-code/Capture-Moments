@@ -14,15 +14,18 @@ finish, without stopping.
 
 ## Before the demo (tonight, 10 minutes)
 
-1. Unzip the V4 folder on your Desktop. Double-click **`start.bat`**.
+1. Unzip the **V4.1** folder on your Desktop. Double-click **`start.bat`**.
    Browser opens **http://localhost:3000**. ✔
 2. **Register YOUR account first** (Account → Register). First account =
-   **Admin**. Use your own email + a password only you know.
+   **Admin**. Use your own email + a password only you know
+   (**8+ characters** — shorter/common passwords are rejected).
 3. Sign out. Register a second **demo customer** account (e.g. your name
    + "customer") — you will book as the customer and assign as admin.
    Write both passwords in your notebook, not in chat/screenshots.
 4. Do one full practice booking (below) so tomorrow is muscle memory.
-5. Charge the laptop, keep the charger in your bag. Close extra tabs.
+   Keep it to **1–2 days**: bookings are capped at 7 days by the server.
+5. Run `npm test` once in the folder — it should pass all assertions.
+6. Charge the laptop, keep the charger in your bag. Close extra tabs.
    Keep this file open in a tab or printed.
 
 ⚠️ If you reset the app (delete `data/db.json`), you must register the
@@ -51,7 +54,7 @@ set **Event = Wedding** → sort **Highest rated**.
 **Say:** *"Customers can filter by city, event and budget, and sort by
 rating or price."*
 
-**Click:** **Compare** on two photographers → **Compare now**.
+**Click:** **Compare** on two photographers (up to 3) → **Compare now**.
 **Say:** *"They can compare two photographers side by side before
 deciding."* Close the compare view.
 
@@ -120,8 +123,14 @@ project.
 | Forgot admin password | Stop server → rename `data/db.json` to `db-backup.json` → start again → register admin first, then customer. ⚠️ Old bookings are in the backup file |
 | Photos don't load (no internet) | Say: *"Photos come from the internet; on AWS they will be in S3 with CloudFront."* Continue — booking flow still works |
 | Page looks old/stale | Hard refresh: `Ctrl+Shift+R` |
+| Names look unfamiliar + "Demo mode" toast | The frontend could not reach the backend and is showing sample fallback data — do **not** demo that as the real catalogue. Restart `start.bat` from the V4.1 folder (see `TROUBLESHOOTING.md` §1/§7) |
 | Everything fails | Open `README.md` + `db/schema.sql`, explain architecture from `VIVA-QA.md`. A clear explanation still earns marks |
 
 **Golden rule:** never say "it was working at home" and stop. Say what
 the problem is, apply the fix above, keep talking about the design while
-it loads.
+it loads. Full fixes: **`TROUBLESHOOTING.md`**.
+
+**Do not promise on stage:** marking a booking "completed", rescheduling,
+blocked/leave dates and change-password exist in the **API** but have no
+UI buttons yet — mention them as backend features only if asked. The
+invoice/receipt view in My Bookings *is* in the UI and is safe to show.

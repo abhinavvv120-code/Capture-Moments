@@ -22,17 +22,35 @@ the region name at the top-right of the AWS console before every step.
 - [ ] Notebook ready: you will write down resource names/IDs (never
       passwords) so cleanup is easy later.
 
-## Step 1 — Billing Alarm + Budget FIRST (cost guardrails)
+## Step 1 — Verify the account type, then Billing Alarm + Budget FIRST
 
-Do this before creating any server. This is your safety net.
+**First, record what account the college actually gave you.** AWS changed
+Free Tier for new accounts on **15 July 2025**: new accounts get **$100
+credit at sign-up + up to $100 more** for activities, and choose a
+**Free plan** (6 months or until credits run out) or a Paid plan — they
+do **not** get the legacy 12-month "750 free hours" EC2/RDS allowances.
+Older accounts may still be on legacy Free Tier. In the Billing console,
+write in your notebook: Free vs Paid plan, credit balance and expiry,
+whether the account is college-managed/in an Organization, and the
+trainer-required region. If a guide or instruction assumes legacy free
+tier, check it against the console before following it — that mismatch
+is how credits get burned.
+
+Then create the guardrails, before any server. This is your safety net.
+Note: Budgets and billing alarms **alert**; they do not stop resources,
+and billing data is delayed — early warning is the protection.
 
 1. Console → **Billing and Cost Management** → **Budgets** → Create
    budget → **Zero spend budget** (alerts at the first ₹/$ of spend) or a
    small monthly budget (e.g. $5). Add **your email** for alerts.
 2. **CloudWatch → Alarms → Create alarm** → Billing → EstimatedCharges →
    threshold small (e.g. $5) → notify your email (SNS topic). Confirm the
-   email subscription link AWS sends you.
-3. Check **Free Tier** page in Billing so you know your remaining limits.
+   email subscription link AWS sends you. Billing metrics live in
+   **us-east-1** even though your resources run in ap-south-1 — create
+   the billing alarm there, and enable billing alerts in Billing
+   preferences first or it cannot fire.
+3. Check the **Free Tier / credits** page in Billing so you know your
+   remaining credits and expiry dates.
 
 ✔ Verify: budget shows in the list; confirmation email received.
 
@@ -49,9 +67,11 @@ Do this before creating any server. This is your safety net.
 
 ## Step 3 — RDS MySQL (database)
 
-1. Console → **RDS → Create database** → MySQL 8.0 → **Free tier**
-   template → instance class **db.t3.micro** → storage 20 GB (free-tier
-   size) → **Single-AZ** (Multi-AZ costs extra).
+1. Console → **RDS → Create database** → MySQL 8.0 → smallest eligible
+   instance class the console offers for your plan/credits (for example
+   **db.t3.micro** — verify eligibility in the console, do not assume
+   legacy free-tier hours) → storage 20 GB → **Single-AZ** (Multi-AZ
+   costs extra).
 2. DB identifier: `capturemoments-db`. Master username/password: create a
    strong password, save it in your password manager/notebook offline —
    never in chat/git.
@@ -79,8 +99,9 @@ a secret, password is).
 ## Step 5 — EC2 (backend API)
 
 1. Console → **EC2 → Launch instance** → Amazon Linux 2023 (or Ubuntu) →
-   **t3.micro** (free tier; t2.micro in some accounts) → key pair: create
-   and download the `.pem` once, keep it private on your laptop.
+   smallest eligible size for your plan/credits (for example **t3.micro**
+   — verify in the console) → key pair: create and download the `.pem`
+   once, keep it private on your laptop.
 2. Security group `capturemoments-ec2-sg`: **80/443 from anywhere**,
    **22 (SSH) from My IP only**. Never open 22 or 3306 to the world.
 3. Attach IAM role `capturemoments-ec2-role` (Step 2).
@@ -155,28 +176,32 @@ and marks are recorded, delete in this order:
 
 ✔ Verify: Billing → Bills shows no running EC2/RDS charges the next day.
 
-## Free-tier guardrails (every time you open the console)
+## Free-plan / credit guardrails (every time you open the console)
 
 - Region = **ap-south-1 (Mumbai)**. Resources in another region still bill.
-- Instance sizes: **t3.micro EC2 / db.t3.micro RDS only**. Bigger = paid.
+- Instance sizes: **smallest eligible EC2 / RDS only** (e.g. t3.micro /
+  db.t3.micro where eligible). Bigger = credits burned faster.
+- Know your **credit balance and expiry**; on a Free plan the account
+  can close when credits end — export anything you need before then.
 - One EC2 + one RDS. Delete test duplicates immediately.
 - No NAT Gateway, no load balancer left running, no Elastic IP unused —
   these quietly cost money. (Add ALB/Auto Scaling only when scaling is
   the lesson, then delete.)
-- Check **Billing → Free Tier** weekly during the project.
+- Check **Billing → credits/Free Tier** weekly during the project.
 
 ## Troubleshooting
 
 | Problem | Likely cause → fix |
 |---|---|
 | Local: "Port 3000 is busy" | Old server still running → close old `start.bat` window / `Ctrl+C`, restart. Or `set PORT=3001` → `node server.js` → localhost:3001 |
-| Local: page shows old version | Old server from another folder → stop it, start from the V4 folder; hard-refresh `Ctrl+Shift+R` |
+| Local: page shows old version | Old server from another folder → stop it, start from the V4.1 folder; hard-refresh `Ctrl+Shift+R` |
 | `git pull` conflict | You edited the same file in two places → `git status` to see files; keep the newer correct version; never resolve by committing `data/` or `.env`. Ask before force-pushing — **never force-push `main`** |
 | EC2 site not loading | Security group missing 80/443, or Nginx/PM2 down → check SG, `pm2 status`, Nginx logs |
 | API can't reach RDS | RDS SG must allow 3306 **from EC2 SG**; check `DB_HOST` endpoint and region |
 | CloudFront shows old frontend | Cache → create invalidation `/*` after upload |
 | No notification email | SNS subscription not confirmed (check inbox/spam), or Lambda error → CloudWatch Logs for the function |
 | Unexpected bill | Billing → Cost Explorer by service → delete the running resource (Step 9 order); budget alarm should have warned you |
+| Local problems (port, password, secret, Git pull, offline photos, corrupt db) | See **`TROUBLESHOOTING.md`** in this folder |
 
 ## Final checklist before calling it "live on AWS"
 

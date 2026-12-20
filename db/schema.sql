@@ -50,8 +50,14 @@ CREATE TABLE IF NOT EXISTS users (
   email         VARCHAR(254) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,                      -- scrypt salt:hash
   role          ENUM('ADMIN', 'CUSTOMER') NOT NULL DEFAULT 'CUSTOMER',
+  token_version INT          NOT NULL DEFAULT 0,            -- bumped on password
+                                                            -- change; revokes
+                                                            -- older tokens
   created_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  CONSTRAINT chk_users_name CHECK (CHAR_LENGTH(name) BETWEEN 2 AND 80),
+  CONSTRAINT chk_users_email CHECK (email LIKE '%_@_%._%' AND email = LOWER(email)),
+  CONSTRAINT chk_users_token_version CHECK (token_version >= 0)
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
@@ -85,7 +91,12 @@ CREATE TABLE IF NOT EXISTS photographers (
                                     ON UPDATE CURRENT_TIMESTAMP(3),
   KEY idx_photographers_city (city),
   KEY idx_photographers_rating (rating),
-  KEY idx_photographers_price (base_price)
+  KEY idx_photographers_price (base_price),
+  CONSTRAINT chk_photographers_price CHECK (base_price > 0),
+  CONSTRAINT chk_photographers_rating CHECK (rating BETWEEN 0 AND 5),
+  CONSTRAINT chk_photographers_counts CHECK (
+    reviews_count >= 0 AND events_shot >= 0 AND weddings_shot >= 0
+    AND years_experience BETWEEN 0 AND 60)
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
@@ -103,6 +114,9 @@ CREATE TABLE IF NOT EXISTS packages (
   features       JSON         NOT NULL,                     -- ["4 hours...", ...]
   is_popular     BOOLEAN      NOT NULL DEFAULT FALSE,
   UNIQUE KEY uq_packages_photographer_tier (photographer_id, tier),
+  CONSTRAINT chk_packages_positive CHECK (
+    price_per_day > 0 AND hours BETWEEN 1 AND 24
+    AND edited_photos >= 0 AND delivery_days >= 0 AND photographers >= 1),
   CONSTRAINT fk_packages_photographer
     FOREIGN KEY (photographer_id) REFERENCES photographers (id)
     ON DELETE CASCADE
@@ -143,6 +157,29 @@ CREATE TABLE IF NOT EXISTS photographer_booked_dates (
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
+-- photographer_blocked_dates — admin-set unavailable dates (leave,
+-- illness). Distinct from photographer_booked_dates (seed calendar)
+-- because these are runtime data with an author and a reason; the API
+-- merges both into the public bookedDates. Blocking a date that holds
+-- a live booking is rejected in the API (409); the check below only
+-- guards shape, the cross-table rule lives in the transaction.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS photographer_blocked_dates (
+  photographer_id VARCHAR(20)  NOT NULL,
+  blocked_date    DATE         NOT NULL,
+  reason          VARCHAR(200) NULL,
+  created_by      VARCHAR(40)  NULL,                        -- admin user id
+  created_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (photographer_id, blocked_date),
+  CONSTRAINT fk_blocked_dates_photographer
+    FOREIGN KEY (photographer_id) REFERENCES photographers (id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_blocked_dates_creator
+    FOREIGN KEY (created_by) REFERENCES users (id)
+    ON DELETE SET NULL
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
 -- bookings — the heart of the system.
 -- Lifecycle: WAITING_LIST -> CONFIRMED -> COMPLETED, or -> CANCELLED
 -- (only after the photographer has been informed).
@@ -173,6 +210,7 @@ CREATE TABLE IF NOT EXISTS bookings (
                          NOT NULL DEFAULT 'WAITING_LIST',
   photographer_informed  BOOLEAN      NOT NULL DEFAULT FALSE,
   cancel_reason          VARCHAR(300) NULL,
+  reschedule_count       INT          NOT NULL DEFAULT 0,
   created_at             DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at             DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
                                       ON UPDATE CURRENT_TIMESTAMP(3),
@@ -198,7 +236,12 @@ CREATE TABLE IF NOT EXISTS bookings (
   ),
   CONSTRAINT chk_bookings_cancel_informed CHECK (
     status <> 'CANCELLED' OR photographer_informed = TRUE
-  )
+  ),
+  CONSTRAINT chk_bookings_reschedules CHECK (reschedule_count >= 0),
+  CONSTRAINT chk_bookings_mobile CHECK (mobile REGEXP '^[6-9][0-9]{9}$'),
+  CONSTRAINT chk_bookings_prices_positive CHECK (
+    package_price_per_day > 0 AND total_price > 0
+    AND advance_amount >= 0 AND balance_amount >= 0)
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
@@ -254,7 +297,8 @@ CREATE TABLE IF NOT EXISTS reviews (
 CREATE TABLE IF NOT EXISTS notifications (
   id         VARCHAR(60)  NOT NULL PRIMARY KEY,
   type       ENUM('BOOKING_CREATED', 'BOOKING_CONFIRMED',
-                  'BOOKING_COMPLETED', 'BOOKING_CANCELLED') NOT NULL,
+                  'BOOKING_COMPLETED', 'BOOKING_CANCELLED',
+                  'BOOKING_RESCHEDULED') NOT NULL,
   message    VARCHAR(600) NOT NULL,
   channel    VARCHAR(40)  NOT NULL DEFAULT 'SNS',
   booking_id VARCHAR(20)  NULL,
@@ -301,4 +345,18 @@ ON DUPLICATE KEY UPDATE name = name;
 -- No DDL, no GRANT OPTION, no access to other databases: if the EC2 box
 -- is compromised, the attacker still cannot drop tables or read mysql.*.
 -- Restrict the RDS security group to the EC2 security group on 3306 only.
+-- Further hardening for the AWS phase:
+--   * Enable RDS storage encryption (KMS) + automated backups / PITR;
+--     snapshots inherit the same least-privilege rule.
+--   * Require TLS for app connections (rds.force_ssl=1 in the parameter
+--     group) so credentials/hashes never cross the VPC in clear text.
+--   * Rotate the app password via Secrets Manager rotation; the app
+--     reads it at boot, never from a committed .env.
+--   * The catalogue tables (photographers/packages/portfolio) are
+--     read-only at runtime: a second DB user with SELECT-only on those
+--     tables is an easy extra boundary if the API is ever split.
+--   * Booking creation / assignment / reschedule run in one transaction
+--     with SELECT ... FOR UPDATE on the photographer row (see
+--     photographer_booked_dates note) — the RDS equivalent of the JSON
+--     store's single-process synchronous check-and-insert.
 -- ----------------------------------------------------------------------------

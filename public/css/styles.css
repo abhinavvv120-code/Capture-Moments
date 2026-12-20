@@ -1460,3 +1460,309 @@ input:-webkit-autofill{
   .modal-profile{max-width:1240px}
   .profile-layout{grid-template-columns:minmax(0,1fr) 400px}
 }
+
+/* ── 24. Deep R&D pass (phase 2): contrast, touch, hierarchy, invoice ──
+   Audits behind this section (ratios computed, WCAG 2.2 AA = 4.5:1 text,
+   3:1 non-text UI boundaries):
+   • Light gold star #E8A13A was 2.05:1 on --bg / 2.19:1 on --surface.
+     Stars sit beside a numeric rating, but a rating glyph should still
+     be legible → deep amber #9A5B00 (5.08:1 / 5.43:1). Dark mode keeps
+     #E8A13A (8.53:1 on dark --bg).
+   • Dark-mode danger button put white text on salmon #FF8A7A = 2.29:1.
+     Danger surfaces now take a per-theme ink (dark ink on salmon =
+     7.87:1; white on light danger stays 6.57:1).
+   • Hairline --line-strong (1.5:1) is fine for card edges but too faint
+     to identify a form control → controls get --control-line
+     (light #8A7D6B = 4.02:1 on white, 3.79:1 on --surface-2;
+      dark  #7C7264 = 3.55:1 / 3.34:1). Card/section hairlines stay soft.
+   • Everything else already passed: ink 16.4/16.5, ink-2 9.6/12.1,
+     muted 5.6/6.8, faint 6.6/7.3, accent 7.1/9.5, accent on
+     accent-soft 6.5/6.7, warning 5.4/9.1, danger 5.8/6.7 (light/dark).
+   Touch: interactive targets raised to ≥44px (Apple HIG); where a 44px
+   visual would look clumsy (filter-pill ×, toast ×) the hit area is
+   expanded with an invisible ::after instead. */
+
+:root{
+  --gold-star:#9A5B00;
+  --danger-ink:#FFFFFF;
+  --control-line:#8A7D6B;
+}
+[data-theme="dark"]{
+  --gold-star:#E8A13A;
+  --danger-ink:#2A0E0A;
+  --control-line:#7C7264;
+}
+.btn-danger{color:var(--danger-ink)}
+.toast.error .toast-icon{color:var(--danger-ink)}
+.card-compare .compare-box{border-color:#78716C}
+.card-compare[aria-pressed="true"] .compare-box{border-color:var(--accent-ink)}
+
+/* Control boundaries you can actually see (3:1+), hairlines stay soft. */
+.btn-ghost,.chip,.fav-toggle,.user-chip,
+.filter-field select,.filter-search input,.filter-budget,
+.form-stack input,.form-stack select,.form-stack textarea,
+.input,select.input,textarea.input,
+.stepper,.check-row,.assign-row select,
+.cal-nav button,.profile-head .icon-btn,.profile-head .card-fav{
+  border-color:var(--control-line);
+}
+.stepper button{border-color:var(--line-strong)}
+
+/* ── Touch targets ≥44px ─────────────────────────────────────────────── */
+.icon-btn{width:44px;height:44px}
+.card-fav{width:44px;height:44px}
+.btn-sm{min-height:44px;padding:11px 18px}
+.chip{min-height:44px;padding:10px 16px}
+.main-nav a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px}
+.fav-toggle{min-height:48px}
+.filter-field select,.filter-search input{min-height:48px}
+.hs-field{min-height:56px}
+.auth-tab{min-height:48px}
+.cal-nav button{width:44px;height:44px}
+.cal-day{min-height:44px}
+.stepper button{width:44px;height:44px}
+.star-row button{min-width:48px;min-height:48px;padding:6px}
+.user-menu a,.user-menu button{display:flex;align-items:center;min-height:44px}
+.footer-col a{display:flex;align-items:center;min-height:44px;padding:6px 0}
+.compare-remove{display:inline-flex;align-items:center;min-height:44px;padding:6px 4px;margin-top:0}
+.auth-switch-note button{display:inline-flex;align-items:center;min-height:44px;padding:6px 4px}
+.suggestion{min-height:52px}
+.pill{min-height:40px}
+.pill button{width:28px;height:28px;position:relative}
+.pill button::after{content:"";position:absolute;inset:-8px} /* 44px hit area */
+.toast-close{width:32px;height:32px;position:relative}
+.toast-close::after{content:"";position:absolute;inset:-6px} /* 44px hit area */
+input[type="checkbox"]{min-width:20px;min-height:20px}
+
+/* ── Hierarchy & density refinements ─────────────────────────────────── */
+/* 9 cities = a clean 3×3, not auto-fill's 5+4 with an empty slot. */
+.city-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Profile blocks: gap + rule padding previously stacked to ~80px. */
+.profile-main{gap:var(--s-6)}
+.profile-block + .profile-block{padding-top:var(--s-6)}
+/* Result count aligns with the (now 44px) Clear button. */
+.result-count{padding-bottom:0}
+/* Active pills shouldn't double the gap before the grid. */
+.active-pills:not(.hidden) + .grid{margin-top:18px}
+/* Long unbroken strings (emails, venues) never blow out a card. */
+.booking-item-meta,.review p,.notification p,.profile-bio,.invoice dd{overflow-wrap:anywhere}
+/* Card footer wraps gracefully instead of squeezing. */
+.card-foot{flex-wrap:wrap;row-gap:10px}
+/* Search-match highlighting (segments escaped in JS). */
+mark{background:var(--accent-soft);color:var(--accent-strong);border-radius:4px;padding:0 2px}
+[data-theme="dark"] mark{color:var(--accent)}
+/* Skip-link target shouldn't draw a giant focus ring. */
+#photographers:focus{outline:none}
+/* will-change on every card wastes compositor memory; hover is cheap. */
+.card{will-change:auto}
+
+/* ── Press feedback everywhere it was missing ────────────────────────── */
+.city-tile:active{transform:translateY(-1px) scale(.99)}
+.recent-card:active{transform:scale(.985)}
+.card-compare:active{transform:scale(.95)}
+.auth-tab:active{transform:scale(.98)}
+.suggestion:active{background:var(--accent-soft)}
+button.cal-day:active:not([disabled]){transform:scale(.94)}
+.main-nav a:active{background:var(--accent-soft)}
+.footer-col a:active{color:var(--accent)}
+.pkg:active{transform:translateY(-2px)}
+
+/* Compare drawer exit (JS adds .leaving, then hides). */
+.compare-drawer.leaving{animation:drawer-out 230ms var(--ease-out) forwards}
+@keyframes drawer-out{to{opacity:0;transform:translate(-50%,28px)}}
+
+/* ── Invoice / receipt ───────────────────────────────────────────────── */
+.modal-invoice{max-width:560px;background:var(--surface);padding:clamp(24px,4vw,38px)}
+.invoice{margin-top:22px;border:1px solid var(--line);border-radius:var(--r-xl);padding:clamp(20px,3.4vw,28px);background:var(--surface-2)}
+.invoice-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.invoice-id{color:var(--muted);font-size:var(--text-sm);margin:12px 0 4px}
+.invoice-id strong{color:var(--ink)}
+.invoice-rows{display:grid;gap:0;margin:14px 0 6px}
+.invoice-rows > div{display:grid;grid-template-columns:128px 1fr;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.invoice-rows dt{font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.invoice-rows dd{margin:0;font-weight:600;font-size:var(--text-sm)}
+.invoice-lines{margin-top:16px;display:grid;gap:9px}
+.invoice-foot{color:var(--muted);font-size:var(--text-xs);line-height:1.6;margin-top:16px}
+.invoice-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px}
+
+/* ── Breakpoint audit: 1278 / 1024 / 768 / 390 ───────────────────────── */
+/* 1278–1181: six filter controls still fit; below 1180 they cramped
+   select labels, so wrap to an even 3×2 instead of clipping. */
+@media (max-width:1180px){
+  .filter-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* A two-row sticky bar would eat too much viewport; stick only the
+     single-row desktop bar. */
+  .filter-bar{position:static}
+}
+/* ≤1024 (existing 1023 rule): 2-col grid, 3-col filters — verified no
+   orphan: 6 filter items = 2 even rows; 12 cards = 6 even rows. */
+@media (max-width:860px){
+  /* Footer: brand spans full width, then 2×2 — no orphan column. */
+  .footer-brand{grid-column:span 2}
+  /* iOS Safari zooms focused inputs under 16px; keep search calm. */
+  .filter-search input,.hs-field input,.hs-field select,.assign-row select{font-size:16px}
+}
+@media (max-width:768px){
+  .city-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .city-tile:last-child{grid-column:span 2} /* 9th tile, no orphan slot */
+  .timeline{max-width:100%}
+  .invoice-rows > div{grid-template-columns:104px 1fr}
+}
+@media (max-width:640px){
+  .filter-bar{grid-template-columns:1fr 1fr}
+  .filter-search,.filter-budget{grid-column:span 2}
+  /* sort + favourites share the last row evenly */
+  .fav-toggle{width:100%}
+}
+@media (max-width:560px){
+  /* Header at 390px: brand + 44px targets must not overflow. */
+  .header-inner{gap:10px}
+  .brand{gap:8px}
+  .brand-mark svg{width:26px;height:26px}
+  .brand-word{font-size:1rem}
+  .header-actions{gap:6px}
+  .header-actions .btn-sm{padding:11px 13px}
+  /* Hero stats: aligned 3-col grid instead of ragged flex wrap. */
+  .hero-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 16px}
+  /* Booking kv: 5 tiles in 2 cols — last spans, no half-empty row. */
+  .kv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kv-grid .kv:last-child{grid-column:span 2}
+  .city-tile{padding:18px;min-height:118px}
+  .city-tile .city-name{font-size:1.12rem}
+  .calendar{padding:14px}
+  .compare-drawer{bottom:calc(14px + env(safe-area-inset-bottom))}
+  .toast-stack{bottom:calc(18px + env(safe-area-inset-bottom))}
+  /* Bottom-sheet handle for small modals (profile head covers its own). */
+  .modal-small,.modal-invoice,.modal-compare{position:relative}
+  .modal-small::before,.modal-invoice::before,.modal-compare::before{
+    content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);
+    width:44px;height:5px;border-radius:99px;background:var(--line-strong);
+  }
+  .invoice-actions .btn{flex:1}
+}
+
+/* Print: receipt only, when the receipt dialog is open. */
+@media print{
+  .no-print{display:none!important}
+  body:has(#invoiceBackdrop:not(.hidden)) .site-header,
+  body:has(#invoiceBackdrop:not(.hidden)) main,
+  body:has(#invoiceBackdrop:not(.hidden)) .site-footer,
+  body:has(#invoiceBackdrop:not(.hidden)) .compare-drawer,
+  body:has(#invoiceBackdrop:not(.hidden)) .toast-stack,
+  body:has(#invoiceBackdrop:not(.hidden)) .modal-backdrop:not(#invoiceBackdrop){
+    display:none!important;
+  }
+  body:has(#invoiceBackdrop:not(.hidden)) #invoiceBackdrop{
+    position:static;background:none;backdrop-filter:none;padding:0;display:block;
+  }
+  body:has(#invoiceBackdrop:not(.hidden)) .modal-invoice{
+    box-shadow:none;max-height:none;overflow:visible;max-width:none;animation:none;
+  }
+  .invoice{background:#fff;border-color:#ccc}
+}
+
+/* ── 25. V4.1: reschedule, change password, blocked dates, invoice ──────
+   Same system as §24: theme variables only (dark mode comes free),
+   every interactive target ≥44px, controls keep --control-line. */
+
+/* Baseline touch target for every button + form control. */
+.btn{min-height:44px}
+.form-stack input,.form-stack select,.form-stack textarea{min-height:48px}
+.stepper button:disabled{opacity:.38;cursor:not-allowed;transform:none}
+.stepper button:disabled:hover{border-color:var(--line);color:inherit}
+
+/* Shared modal action row (Keep / Cancel + primary). */
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.modal-actions .btn{flex:1}
+
+/* Reschedule price preview: quiet inset panel, tabular money. */
+.rs-preview{
+  margin-top:18px;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:16px 18px;display:grid;gap:9px;
+}
+.rs-preview .summary-row span:last-child{font-variant-numeric:tabular-nums}
+.rs-same{color:var(--warning);font-size:var(--text-xs);font-weight:650;line-height:1.55}
+
+/* Change password: Show/Hide toggle inside the field, 44px target. */
+.password-wrap{position:relative}
+.password-wrap input{padding-right:76px}
+.password-toggle{
+  position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  min-width:60px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);
+  font-size:var(--text-xs);font-weight:700;color:var(--accent);
+  transition:background var(--t-fast);
+}
+.password-toggle:hover{background:var(--accent-soft)}
+.password-toggle:active{transform:translateY(-50%) scale(.96)}
+
+/* Invoice source line + tax note (source line never prints). */
+.invoice-source{color:var(--muted);font-size:var(--text-xs);font-weight:600;margin-top:14px}
+.invoice-tax{color:var(--muted);font-size:var(--text-xs);line-height:1.6;margin-top:12px}
+
+/* Admin blocked dates panel. */
+.blocked-panel{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);
+  padding:clamp(18px,2.6vw,26px);margin-top:14px;
+}
+.blocked-form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.blocked-field{display:flex;flex-direction:column;gap:6px;min-width:170px}
+.blocked-field-grow{flex:1;min-width:min(100%,220px)}
+.blocked-field label{font-size:var(--text-sm);font-weight:650}
+.blocked-field select,.blocked-field input{
+  width:100%;min-height:48px;border:1.5px solid var(--control-line);
+  background:var(--surface-2);border-radius:var(--r-md);padding:12px 15px;
+  font-size:var(--text-base);appearance:none;-webkit-appearance:none;
+  transition:border-color var(--t-fast),box-shadow var(--t-fast),background var(--t-fast);
+}
+.blocked-field select{
+  cursor:pointer;padding-right:38px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378716C' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;background-size:14px;
+}
+.blocked-field select:focus,.blocked-field input:focus{
+  outline:none;border-color:var(--accent);background:var(--surface);
+  box-shadow:0 0 0 4px var(--accent-soft);
+}
+.blocked-field select:disabled,.blocked-field input:disabled{opacity:.55;cursor:not-allowed}
+.blocked-form .btn{min-height:48px}
+.blocked-placeholder{color:var(--muted);font-size:var(--text-sm);padding:20px 2px 6px}
+.blocked-count{
+  color:var(--muted);font-size:var(--text-xs);font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;margin:20px 0 10px;
+}
+.blocked-list{display:grid;gap:10px}
+.blocked-row{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:12px 12px 12px 18px;transition:border-color var(--t-fast);
+}
+.blocked-row:hover{border-color:var(--line-strong)}
+.blocked-row.is-past{opacity:.62}
+.blocked-date{flex:1;min-width:min(100%,200px)}
+.blocked-date strong{font-family:var(--font-display);font-size:var(--text-sm);display:block}
+.blocked-date small{color:var(--muted);font-size:var(--text-xs);overflow-wrap:anywhere}
+.blocked-chip{
+  font-size:.68rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;
+  background:var(--bg-soft);color:var(--muted);border-radius:var(--r-pill);padding:5px 11px;
+}
+.blocked-empty{
+  text-align:center;border:1.5px dashed var(--line-strong);border-radius:var(--r-lg);
+  padding:26px 20px;margin-top:18px;
+}
+.blocked-empty h4{font-size:var(--text-base);font-weight:720;margin-bottom:6px}
+.blocked-empty p{color:var(--muted);font-size:var(--text-sm);max-width:26rem;margin:0 auto}
+.blocked-empty .btn{margin-top:16px}
+#blockedList:focus{outline:none}
+#blockedList:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:var(--r-lg)}
+
+/* Small screens: stack the blocked form, keep actions thumb-friendly. */
+@media (max-width:640px){
+  .blocked-form{flex-direction:column;align-items:stretch}
+  .blocked-field{min-width:0}
+  .blocked-form .btn{width:100%}
+  .blocked-row{padding:14px}
+  .blocked-row .btn{width:100%}
+  .modal-actions .btn{flex:1 1 100%}
+  /* iOS Safari zooms focused inputs under 16px. */
+  .blocked-field select,.blocked-field input{font-size:16px}
+}

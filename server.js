@@ -29,6 +29,27 @@
  *   5. Reviews are accepted only from customers with a CONFIRMED or
  *      COMPLETED booking with that photographer, one review per booking.
  *   6. The first registered account becomes ADMIN; everyone else CUSTOMER.
+ *   7. Rescheduling a CONFIRMED booking requires photographerInformed:
+ *      true (same rule as cancelling); a WAITING_LIST booking may move
+ *      freely. New dates must be free for the booked AND assigned
+ *      photographer, including admin-blocked dates.
+ *   8. Admins may block photographer dates (leave/illness); blocked dates
+ *      behave exactly like pre-booked seed dates for availability.
+ *
+ * Extra endpoints beyond the core contract:
+ *   POST   /api/bookings/:id/reschedule        { startDate, days?,
+ *                                                photographerInformed? }
+ *   GET    /api/bookings/:id/invoice           invoice data (owner/admin)
+ *   POST   /api/auth/change-password           { currentPassword,
+ *                                                newPassword } -> fresh
+ *                                                token; old tokens die
+ *   GET    /api/admin/photographers/:id/blocked-dates
+ *   POST   /api/admin/photographers/:id/blocked-dates
+ *                                              { date | dates[], reason? }
+ *   DELETE /api/admin/photographers/:id/blocked-dates/:date
+ *
+ * Every error response has one shape: { error: "<human message>",
+ * code: "<MACHINE_CODE>" }. 429 responses also carry Retry-After.
  *
  * Security posture:
  *   - Passwords hashed with scrypt (per-user random salt, timing-safe
@@ -67,7 +88,7 @@ const { CITIES, EVENTS, PHOTOGRAPHERS, SEED_REVIEWS } = require('./seed');
 // ---------------------------------------------------------------------------
 
 const SERVICE_NAME = 'CaptureMoments';
-const VERSION = '4.0.0';
+const VERSION = '4.1.0';
 const PORT = (() => {
   const parsed = Number(process.env.PORT);
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
@@ -161,7 +182,10 @@ function clientIp(req) {
 // ---------------------------------------------------------------------------
 
 function emptyDb() {
-  return { users: [], bookings: [], reviews: [], notifications: [], seq: 1001 };
+  return {
+    users: [], bookings: [], reviews: [], notifications: [],
+    blockedDates: [], seq: 1001,
+  };
 }
 
 function loadDb() {
@@ -194,6 +218,16 @@ function loadDb() {
       && Array.isArray(b.timeline));
     clean.reviews = rows('reviews').filter((r) => r.id && r.photographerId);
     clean.notifications = rows('notifications').filter((n) => n.id && n.type && n.message);
+    // Admin-blocked photographer dates (leave etc.). Dedupe on load so a
+    // hand-edited file cannot create phantom double blocks.
+    const seenBlocks = new Set();
+    clean.blockedDates = rows('blockedDates').filter((b) => {
+      if (!b.photographerId || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) return false;
+      const key = `${b.photographerId}|${b.date}`;
+      if (seenBlocks.has(key)) return false;
+      seenBlocks.add(key);
+      return true;
+    });
     // Booking ids must never repeat: the next sequence is at least 1001
     // and always past every id present in the file (even a dropped row),
     // in case `seq` itself was lost or reset.
@@ -236,6 +270,33 @@ function saveDb() {
   fs.renameSync(tmp, DB_FILE);
 }
 
+/**
+ * Run a mutation + save as one unit. Handlers mutate the in-memory db
+ * then persist; if the disk write fails (full disk, permissions) the
+ * in-memory state must roll back too, otherwise memory and disk diverge
+ * and a booking the customer was told failed (500) would still block
+ * dates until restart. Snapshot is cheap at demo scale (KBs of JSON).
+ * Note on concurrency: every handler's check-and-mutate section is
+ * fully synchronous (the only await is reading the request body, which
+ * happens BEFORE any state is read), and Node runs one handler section
+ * at a time, so parallel requests cannot interleave between an
+ * availability check and the insert that relies on it. saveDb is also
+ * synchronous + atomic-rename. This holds for ONE process; two server
+ * processes sharing one db.json would lose updates — that is exactly
+ * what RDS transactions (schema.sql) replace in the AWS phase.
+ */
+function transact(mutator) {
+  const snapshot = structuredClone(db);
+  try {
+    const result = mutator();
+    saveDb();
+    return result;
+  } catch (err) {
+    db = snapshot;
+    throw err;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 4. Password hashing (scrypt) and session tokens (HMAC-SHA256)
 //
@@ -253,8 +314,11 @@ function hashPassword(password) {
 }
 
 function verifyPassword(password, stored) {
-  if (typeof stored !== 'string' || !stored.includes(':')) return false;
-  const [salt, expectedHex] = stored.split(':');
+  if (typeof stored !== 'string') return false;
+  const parts = stored.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!/^[0-9a-f]{32}$/.test(salt) || !/^[0-9a-f]{128}$/.test(expectedHex)) return false;
   const actual = crypto.scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   if (actual.length !== expected.length) return false;
@@ -277,6 +341,9 @@ function signToken(user) {
     email: user.email,
     iat: Date.now(),
     exp: Date.now() + TOKEN_TTL_MS,
+    // Token version: bumped on password change so every previously
+    // issued token for this account stops working immediately.
+    tv: user.tokenVersion || 0,
   };
   const body = base64urlEncode(payload);
   const signature = crypto
@@ -287,7 +354,7 @@ function signToken(user) {
 }
 
 function verifyToken(token) {
-  if (typeof token !== 'string') return null;
+  if (typeof token !== 'string' || token.length > 2048) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, signature] = parts;
@@ -302,7 +369,14 @@ function verifyToken(token) {
   if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!payload.sub || typeof payload.exp !== 'number' || payload.exp <= Date.now()) return null;
+    const now = Date.now();
+    if (!payload.sub || typeof payload.exp !== 'number' || payload.exp <= now) return null;
+    // A token "issued in the future" or living longer than our TTL was
+    // not minted by signToken, even if the signature somehow checks out.
+    if (payload.iat !== undefined) {
+      if (typeof payload.iat !== 'number' || payload.iat > now + 60000) return null;
+      if (payload.exp - payload.iat > TOKEN_TTL_MS + 60000) return null;
+    }
     return payload;
   } catch (_) {
     return null;
@@ -331,16 +405,46 @@ function publicUser(user) {
 
 const authAttempts = new Map(); // key -> { count, windowStart }
 
-function authRateLimited(req, email) {
-  const key = `${clientIp(req)}|${String(email || '').toLowerCase()}`;
-  const now = Date.now();
+function bumpBucket(key, limit, now) {
   const entry = authAttempts.get(key);
   if (!entry || now - entry.windowStart >= AUTH_RATE_WINDOW_MS) {
     authAttempts.set(key, { count: 1, windowStart: now });
     return false;
   }
   entry.count += 1;
-  return entry.count > AUTH_RATE_LIMIT;
+  return entry.count > limit;
+}
+
+/**
+ * Three buckets, because each stops a different attack:
+ *   ip+email  credential stuffing against one account from one place
+ *             (the AUTH_RATE_LIMIT contract, default 30/10 min)
+ *   email     distributed stuffing against one account from many IPs
+ *             (2x the per-IP limit, so a real user on home+phone data
+ *             is never locked out by their own retries alone)
+ *   ip        password spraying: one IP trying a few passwords against
+ *             MANY accounts, rotating emails to dodge the first bucket
+ *             (5x, min 50 — far above a shared college NAT's humans
+ *             signing in, far below a spraying script)
+ */
+function authRateLimited(req, email) {
+  const ip = clientIp(req);
+  const mail = String(email || '').toLowerCase();
+  const now = Date.now();
+  const limited = [
+    bumpBucket(`${ip}|${mail}`, AUTH_RATE_LIMIT, now),
+    bumpBucket(`email|${mail}`, AUTH_RATE_LIMIT * 2, now),
+    bumpBucket(`ip|${ip}`, Math.max(50, AUTH_RATE_LIMIT * 5), now),
+  ];
+  return limited.some(Boolean);
+}
+
+function rateLimitError() {
+  const err = new HttpError(
+    429, 'Too many attempts. Please wait a few minutes and try again.',
+  );
+  err.headers = { 'Retry-After': String(Math.ceil(AUTH_RATE_WINDOW_MS / 1000)) };
+  return err;
 }
 
 // Periodically drop stale buckets so the map cannot grow without bound.
@@ -360,10 +464,19 @@ setInterval(() => {
 // capped, so stored data is always display-safe.
 // ---------------------------------------------------------------------------
 
+const ERROR_CODES = {
+  400: 'BAD_REQUEST', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN',
+  404: 'NOT_FOUND', 405: 'METHOD_NOT_ALLOWED', 409: 'CONFLICT',
+  415: 'UNSUPPORTED_MEDIA_TYPE', 429: 'RATE_LIMITED',
+  500: 'INTERNAL_ERROR',
+};
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
+    this.code = ERROR_CODES[status] || 'ERROR';
+    this.headers = null; // e.g. Retry-After on 429
   }
 }
 
@@ -373,16 +486,46 @@ function forbidden(message = 'You do not have access to this') { return new Http
 function notFound(message = 'Not found') { return new HttpError(404, message); }
 function conflict(message) { return new HttpError(409, message); }
 
+/**
+ * Sanitise for storage/display: NFC-normalise (so "é" typed two ways is
+ * one value), strip ASCII control characters and bidi-override marks
+ * (U+202A–202E / U+2066–2069 can visually reorder names in admin UIs —
+ * a classic spoofing trick), then truncate by CODE POINT so an emoji at
+ * the boundary is never sliced into a lone surrogate. Zero-width joiner
+ * is deliberately kept: Indic scripts need it. Stored text is NOT
+ * HTML-escaped here — the API returns JSON and the frontend escapes on
+ * render; escaping at storage would corrupt legitimate names ("D'Souza")
+ * and double-escape in non-HTML consumers (invoice, SNS email).
+ */
 function cleanString(value, maxLength) {
   if (typeof value !== 'string') return '';
-  // Strip ASCII control characters (except none are legitimate here).
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maxLength);
+  const cleaned = value.normalize('NFC')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ')
+    .trim();
+  const points = [...cleaned];
+  return points.length > maxLength ? points.slice(0, maxLength).join('') : cleaned;
+}
+
+/**
+ * Strict variant for user-supplied fields: wrong JSON type or an
+ * over-long value is a clear 400, never silent truncation/coercion
+ * (fuzzing found days:true -> 1, packageTier:123 -> "Basic" and a
+ * 500-char name quietly cut to 80 before this).
+ */
+function strictString(value, field, maxLength) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw badRequest(`${field} must be text`);
+  const cleaned = cleanString(value, maxLength + 1);
+  if ([...cleaned].length > maxLength) {
+    throw badRequest(`${field} must be at most ${maxLength} characters`);
+  }
+  return cleaned;
 }
 
 function requireString(value, field, maxLength, minLength = 1) {
-  const cleaned = cleanString(value, maxLength);
-  if (cleaned.length < minLength) {
+  const cleaned = strictString(value, field, maxLength);
+  if ([...cleaned].length < minLength) {
     throw badRequest(minLength > 1
       ? `${field} must be at least ${minLength} characters`
       : `${field} is required`);
@@ -390,17 +533,73 @@ function requireString(value, field, maxLength, minLength = 1) {
   return cleaned;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Person names: at least two letters (any script); "!!" / emoji-only no. */
+function requirePersonName(value, field = 'Name') {
+  const name = requireString(value, field, 80, 2);
+  if ((name.match(/\p{L}/gu) || []).length < 2) {
+    throw badRequest(`${field} must contain at least two letters`);
+  }
+  return name;
+}
+
+/** Whole JSON numbers only: "3", true, 2.5 and NaN are all rejected. */
+function requireWholeNumber(value, field, min, max) {
+  if (typeof value !== 'number' || !Number.isInteger(value)
+    || value < min || value > max) {
+    throw badRequest(`${field} must be a whole number between ${min} and ${max}`);
+  }
+  return value;
+}
+
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', '12345678', '123456789', 'qwerty123',
+  'letmein123', 'admin123', 'capturemoments', 'iloveyou', 'football',
+]);
+
+/**
+ * Password policy: 8–128 characters, not all whitespace, not a
+ * top-of-the-list guess, and not the email's local part. Length beats
+ * composition rules (NIST SP 800-63B), so no forced symbols/digits.
+ */
+function requirePassword(value, email = '') {
+  if (typeof value !== 'string' || value.length < 8) {
+    throw badRequest('Password must be at least 8 characters');
+  }
+  if (value.length > 128) {
+    throw badRequest('Password must be at most 128 characters');
+  }
+  if (!value.trim()) throw badRequest('Password cannot be only spaces');
+  const lower = value.toLowerCase();
+  if (COMMON_PASSWORDS.has(lower)) {
+    throw badRequest('That password is too common. Please choose a less guessable one.');
+  }
+  const local = String(email).split('@')[0];
+  if (local && lower === local) {
+    throw badRequest('Password cannot be the same as your email name');
+  }
+  return value;
+}
+
+// Deliberately stricter than "something@something.x": no leading/trailing
+// or doubled dots, no empty labels, TLD at least 2 letters. Full RFC 5322
+// is neither needed nor desirable for a booking product.
+const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 function requireEmail(value) {
-  const email = cleanString(value, 254).toLowerCase();
-  if (!EMAIL_RE.test(email)) throw badRequest('Please enter a valid email address');
+  if (typeof value !== 'string') throw badRequest('Please enter a valid email address');
+  const email = value.trim().toLowerCase();
+  if (email.length > 254 || !EMAIL_RE.test(email)) {
+    throw badRequest('Please enter a valid email address');
+  }
   return email;
 }
 
 /** Indian mobile: 10 digits starting 6-9, optional +91 / spaces / dashes. */
 function cleanMobile(value) {
   if (value === undefined || value === null || value === '') return '';
-  const digits = String(value).replace(/[\s-]/g, '').replace(/^\+91/, '');
+  if (typeof value !== 'string') {
+    throw badRequest('Please enter a valid 10-digit Indian mobile number');
+  }
+  const digits = value.replace(/[\s-]/g, '').replace(/^(?:\+91|0091|91(?=[6-9]\d{9}$))/, '');
   if (!/^[6-9]\d{9}$/.test(digits)) {
     throw badRequest('Please enter a valid 10-digit Indian mobile number');
   }
@@ -409,7 +608,9 @@ function cleanMobile(value) {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function parseDateOnly(value, field) {
-  const text = cleanString(value, 10);
+  // Exact match on the raw string: "2027-01-01junk" must not truncate
+  // into a valid date, and numbers/objects are not dates.
+  const text = typeof value === 'string' ? value.trim() : '';
   if (!DATE_RE.test(text)) throw badRequest(`${field} must be a date (YYYY-MM-DD)`);
   const date = new Date(`${text}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
@@ -440,6 +641,17 @@ function todayInIndia() {
   }).format(new Date());
 }
 
+/** Lead-time + horizon rule shared by create / reschedule / blocking. */
+function requireBookableDate(startDate, field = 'Event date') {
+  const today = todayInIndia();
+  if (startDate <= today) {
+    throw badRequest(`${field} must be tomorrow or later — photographers need at least one day's notice`);
+  }
+  if (startDate > addDays(today, 730)) {
+    throw badRequest(`${field} must be within the next two years`);
+  }
+}
+
 function rangesOverlap(aStart, aDays, bStart, bDays) {
   const aEnd = addDays(aStart, aDays - 1);
   const bEnd = addDays(bStart, bDays - 1);
@@ -459,8 +671,18 @@ function rangesOverlap(aStart, aDays, bStart, bDays) {
 
 const photographerById = new Map(PHOTOGRAPHERS.map((p) => [p.id, p]));
 
+function blockedDatesFor(photographerId) {
+  return db.blockedDates
+    .filter((b) => b.photographerId === photographerId)
+    .map((b) => b.date)
+    .sort();
+}
+
 function liveBookedDates(photographer) {
   const dates = new Set(photographer.bookedDates);
+  // Admin-blocked dates (leave/illness) block exactly like booked dates,
+  // so the public calendar and the booking guard can never disagree.
+  for (const d of blockedDatesFor(photographer.id)) dates.add(d);
   for (const booking of db.bookings) {
     if (booking.photographerId !== photographer.id
       && booking.assignedPhotographerId !== photographer.id) continue;
@@ -487,6 +709,14 @@ function ratingDistributionFor(photographer) {
   return distribution;
 }
 
+function liveRating(photographer) {
+  const extra = db.reviews.filter((r) => r.photographerId === photographer.id);
+  if (!extra.length) return photographer.rating;
+  const total = photographer.rating * photographer.reviewsCount
+    + extra.reduce((sum, r) => sum + r.rating, 0);
+  return Math.round((total / (photographer.reviewsCount + extra.length)) * 100) / 100;
+}
+
 function liveReviewsCount(photographer) {
   const extra = db.reviews.filter((r) => r.photographerId === photographer.id).length;
   return photographer.reviewsCount + extra;
@@ -499,7 +729,7 @@ function photographerSummary(photographer) {
     name: photographer.name,
     city: photographer.city,
     state: photographer.state,
-    rating: photographer.rating,
+    rating: liveRating(photographer),
     reviewsCount: liveReviewsCount(photographer),
     pricePerDay: photographer.pricePerDay,
     basePrice: photographer.basePrice,
@@ -514,6 +744,7 @@ function photographerSummary(photographer) {
     weddingsShot: photographer.weddingsShot,
     languages: photographer.languages,
     bookedDates: liveBookedDates(photographer),
+    blockedDates: blockedDatesFor(photographer.id),
   };
 }
 
@@ -600,7 +831,7 @@ function findBookingOr404(id) {
  */
 function assertPhotographerAvailable(photographer, startDate, days, excludeBookingId = null) {
   const requested = new Set(expandDates(startDate, days));
-  for (const booked of photographer.bookedDates) {
+  for (const booked of [...photographer.bookedDates, ...blockedDatesFor(photographer.id)]) {
     if (requested.has(booked)) {
       throw conflict(
         `${photographer.name} is already booked on ${booked}. Please pick another date.`,
@@ -639,7 +870,10 @@ function sendJson(res, status, payload) {
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     const contentType = String(req.headers['content-type'] || '').toLowerCase();
-    if (contentType && !contentType.startsWith('application/json')) {
+    // Exact media type (parameters like ;charset=utf-8 allowed):
+    // startsWith would also accept the bogus "application/jsonx".
+    const mediaType = contentType.split(';')[0].trim();
+    if (mediaType && mediaType !== 'application/json') {
       req.resume();
       return reject(new HttpError(415, 'Content-Type must be application/json'));
     }
@@ -717,6 +951,11 @@ function requireAuth(req) {
   if (!payload) throw unauthorized();
   const user = db.users.find((u) => u.id === payload.sub);
   if (!user) throw unauthorized('Account no longer exists. Please sign in again.');
+  // Role always comes from the database record, never the token claim,
+  // and a password change (tokenVersion bump) revokes older tokens.
+  if ((payload.tv || 0) !== (user.tokenVersion || 0)) {
+    throw unauthorized('Your session has expired. Please sign in again.');
+  }
   return user;
 }
 
@@ -784,18 +1023,26 @@ function handleListPhotographers(req, res, url) {
   const maxBudgetRaw = params.get('maxBudget');
   const sort = cleanString(params.get('sort') || 'rating', 20);
 
-  if (city && !CITIES.some((c) => c.name === city)) {
-    throw badRequest(`Unknown city: ${city}`);
-  }
-  if (event && !EVENTS.includes(event)) {
-    throw badRequest(`Unknown event type: ${event}`);
-  }
+  // City/event match case-insensitively ("hyderabad" is not an error),
+  // then canonicalise so filters compare against catalogue spelling.
+  const cityMatch = city
+    ? CITIES.find((c) => c.name.toLowerCase() === city.toLowerCase()) : null;
+  if (city && !cityMatch) throw badRequest(`Unknown city: ${city}`);
+  const eventMatch = event
+    ? EVENTS.find((e) => e.toLowerCase() === event.toLowerCase()) : null;
+  if (event && !eventMatch) throw badRequest(`Unknown event type: ${event}`);
+  const cityName = cityMatch ? cityMatch.name : '';
+  const eventName = eventMatch || '';
   let maxBudget = null;
   if (maxBudgetRaw !== null && maxBudgetRaw !== '') {
     maxBudget = Number(maxBudgetRaw);
-    if (!Number.isFinite(maxBudget) || maxBudget < 0) {
-      throw badRequest('maxBudget must be a positive number');
+    if (!Number.isFinite(maxBudget) || maxBudget < 0 || maxBudget > 10000000) {
+      throw badRequest('maxBudget must be a number between 0 and 10000000');
     }
+  }
+  const SORTS = ['rating', 'priceAsc', 'price_asc', 'priceDesc', 'price_desc', 'reviews'];
+  if (!SORTS.includes(sort)) {
+    throw badRequest(`Unknown sort: ${sort}. Choose rating, priceAsc, priceDesc or reviews.`);
   }
 
   // Favourites: accept ids in favOnly itself or in a companion favs param.
@@ -805,14 +1052,14 @@ function handleListPhotographers(req, res, url) {
   if (favOnlyRaw !== null && favOnlyRaw !== '' && favOnlyRaw !== 'false') {
     const source = favOnlyRaw === 'true' ? favsRaw : favOnlyRaw;
     favouriteIds = new Set(
-      source.split(',').map((s) => s.trim()).filter(Boolean),
+      source.split(',').slice(0, 100).map((x) => x.trim()).filter(Boolean),
     );
   }
 
   let list = [...PHOTOGRAPHERS];
   if (favouriteIds) list = list.filter((p) => favouriteIds.has(p.id));
-  if (city) list = list.filter((p) => p.city === city);
-  if (event) list = list.filter((p) => p.specialties.includes(event));
+  if (cityName) list = list.filter((p) => p.city === cityName);
+  if (eventName) list = list.filter((p) => p.specialties.includes(eventName));
   if (maxBudget !== null) list = list.filter((p) => p.pricePerDay <= maxBudget);
   if (query) {
     list = list.filter((p) => {
@@ -863,18 +1110,12 @@ function handleGetPhotographer(req, res, id) {
 
 async function handleRegister(req, res) {
   const body = await readJsonBody(req);
-  const name = requireString(body.name, 'Name', 80, 2);
+  // Extra fields (role, status, totalPrice, ...) are ignored by design:
+  // the server alone decides role and money, never the request body.
+  const name = requirePersonName(body.name);
   const email = requireEmail(body.email);
-  const password = typeof body.password === 'string' ? body.password : '';
-  if (password.length < 6) {
-    throw badRequest('Password must be at least 6 characters');
-  }
-  if (password.length > 128) {
-    throw badRequest('Password must be at most 128 characters');
-  }
-  if (authRateLimited(req, email)) {
-    throw new HttpError(429, 'Too many attempts. Please wait a few minutes and try again.');
-  }
+  const password = requirePassword(body.password, email);
+  if (authRateLimited(req, email)) throw rateLimitError();
   if (db.users.some((u) => u.email === email)) {
     throw conflict('Email already registered. Please sign in.');
   }
@@ -884,10 +1125,10 @@ async function handleRegister(req, res) {
     email,
     passwordHash: hashPassword(password),
     role: db.users.length === 0 ? 'ADMIN' : 'CUSTOMER',
+    tokenVersion: 0,
     createdAt: new Date().toISOString(),
   };
-  db.users.push(user);
-  saveDb();
+  transact(() => { db.users.push(user); });
   logEvent('info', 'user_registered', { userId: user.id, role: user.role });
   sendJson(res, 201, { token: signToken(user), user: publicUser(user) });
 }
@@ -897,15 +1138,15 @@ async function handleLogin(req, res) {
   const email = requireEmail(body.email);
   const password = typeof body.password === 'string' ? body.password : '';
   if (!password) throw badRequest('Password is required');
-  if (authRateLimited(req, email)) {
-    throw new HttpError(429, 'Too many attempts. Please wait a few minutes and try again.');
-  }
+  if (authRateLimited(req, email)) throw rateLimitError();
   const user = db.users.find((u) => u.email === email);
   // Same message and same scrypt cost either way: never reveal whether
-  // the email exists, by wording or by timing.
+  // the email exists, by wording or by timing. An over-long password
+  // can never match (policy caps at 128) but still pays the scrypt
+  // cost on a capped input, so it is not a cheap timing oracle either.
   const passwordOk = verifyPassword(
-    password, user ? user.passwordHash : DUMMY_PASSWORD_HASH,
-  );
+    password.slice(0, 128), user ? user.passwordHash : DUMMY_PASSWORD_HASH,
+  ) && password.length <= 128;
   if (!user || !passwordOk) {
     logEvent('info', 'login_failed', { email });
     throw unauthorized('Invalid email or password');
@@ -917,6 +1158,38 @@ async function handleLogin(req, res) {
 function handleMe(req, res) {
   const user = requireAuth(req);
   sendJson(res, 200, { user: publicUser(user) });
+}
+
+/**
+ * POST /api/auth/change-password { currentPassword, newPassword }
+ * Verifies the current password (rate-limited like login), applies the
+ * same policy as registration, then bumps tokenVersion so every token
+ * issued before the change — including a stolen one — stops working.
+ * Returns a fresh token so the current session continues seamlessly.
+ */
+async function handleChangePassword(req, res) {
+  const user = requireAuth(req);
+  const body = await readJsonBody(req);
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  if (!current) throw badRequest('Current password is required');
+  if (authRateLimited(req, user.email)) throw rateLimitError();
+  const currentOk = verifyPassword(current.slice(0, 128), user.passwordHash)
+    && current.length <= 128;
+  if (!currentOk) throw unauthorized('Current password is incorrect');
+  const next = requirePassword(body.newPassword, user.email);
+  if (next === current) {
+    throw badRequest('New password must be different from the current password');
+  }
+  transact(() => {
+    user.passwordHash = hashPassword(next);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+  });
+  logEvent('info', 'password_changed', { userId: user.id });
+  sendJson(res, 200, {
+    token: signToken(user),
+    user: publicUser(user),
+    message: 'Password changed. Other sessions have been signed out.',
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -934,11 +1207,11 @@ async function handleCreateBooking(req, res) {
   const user = requireAuth(req);
   const body = await readJsonBody(req);
 
-  const photographerId = cleanString(body.photographerId, 40);
+  const photographerId = strictString(body.photographerId, 'Photographer', 40);
   const photographer = photographerById.get(photographerId);
   if (!photographer) throw notFound('Photographer not found');
 
-  const packageTier = cleanString(body.packageTier || 'Basic', 30);
+  const packageTier = strictString(body.packageTier, 'Package tier', 30) || 'Basic';
   const pkg = photographer.packages.find(
     (p) => p.tier.toLowerCase() === packageTier.toLowerCase(),
   );
@@ -948,40 +1221,35 @@ async function handleCreateBooking(req, res) {
     );
   }
 
-  const eventType = cleanString(body.eventType, 60);
-  if (!EVENTS.includes(eventType)) {
+  const eventRaw = strictString(body.eventType, 'Event type', 60);
+  const eventType = EVENTS.find((e) => e.toLowerCase() === eventRaw.toLowerCase());
+  if (!eventType) {
     throw badRequest(`Event type must be one of: ${EVENTS.join(', ')}`);
   }
 
-  const city = cleanString(body.city || photographer.city, 60);
-  if (!CITIES.some((c) => c.name === city)) {
-    throw badRequest(`Unknown city: ${city}`);
-  }
+  const cityRaw = strictString(body.city, 'City', 60) || photographer.city;
+  const cityMatch = CITIES.find((c) => c.name.toLowerCase() === cityRaw.toLowerCase());
+  if (!cityMatch) throw badRequest(`Unknown city: ${cityRaw}`);
+  const city = cityMatch.name;
 
   // startDate is the contract field; eventDate is accepted as a V2 alias.
-  const startDate = parseDateOnly(body.startDate || body.eventDate, 'Event date');
-  const today = todayInIndia();
-  // Minimum lead time: tomorrow onwards, never same-day or past.
-  if (startDate <= today) {
-    throw badRequest('Event date must be tomorrow or later — photographers need at least one day\'s notice');
-  }
-  if (startDate > addDays(today, 730)) {
-    throw badRequest('Event date must be within the next two years');
-  }
+  const startDate = parseDateOnly(
+    body.startDate !== undefined ? body.startDate : body.eventDate, 'Event date',
+  );
+  requireBookableDate(startDate);
 
-  const days = body.days === undefined ? 1 : Number(body.days);
-  if (!Number.isInteger(days) || days < 1 || days > MAX_BOOKING_DAYS) {
-    throw badRequest(`Days must be a whole number between 1 and ${MAX_BOOKING_DAYS}`);
-  }
+  const days = body.days === undefined
+    ? 1 : requireWholeNumber(body.days, 'Days', 1, MAX_BOOKING_DAYS);
 
-  const name = cleanString(body.name || body.customerName || user.name, 80);
-  if (name.length < 2) throw badRequest('Name must be at least 2 characters');
+  const nameRaw = body.name !== undefined ? body.name : body.customerName;
+  const name = nameRaw === undefined || nameRaw === ''
+    ? user.name : requirePersonName(nameRaw);
   if (body.mobile === undefined || body.mobile === null || body.mobile === '') {
     throw badRequest('Mobile number is required so we can reach you about your booking');
   }
   const mobile = cleanMobile(body.mobile);
-  const venue = cleanString(body.venue, 160);
-  const notes = cleanString(body.notes, 600);
+  const venue = strictString(body.venue, 'Venue', 160);
+  const notes = strictString(body.notes, 'Notes', 600);
 
   // The guard that makes double-booking impossible, even across
   // multi-day ranges and the photographer's pre-booked calendar.
@@ -992,7 +1260,7 @@ async function handleCreateBooking(req, res) {
   const now = new Date().toISOString();
 
   const booking = {
-    id: `CM-2026-${db.seq}`,
+    id: `CM-${new Date().getFullYear()}-${db.seq}`,
     userId: user.id,
     photographerId: photographer.id,
     photographerName: photographer.name,
@@ -1012,6 +1280,7 @@ async function handleCreateBooking(req, res) {
     advanceAmount,
     balanceAmount: totalPrice - advanceAmount,
     advanceDueNow: 0, // ₹0 until a photographer is assigned
+    rescheduleCount: 0,
     status: 'WAITING_LIST',
     photographerInformed: false,
     cancelReason: null,
@@ -1025,16 +1294,17 @@ async function handleCreateBooking(req, res) {
     createdAt: now,
     updatedAt: now,
   };
-  db.seq += 1;
-  db.bookings.push(booking);
-  recordNotification(
-    'BOOKING_CREATED',
-    `New booking ${booking.id}: ${eventType} in ${city} on ${startDate} `
-    + `with ${photographer.name} (${pkg.tier}, ${days} day${days > 1 ? 's' : ''}). `
-    + 'Customer added to the waiting list; ₹0 collected.',
-    booking.id,
-  );
-  saveDb();
+  transact(() => {
+    db.seq += 1;
+    db.bookings.push(booking);
+    recordNotification(
+      'BOOKING_CREATED',
+      `New booking ${booking.id}: ${eventType} in ${city} on ${startDate} `
+      + `with ${photographer.name} (${pkg.tier}, ${days} day${days > 1 ? 's' : ''}). `
+      + 'Customer added to the waiting list; ₹0 collected.',
+      booking.id,
+    );
+  });
   logEvent('info', 'booking_created', {
     bookingId: booking.id, photographerId: photographer.id, totalPrice,
   });
@@ -1097,7 +1367,8 @@ async function handleCancelBooking(req, res, id) {
   if (booking.status === 'COMPLETED') {
     throw conflict('A completed booking cannot be cancelled');
   }
-  const reason = cleanString(body.reason, 300);
+  const reason = strictString(body.reason, 'Reason', 300);
+  transact(() => {
   booking.status = 'CANCELLED';
   booking.photographerInformed = true;
   booking.cancelReason = reason || null;
@@ -1114,9 +1385,149 @@ async function handleCancelBooking(req, res, id) {
     + 'cancelled after the photographer was informed. Dates released.',
     booking.id,
   );
-  saveDb();
+  });
   logEvent('info', 'booking_cancelled', { bookingId: booking.id });
   sendJson(res, 200, { booking: bookingView(booking) });
+}
+
+
+/**
+ * POST /api/bookings/:id/reschedule
+ * Body: { startDate, days?, photographerInformed? }
+ * Rules (all server-enforced):
+ *   - owner or admin only (404 for anyone else, like cancel/search)
+ *   - only WAITING_LIST or CONFIRMED bookings can move
+ *   - new start obeys the same lead-time/horizon rule as creation
+ *   - CONFIRMED moves require photographerInformed: true, mirroring
+ *     cancellation; WAITING_LIST moves need no confirmation (₹0 paid,
+ *     nobody assigned yet)
+ *   - new range must be free for the booked photographer AND the
+ *     assigned photographer (seed calendar + blocked dates + other
+ *     bookings), excluding this booking itself
+ *   - changing `days` reprices total/advance/balance from the locked
+ *     packagePricePerDay; advanceDueNow still follows status
+ */
+async function handleRescheduleBooking(req, res, id) {
+  const user = requireAuth(req);
+  const body = await readJsonBody(req);
+  const booking = findBookingOr404(id);
+  if (booking.userId !== user.id && user.role !== 'ADMIN') {
+    throw notFound('Booking not found');
+  }
+  if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
+    throw conflict(`A ${booking.status.toLowerCase()} booking cannot be rescheduled`);
+  }
+  const startDate = parseDateOnly(
+    body.startDate !== undefined ? body.startDate : body.eventDate, 'New event date',
+  );
+  requireBookableDate(startDate, 'New event date');
+  const days = body.days === undefined
+    ? booking.days : requireWholeNumber(body.days, 'Days', 1, MAX_BOOKING_DAYS);
+  if (startDate === booking.startDate && days === booking.days) {
+    throw badRequest('The booking is already on those dates');
+  }
+  if (booking.status === 'CONFIRMED' && body.photographerInformed !== true) {
+    throw badRequest(
+      'Please confirm the photographer has been informed before rescheduling a confirmed booking.',
+    );
+  }
+  const booked = photographerById.get(booking.photographerId);
+  if (booked) assertPhotographerAvailable(booked, startDate, days, booking.id);
+  if (booking.assignedPhotographerId
+    && booking.assignedPhotographerId !== booking.photographerId) {
+    const assigned = photographerById.get(booking.assignedPhotographerId);
+    if (assigned) assertPhotographerAvailable(assigned, startDate, days, booking.id);
+  }
+  const oldStart = booking.startDate;
+  const oldDays = booking.days;
+  transact(() => {
+    booking.startDate = startDate;
+    booking.days = days;
+    booking.totalPrice = booking.packagePricePerDay * days;
+    booking.advanceAmount = Math.round(booking.totalPrice * ADVANCE_RATE);
+    booking.balanceAmount = booking.totalPrice - booking.advanceAmount;
+    booking.advanceDueNow = booking.status === 'CONFIRMED' ? booking.advanceAmount : 0;
+    booking.rescheduleCount = (booking.rescheduleCount || 0) + 1;
+    booking.updatedAt = new Date().toISOString();
+    booking.timeline.push(timelineEntry(
+      booking.status,
+      `Rescheduled from ${oldStart} (${oldDays} day${oldDays > 1 ? 's' : ''}) `
+      + `to ${startDate} (${days} day${days > 1 ? 's' : ''}).`
+      + (booking.status === 'CONFIRMED'
+        ? ` Photographer informed; 20% advance is now ₹${booking.advanceAmount.toLocaleString('en-IN')}.`
+        : ' Still on the waiting list — pay ₹0 until a photographer is assigned.'),
+    ));
+    recordNotification(
+      'BOOKING_RESCHEDULED',
+      `Booking ${booking.id} rescheduled from ${oldStart} to ${startDate} `
+      + `(${days} day${days > 1 ? 's' : ''}). Status: ${booking.status}.`,
+      booking.id,
+    );
+  });
+  logEvent('info', 'booking_rescheduled', { bookingId: booking.id, startDate, days });
+  sendJson(res, 200, { booking: bookingView(booking) });
+}
+
+/**
+ * GET /api/bookings/:id/invoice — invoice DATA (frontend renders/prints).
+ * Owner or admin only (404 otherwise). Amounts are recomputed from the
+ * locked package price so the invoice can never disagree with the
+ * booking. No tax is invented: GST is stated as not included, and
+ * paymentStatus never claims money was received — this system tracks
+ * what is DUE (₹0 waiting, 20% advance confirmed, balance pre-event).
+ */
+function handleBookingInvoice(req, res, id) {
+  const user = requireAuth(req);
+  const booking = findBookingOr404(id);
+  if (booking.userId !== user.id && user.role !== 'ADMIN') {
+    throw notFound('Booking not found');
+  }
+  const photographer = photographerById.get(
+    booking.assignedPhotographerId || booking.photographerId,
+  );
+  const paymentStatus = {
+    WAITING_LIST: 'NO_PAYMENT_DUE_YET',
+    CONFIRMED: 'ADVANCE_DUE',
+    COMPLETED: 'EVENT_COMPLETED',
+    CANCELLED: 'CANCELLED_NOTHING_DUE',
+  }[booking.status];
+  sendJson(res, 200, {
+    invoice: {
+      invoiceNumber: `INV-${booking.id}`,
+      bookingId: booking.id,
+      issuedAt: new Date().toISOString(),
+      status: booking.status,
+      paymentStatus,
+      seller: { name: 'CaptureMoments', note: 'AWS-Powered Photographer Booking System' },
+      customer: { name: booking.name, mobile: booking.mobile },
+      photographer: photographer
+        ? { id: photographer.id, name: photographer.name, city: photographer.city }
+        : { id: booking.photographerId, name: booking.photographerName, city: booking.city },
+      event: {
+        type: booking.eventType, city: booking.city, venue: booking.venue,
+        startDate: booking.startDate,
+        endDate: addDays(booking.startDate, booking.days - 1),
+        days: booking.days,
+      },
+      lineItems: [{
+        description: `${booking.packageTier} package — ${booking.eventType} photography`,
+        quantityDays: booking.days,
+        unitPricePerDay: booking.packagePricePerDay,
+        amount: booking.totalPrice,
+      }],
+      currency: 'INR',
+      subtotal: booking.totalPrice,
+      taxNote: 'GST not included; no tax is charged in this demo invoice.',
+      totalPrice: booking.totalPrice,
+      advancePercent: 20,
+      advanceAmount: booking.advanceAmount,
+      balanceAmount: booking.balanceAmount,
+      advanceDueNow: booking.status === 'CONFIRMED' ? booking.advanceAmount : 0,
+      balanceDueNote: booking.status === 'WAITING_LIST'
+        ? 'Pay ₹0 now. The 20% advance becomes due only after a photographer is assigned.'
+        : 'Balance is payable before the event.',
+    },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1133,19 +1544,20 @@ async function handleCreateReview(req, res, photographerId) {
   if (!photographer) throw notFound('Photographer not found');
   const body = await readJsonBody(req);
 
-  const rating = Number(body.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    throw badRequest('Rating must be a whole number between 1 and 5');
-  }
+  const rating = requireWholeNumber(body.rating, 'Rating', 1, 5);
   const comment = requireString(body.comment, 'Comment', 800, 3);
-  const eventType = cleanString(body.eventType, 60);
-  if (eventType && !EVENTS.includes(eventType)) {
-    throw badRequest(`Unknown event type: ${eventType}`);
+  const eventRaw = strictString(body.eventType, 'Event type', 60);
+  if (eventRaw && !EVENTS.some((e) => e.toLowerCase() === eventRaw.toLowerCase())) {
+    throw badRequest(`Unknown event type: ${eventRaw}`);
   }
 
+  // Eligible only for the photographer who actually shot the event:
+  // the assigned photographer (falling back to the booked one if a
+  // confirmed booking somehow has no assignee). One booking therefore
+  // yields exactly one review, never two.
   const eligibleBookings = db.bookings.filter(
     (b) => b.userId === user.id
-      && b.photographerId === photographerId
+      && (b.assignedPhotographerId || b.photographerId) === photographerId
       && (b.status === 'CONFIRMED' || b.status === 'COMPLETED'),
   );
   if (eligibleBookings.length === 0) {
@@ -1175,8 +1587,7 @@ async function handleCreateReview(req, res, photographerId) {
     verifiedBooking: true,
     createdAt: new Date().toISOString(),
   };
-  db.reviews.unshift(review);
-  saveDb();
+  transact(() => { db.reviews.unshift(review); });
   logEvent('info', 'review_created', {
     photographerId, bookingId: booking.id, rating,
   });
@@ -1263,7 +1674,7 @@ async function handleAdminAssign(req, res, id) {
     throw conflict(`A ${booking.status.toLowerCase()} booking cannot be assigned`);
   }
 
-  const requested = cleanString(body.assignedPhotographer, 80);
+  const requested = strictString(body.assignedPhotographer, 'Assigned photographer', 80);
   // Only a real photographer from the catalogue may be assigned — by id
   // ("ph8") or exact display name; no name means the photographer the
   // customer originally booked. Invented names are rejected so a typo
@@ -1284,6 +1695,7 @@ async function handleAdminAssign(req, res, id) {
   );
   const assignedName = assigned.name;
 
+  transact(() => {
   booking.assignedPhotographer = assignedName;
   booking.assignedPhotographerId = assigned.id;
   booking.status = 'CONFIRMED';
@@ -1302,7 +1714,7 @@ async function handleAdminAssign(req, res, id) {
     + `20% advance of ₹${booking.advanceAmount.toLocaleString('en-IN')} is now due.`,
     booking.id,
   );
-  saveDb();
+  });
   logEvent('info', 'booking_confirmed', {
     bookingId: booking.id, assignedPhotographer: assignedName,
   });
@@ -1316,6 +1728,7 @@ function handleAdminComplete(req, res, id) {
   if (booking.status !== 'CONFIRMED') {
     throw conflict('Only a confirmed booking can be marked completed');
   }
+  transact(() => {
   booking.status = 'COMPLETED';
   booking.updatedAt = new Date().toISOString();
   booking.timeline.push(timelineEntry(
@@ -1328,7 +1741,7 @@ function handleAdminComplete(req, res, id) {
     `Booking ${booking.id} marked completed. Review invitation sent to the customer.`,
     booking.id,
   );
-  saveDb();
+  });
   logEvent('info', 'booking_completed', { bookingId: booking.id });
   sendJson(res, 200, { booking: bookingView(booking) });
 }
@@ -1336,6 +1749,100 @@ function handleAdminComplete(req, res, id) {
 function handleAdminNotifications(req, res) {
   requireAdmin(req);
   sendJson(res, 200, { notifications: db.notifications });
+}
+
+
+/**
+ * Admin photographer availability (blocked dates = leave / illness /
+ * personal days). Blocked dates merge into the public bookedDates and
+ * the double-booking guard, so customers simply see the photographer
+ * as unavailable. A date that already carries a non-cancelled booking
+ * for that photographer cannot be blocked (409) — cancel/reschedule
+ * the booking first, so the calendar never contradicts a customer.
+ *   GET    /api/admin/photographers/:id/blocked-dates
+ *   POST   /api/admin/photographers/:id/blocked-dates
+ *          { date: "YYYY-MM-DD", reason? } or { dates: [...], reason? }
+ *          (max 31 dates per call; re-blocking is idempotent)
+ *   DELETE /api/admin/photographers/:id/blocked-dates/:date
+ */
+function photographerOr404(id) {
+  const photographer = photographerById.get(id);
+  if (!photographer) throw notFound('Photographer not found');
+  return photographer;
+}
+
+function handleAdminListBlocked(req, res, photographerId) {
+  requireAdmin(req);
+  photographerOr404(photographerId);
+  const blockedDates = db.blockedDates
+    .filter((b) => b.photographerId === photographerId)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  sendJson(res, 200, { photographerId, blockedDates });
+}
+
+async function handleAdminBlockDates(req, res, photographerId) {
+  const admin = requireAdmin(req);
+  const photographer = photographerOr404(photographerId);
+  const body = await readJsonBody(req);
+  const rawDates = body.dates !== undefined ? body.dates : [body.date];
+  if (!Array.isArray(rawDates) || rawDates.length === 0 || rawDates.length > 31) {
+    throw badRequest('Provide a date, or a dates list of 1 to 31 dates');
+  }
+  const reason = strictString(body.reason, 'Reason', 200);
+  const dates = [...new Set(rawDates.map((d) => parseDateOnly(d, 'Blocked date')))];
+  for (const date of dates) requireBookableDate(date, 'Blocked date');
+  for (const date of dates) {
+    const clash = db.bookings.some((b) => b.status !== 'CANCELLED'
+      && (b.photographerId === photographerId
+        || b.assignedPhotographerId === photographerId)
+      && rangesOverlap(date, 1, b.startDate, b.days));
+    if (clash) {
+      throw conflict(
+        `${photographer.name} already has a booking on ${date}. `
+        + 'Cancel or reschedule it before blocking that date.',
+      );
+    }
+  }
+  let added = 0;
+  transact(() => {
+    for (const date of dates) {
+      if (db.blockedDates.some(
+        (b) => b.photographerId === photographerId && b.date === date,
+      )) continue;
+      db.blockedDates.push({
+        photographerId, date, reason: reason || null,
+        createdBy: admin.id, createdAt: new Date().toISOString(),
+      });
+      added += 1;
+    }
+  });
+  logEvent('info', 'photographer_dates_blocked', { photographerId, added });
+  sendJson(res, added > 0 ? 201 : 200, {
+    photographerId,
+    added,
+    blockedDates: db.blockedDates
+      .filter((b) => b.photographerId === photographerId)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  });
+}
+
+function handleAdminUnblockDate(req, res, photographerId, date) {
+  requireAdmin(req);
+  photographerOr404(photographerId);
+  parseDateOnly(date, 'Blocked date');
+  const exists = db.blockedDates.some(
+    (b) => b.photographerId === photographerId && b.date === date,
+  );
+  if (!exists) throw notFound('That date is not blocked for this photographer');
+  transact(() => {
+    db.blockedDates = db.blockedDates.filter(
+      (b) => !(b.photographerId === photographerId && b.date === date),
+    );
+  });
+  logEvent('info', 'photographer_date_unblocked', { photographerId, date });
+  sendJson(res, 200, {
+    photographerId, removed: date, blockedDates: blockedDatesFor(photographerId),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1463,10 +1970,21 @@ const ROUTES = [
   },
   { method: 'POST', pattern: /^\/api\/auth\/register$/, handler: handleRegister },
   { method: 'POST', pattern: /^\/api\/auth\/login$/, handler: handleLogin },
+  { method: 'POST', pattern: /^\/api\/auth\/change-password$/, handler: handleChangePassword },
   { method: 'GET', pattern: /^\/api\/auth\/me$/, handler: handleMe },
   { method: 'POST', pattern: /^\/api\/bookings$/, handler: handleCreateBooking },
   { method: 'GET', pattern: /^\/api\/bookings$/, handler: handleMyBookings },
   { method: 'GET', pattern: /^\/api\/bookings\/search$/, handler: handleSearchBooking },
+  {
+    method: 'POST',
+    pattern: /^\/api\/bookings\/([\w-]+)\/reschedule$/,
+    handler: (req, res, url, m) => handleRescheduleBooking(req, res, m[1]),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/bookings\/([\w-]+)\/invoice$/,
+    handler: (req, res, url, m) => handleBookingInvoice(req, res, m[1]),
+  },
   {
     method: 'POST',
     pattern: /^\/api\/bookings\/([\w-]+)\/cancel$/,
@@ -1485,6 +2003,21 @@ const ROUTES = [
     handler: (req, res, url, m) => handleAdminComplete(req, res, m[1]),
   },
   { method: 'GET', pattern: /^\/api\/admin\/notifications$/, handler: handleAdminNotifications },
+  {
+    method: 'GET',
+    pattern: /^\/api\/admin\/photographers\/([\w-]+)\/blocked-dates$/,
+    handler: (req, res, url, m) => handleAdminListBlocked(req, res, m[1]),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/admin\/photographers\/([\w-]+)\/blocked-dates$/,
+    handler: (req, res, url, m) => handleAdminBlockDates(req, res, m[1]),
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/admin\/photographers\/([\w-]+)\/blocked-dates\/(\d{4}-\d{2}-\d{2})$/,
+    handler: (req, res, url, m) => handleAdminUnblockDate(req, res, m[1], m[2]),
+  },
 ];
 
 async function dispatch(req, res, url) {
@@ -1496,7 +2029,8 @@ async function dispatch(req, res, url) {
       const match = pathname.match(route.pattern);
       if (!match) continue;
       pathMatched = true;
-      if (route.method !== req.method) continue;
+      const method = req.method === 'HEAD' ? 'GET' : req.method;
+      if (route.method !== method) continue;
       await route.handler(req, res, url, match);
       return;
     }
@@ -1528,14 +2062,19 @@ const server = http.createServer(async (req, res) => {
     if (res.headersSent) {
       res.destroy();
     } else if (err instanceof HttpError) {
-      sendJson(res, err.status, { error: err.message });
+      if (err.headers) {
+        for (const [k, v] of Object.entries(err.headers)) res.setHeader(k, v);
+      }
+      sendJson(res, err.status, { error: err.message, code: err.code });
     } else {
       // Unexpected failure: log the detail, tell the client nothing
       // beyond a friendly, safe message.
       logEvent('error', 'unhandled_error', {
         message: err.message, stack: err.stack, path: routeForLog,
       });
-      sendJson(res, 500, { error: 'Something went wrong. Please try again.' });
+      sendJson(res, 500, {
+        error: 'Something went wrong. Please try again.', code: 'INTERNAL_ERROR',
+      });
     }
   } finally {
     logRequest(req, res, startedAt, routeForLog);

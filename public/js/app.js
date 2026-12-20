@@ -10,8 +10,9 @@
      8. Filters + photographer grid (favourites, compare, recent)
      9. Compare drawer + modal    10. Profile (gallery, calendar,
         packages, reviews, booking)  11. Lightbox
-    12. Auth                      13. My Bookings + cancel flow
-    14. Admin dashboard           15. Keyboard / focus management, init
+    12. Auth + change password    13. My Bookings (receipt/invoice,
+        reschedule, cancel)       14. Admin (assign, blocked dates)
+    15. Keyboard / focus management, init
 
    Rules baked in (locked product decisions):
    • ₹0 due now — the 20% advance is only mentioned inside a booking
@@ -35,8 +36,30 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
 /** Only allow http(s)/relative image URLs through; anything else → ''. */
 function safeUrl(url) {
   const u = String(url ?? '').trim();
-  if (/^https?:\/\//i.test(u) || u.startsWith('/')) return esc(u);
+  /* http(s) or same-origin path only — never protocol-relative (//host)
+     or backslash tricks, which would silently load a third-party origin. */
+  if (/^https?:\/\//i.test(u) || (u.startsWith('/') && !u.startsWith('//') && !u.startsWith('/\\'))) {
+    return esc(u);
+  }
   return '';
+}
+/** Same allow-list, unescaped — for direct DOM assignment (img.src),
+    where HTML-escaping would corrupt '&' in query strings. */
+function rawSafeUrl(url) {
+  const u = String(url ?? '').trim();
+  if (/^https?:\/\//i.test(u) || (u.startsWith('/') && !u.startsWith('//') && !u.startsWith('/\\'))) return u;
+  return '';
+}
+/** Escape `text`, wrapping the first case-insensitive match of `query`
+    in <mark>. Segments are escaped separately, so this stays XSS-safe. */
+function highlightHTML(text, query) {
+  const t = String(text ?? '');
+  const q = String(query ?? '').trim();
+  if (!q) return esc(t);
+  const at = t.toLowerCase().indexOf(q.toLowerCase());
+  if (at < 0) return esc(t);
+  return esc(t.slice(0, at)) + '<mark>' + esc(t.slice(at, at + q.length)) + '</mark>'
+    + esc(t.slice(at + q.length));
 }
 
 /** ₹ with Indian digit grouping: 125000 → ₹1,25,000 */
@@ -47,7 +70,7 @@ const numIN = (n) => (Number(n) || 0).toLocaleString('en-IN');
 function fmtDate(value) {
   if (!value) return '—';
   const d = new Date(String(value).length === 10 ? value + 'T00:00:00' : value);
-  if (Number.isNaN(d.getTime())) return esc(value);
+  if (Number.isNaN(d.getTime())) return '—'; /* never echo a raw API string */
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function fmtDateTime(value) {
@@ -118,28 +141,28 @@ const FALLBACK_CITIES = [
   'Jaipur', 'Udaipur', 'Kochi', 'Goa',
 ];
 const FALLBACK_EVENTS = [
-  'Wedding', 'Engagement', 'Reception', 'Birthday', 'Baby Shower',
-  'Housewarming', 'Corporate', 'Portrait', 'Pre-Wedding', 'Festival',
+  'Wedding', 'Engagement', 'Haldi/Mehendi/Sangeet', 'Birthday', 'Baby Shower',
+  'Housewarming', 'Corporate', 'College Fest', 'Portrait', 'Product Shoot',
 ];
 /* Shown ONLY if the API is unreachable, so the design never renders as a
    broken empty page during a demo. A toast says so plainly. */
 const FALLBACK_PHOTOGRAPHERS = [
-  ['Aarav Reddy', 'Tirupati', 4.9, 132, 28000, ['Wedding', 'Reception']],
-  ['Priya Nair', 'Kochi', 4.8, 98, 24000, ['Wedding', 'Portrait']],
-  ['Karthik Rao', 'Hyderabad', 4.9, 176, 35000, ['Wedding', 'Pre-Wedding']],
-  ['Sneha Kulkarni', 'Bengaluru', 4.7, 84, 22000, ['Birthday', 'Baby Shower']],
-  ['Vikram Mehta', 'Mumbai', 4.8, 210, 45000, ['Corporate', 'Wedding']],
-  ['Ananya Iyer', 'Chennai', 4.9, 121, 27000, ['Engagement', 'Wedding']],
-  ['Rohan Singh', 'Jaipur', 4.6, 67, 20000, ['Pre-Wedding', 'Portrait']],
-  ['Meera Joshi', 'Udaipur', 4.8, 93, 32000, ['Wedding', 'Engagement']],
-  ['Diego Fernandes', 'Goa', 4.7, 76, 26000, ['Wedding', 'Festival']],
-  ['Divya Sharma', 'Hyderabad', 4.8, 144, 30000, ['Housewarming', 'Birthday']],
-  ['Arjun Menon', 'Bengaluru', 4.6, 59, 19000, ['Portrait', 'Corporate']],
-  ['Kavya Reddy', 'Tirupati', 4.9, 108, 25000, ['Baby Shower', 'Engagement']],
+  ['Aarav Sharma', 'Udaipur', 4.95, 148, 68000, ['Wedding', 'Engagement']],
+  ['Suhani Rathore', 'Jaipur', 4.94, 139, 58000, ['Wedding', 'Haldi/Mehendi/Sangeet']],
+  ['Meera Krishnan', 'Chennai', 4.92, 132, 42000, ['Wedding', 'Housewarming']],
+  ['Ananya Deshmukh', 'Mumbai', 4.90, 121, 62000, ['Wedding', 'Corporate']],
+  ['Diya Nair', 'Kochi', 4.89, 84, 35000, ['Wedding', 'Baby Shower']],
+  ['Vikramaditya Rao', 'Hyderabad', 4.88, 114, 52000, ['Wedding', 'Engagement']],
+  ['Kabir D\u2019Souza', 'Goa', 4.87, 91, 48000, ['Wedding', 'Portrait']],
+  ['Karthikeya Varma', 'Tirupati', 4.85, 96, 24000, ['Wedding', 'Housewarming']],
+  ['Ishita Kapoor', 'Mumbai', 4.84, 67, 32000, ['Portrait', 'Product Shoot']],
+  ['Rohan Kulkarni', 'Bengaluru', 4.82, 109, 38000, ['Corporate', 'College Fest']],
+  ['Nandini Reddy', 'Hyderabad', 4.78, 74, 22000, ['Baby Shower', 'Birthday']],
+  ['Siddharth Menon', 'Bengaluru', 4.75, 58, 19000, ['College Fest', 'Portrait']],
 ].map(([name, city, rating, reviewsCount, pricePerDay, specialties], i) => ({
   id: `demo-${i + 1}`, name, city, state: '', rating, reviewsCount, pricePerDay,
   image: `https://picsum.photos/seed/capturemoments${i + 1}/900/675`,
-  specialties, verified: i % 4 !== 3, responseTime: 'within a few hours',
+  specialties, verified: i < 10, responseTime: 'within a few hours',
   bookedDates: [], demo: true,
 }));
 
@@ -152,10 +175,16 @@ const state = {
   photographers: [],     // current grid result
   allPhotographers: [],  // unfiltered cache (suggestions / compare / admin)
   filters: { q: '', city: '', event: '', maxBudget: 0, sort: 'rating', favsOnly: false },
-  favourites: new Set(store.get('cm_favs', [])),
-  compare: new Set(store.get('cm_compare', [])),
-  recent: store.get('cm_recent', []),   // [{id,name,city,image,rating}]
+  favourites: new Set((store.get('cm_favs', []) || []).map(String)),
+  compare: new Set((store.get('cm_compare', []) || []).map(String)),
+  recent: (store.get('cm_recent', []) || [])
+    .filter((r) => r && r.id && r.name).slice(0, 8), // [{id,name,city,image,rating}]
+  rosterComplete: false, // true once the full unfiltered roster is cached
+  renderedBookings: [],  // last list shown (receipt lookup, incl. search hits)
   myBookings: [],
+  adminBlockedPhotographerId: '', // admin availability panel selection
+  blockedRequestId: 0,   // guards out-of-order blocked-dates responses
+  invoiceRequestId: 0,   // guards stale invoice responses after close/reopen
   profile: null,         // photographer currently open
   demoMode: false,
   gridRequestId: 0,      // guards against out-of-order filter responses
@@ -219,7 +248,14 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error(data.error || data.message || `Something went wrong (${res.status}).`);
     err.status = res.status;
-    if (res.status === 401 && state.token) setUser(null, ''); // stale session
+    err.code = data.code || '';
+    /* A 401 normally means a stale session — except change-password,
+       where 401 means "current password incorrect" and the (valid)
+       session must survive so the user can retry. */
+    if (res.status === 401 && state.token
+        && !String(path).includes('/api/auth/change-password')) {
+      setUser(null, '');
+    }
     throw err;
   }
   return data;
@@ -257,7 +293,7 @@ async function withLoading(btn, label, fn) {
 let revealObserver = null;
 function observeReveals(root = document) {
   if (!('IntersectionObserver' in window) || reducedMotion()) {
-    $$('.reveal', root).forEach((el) => el.classList.add('in'));
+    $$('.reveal', root).forEach((el) => { el.classList.add('in'); el.style.transitionDelay = ''; });
     return;
   }
   revealObserver ??= new IntersectionObserver((entries) => {
@@ -265,6 +301,11 @@ function observeReveals(root = document) {
       if (entry.isIntersecting) {
         entry.target.classList.add('in');
         revealObserver.unobserve(entry.target);
+        /* The inline stagger delay must not linger: it would also delay
+           every later hover/focus transition on the same element. */
+        if (entry.target.style.transitionDelay) {
+          setTimeout(() => { entry.target.style.transitionDelay = ''; }, 900);
+        }
       }
     });
   }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' });
@@ -364,6 +405,10 @@ function initHeader() {
     if (!menu.classList.contains('hidden') && !menu.contains(e.target)) closeMenu();
   });
   $$('#userMenu a').forEach((a) => a.addEventListener('click', closeMenu));
+  $('#changePasswordBtn').addEventListener('click', () => {
+    closeMenu();
+    openChangePassword();
+  });
   $('#signOutBtn').addEventListener('click', () => {
     closeMenu();
     setUser(null, '');
@@ -537,8 +582,8 @@ function attachSuggestions(input, box) {
       ? items.map((item, i) => `
           <div class="suggestion ${i === activeIndex ? 'active' : ''}" id="${box.id}-opt-${i}"
                   role="option" aria-selected="${i === activeIndex}" data-sug="${i}">
-            ${item.image ? `<img src="${safeUrl(item.image)}" alt="" loading="lazy">` : ''}
-            <span class="sug-main"><strong>${esc(item.label)}</strong><small>${esc(item.sub)}</small></span>
+            ${item.image ? `<img src="${safeUrl(item.image)}" alt="" loading="lazy" decoding="async" width="38" height="38">` : ''}
+            <span class="sug-main"><strong>${highlightHTML(item.label, input.value)}</strong><small>${highlightHTML(item.sub, input.value)}</small></span>
             <span class="sug-kind">${esc(item.kind)}</span>
           </div>`).join('')
       : '<p class="suggestions-empty">No matches yet — press Enter to search anyway.</p>';
@@ -734,6 +779,9 @@ async function loadPhotographers({ keepScroll = false } = {}) {
       if (!state.allPhotographers.length && !f.q && !f.city && !f.event && !f.maxBudget) {
         state.allPhotographers = list;
       }
+      if (!f.q && !f.city && !f.event && !f.maxBudget && !f.favsOnly) {
+        state.rosterComplete = true;
+      }
     } catch (err) {
       if (requestId !== state.gridRequestId) return;
       state.demoMode = true;
@@ -743,6 +791,7 @@ async function loadPhotographers({ keepScroll = false } = {}) {
   if (requestId !== state.gridRequestId) return; // a newer filter won
   if (list === null) {
     if (!state.allPhotographers.length) state.allPhotographers = FALLBACK_PHOTOGRAPHERS;
+    state.rosterComplete = true;
     list = filterLocally(state.allPhotographers);
   } else if (f.favsOnly) {
     list = list.filter((p) => state.favourites.has(String(p.id)));
@@ -767,14 +816,14 @@ function cardHTML(p, index) {
   <article class="card reveal" style="transition-delay:${Math.min(index, 8) * 55}ms"
            data-card="${esc(id)}">
     <div class="card-img">
-      <img loading="lazy" src="${safeUrl(p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
+      <img loading="lazy" decoding="async" fetchpriority="low" width="800" height="600" src="${safeUrl(p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
       <button type="button" class="card-compare" data-compare="${esc(id)}"
               aria-pressed="${inCompare}" aria-label="${inCompare ? 'Remove' : 'Add'} ${esc(p.name)} ${inCompare ? 'from' : 'to'} comparison">
         <span class="compare-box" aria-hidden="true">${inCompare ? ICON.check : ''}</span>Compare
       </button>
       <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(id)}"
               aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
-      <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic</small></span>
+      <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic 4 hrs</small></span>
     </div>
     <div class="card-body">
       <div class="card-top">
@@ -854,7 +903,7 @@ function renderRecent() {
   $('#recentStrip').innerHTML = state.recent.map((r) => `
     <button type="button" class="recent-card" data-recent="${esc(r.id)}"
             aria-label="View ${esc(r.name)} again">
-      <img src="${safeUrl(r.image)}" alt="" loading="lazy">
+      <img src="${safeUrl(r.image)}" alt="" loading="lazy" decoding="async" width="56" height="56">
       <span><strong>${esc(r.name)}</strong>
       <small>${esc(r.city)} · ★ ${Number(r.rating).toFixed(1)}</small></span>
     </button>`).join('');
@@ -890,7 +939,16 @@ function comparePhotographers() {
       || state.photographers.find((p) => String(p.id) === id))
     .filter(Boolean);
 }
+let compareDrawerTimer = null;
 function syncCompareUI() {
+  /* Prune persisted picks that no longer exist — only once the full
+     roster is known, so a filtered cache can't delete valid picks. */
+  if (state.rosterComplete && state.compare.size) {
+    const known = new Set(state.allPhotographers.map((p) => String(p.id)));
+    const before = state.compare.size;
+    state.compare = new Set([...state.compare].filter((id) => known.has(id)));
+    if (state.compare.size !== before) store.set('cm_compare', [...state.compare]);
+  }
   $$('[data-compare]').forEach((btn) => {
     const on = state.compare.has(String(btn.dataset.compare));
     btn.setAttribute('aria-pressed', String(on));
@@ -899,10 +957,25 @@ function syncCompareUI() {
   });
   const people = comparePhotographers();
   const drawer = $('#compareDrawer');
-  drawer.classList.toggle('hidden', people.length === 0);
-  if (!people.length) return;
+  if (!people.length) {
+    /* Animate out instead of vanishing, unless already hidden/leaving. */
+    if (!drawer.classList.contains('hidden') && !drawer.classList.contains('leaving')
+        && !reducedMotion()) {
+      drawer.classList.add('leaving');
+      clearTimeout(compareDrawerTimer);
+      compareDrawerTimer = setTimeout(() => {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('leaving');
+      }, 230);
+    } else if (reducedMotion()) {
+      drawer.classList.add('hidden');
+    }
+    return;
+  }
+  clearTimeout(compareDrawerTimer);
+  drawer.classList.remove('hidden', 'leaving');
   $('#compareThumbs').innerHTML = people
-    .map((p) => `<img src="${safeUrl(p.image)}" alt="${esc(p.name)}">`).join('');
+    .map((p) => `<img src="${safeUrl(p.image)}" alt="${esc(p.name)}" decoding="async" width="46" height="46">`).join('');
   $('#compareDrawerText').innerHTML =
     `${plural(people.length, 'photographer')} selected` +
     `<small>${people.length < 2 ? 'Pick at least one more to compare.' : 'Ready when you are.'}</small>`;
@@ -951,7 +1024,7 @@ async function openCompare() {
         <thead><tr><th scope="col"><span class="sr-only">Detail</span></th>
           ${enriched.map((p) => `
             <th scope="col"><div class="compare-person">
-              <img src="${safeUrl(p.image)}" alt="${esc(p.name)}">
+              <img src="${safeUrl(p.image)}" alt="${esc(p.name)}" decoding="async" width="380" height="285">
               <strong>${esc(p.name)}</strong>
               <small>${esc(p.city)}${p.verified ? ' · Verified' : ''}</small><br>
               <button type="button" class="compare-remove" data-compare-remove="${esc(p.id)}">Remove</button>
@@ -1111,7 +1184,9 @@ async function checkReviewEligibility(photographer) {
   return { eligible, reason: eligible ? '' : 'nobooking' };
 }
 
+let profileRequestId = 0;
 async function openProfile(id) {
+  const requestId = ++profileRequestId;
   const modal = $('#profileModal');
   modal.innerHTML = `
     <div class="profile-head"><h2>Loading profile…</h2>
@@ -1135,6 +1210,7 @@ async function openProfile(id) {
       if (err.status === 404) { closeProfile(); toast('That photographer could not be found.', 'error'); return; }
     }
   }
+  if (requestId !== profileRequestId) return; // closed/superseded while loading
   if (!p) {
     const cached = state.allPhotographers.find((x) => String(x.id) === String(id));
     if (!cached) { closeProfile(); toast('Could not load that profile. Please try again.', 'error'); return; }
@@ -1146,9 +1222,11 @@ async function openProfile(id) {
   pushRecent(p);
   history.replaceState(null, '', `#ph-${encodeURIComponent(p.id)}`);
   const eligibility = await checkReviewEligibility(p);
+  if (requestId !== profileRequestId) return;
   renderProfile(p, reviews, eligibility);
 }
 function closeProfile() {
+  profileRequestId += 1; // invalidate any in-flight profile load
   closeModal('profileBackdrop');
   state.profile = null;
   if (location.hash.startsWith('#ph-')) history.replaceState(null, '', '#photographers');
@@ -1187,7 +1265,7 @@ function renderProfile(p, reviews, eligibility) {
       <section class="profile-block" aria-label="About ${esc(p.name)}">
         <button type="button" class="profile-hero" data-lightbox-open="0"
              aria-label="Open photo gallery">
-          <img src="${safeUrl(p.portfolio[0]?.url || p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}">
+          <img src="${safeUrl(p.portfolio[0]?.url || p.image)}" alt="${esc(p.name)} photography in ${esc(p.city)}" decoding="async" fetchpriority="high" width="1280" height="800">
         </button>
         <h3 style="margin-top:28px">About ${esc(firstName(p.name))}</h3>
         <p class="profile-bio">${esc(p.bio ||
@@ -1209,7 +1287,7 @@ function renderProfile(p, reviews, eligibility) {
           ${p.portfolio.map((item, i) => `
             <button type="button" class="portfolio-item" data-lightbox-open="${i}"
                     aria-label="View photo: ${esc(item.caption)}">
-              <img loading="lazy" src="${safeUrl(item.url)}" alt="${esc(item.caption)}">
+              <img loading="lazy" decoding="async" fetchpriority="low" width="600" height="600" src="${safeUrl(item.url)}" alt="${esc(item.caption)}">
               <span class="portfolio-cap">${esc(item.caption)}</span>
             </button>`).join('')}
         </div>
@@ -1324,14 +1402,26 @@ function renderProfile(p, reviews, eligibility) {
         <button type="submit" class="btn btn-primary btn-lg w-full" id="bkSubmit" style="margin-top:18px">
           Request booking
         </button>
-        <p class="booking-trust">${ICON.shield}<span>No payment now. The advance is due only after
-          ${esc(firstName(p.name))} is assigned and your date is confirmed.</span></p>
+        <p class="booking-trust">${ICON.shield}<span>No payment now. The advance is due within
+          48 hours after ${esc(firstName(p.name))} is assigned and your date is confirmed —
+          if it is not paid, the date hold is released. Cancelling while waiting is free;
+          after assignment, please inform your photographer first.</span></p>
       </form>
     </aside>
   </div>`;
 
   modal.scrollTop = 0;
+  modal.setAttribute('aria-label', `Photographer profile: ${p.name}`);
   wireProfile(p, reviews, eligibility);
+  /* innerHTML replacement destroyed the previously focused element;
+     move focus into the dialog so keyboard/screen-reader users land
+     in the profile, not back at <body>. */
+  modal.querySelector('[data-profile-close]')?.focus({ preventScroll: true });
+  if (!reducedMotion()) {
+    modal.animate(
+      [{ opacity: 0.55, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
 }
 
 function reviewHTML(r) {
@@ -1419,7 +1509,8 @@ function wireProfile(p, reviews, eligibility) {
     const advance = Math.round(total * 0.2);
     $('#bkSummary').innerHTML = `
       <div class="pay-note"><strong>Pay ₹0 now.</strong> The 20% advance (${inr(advance)})
-        is due only after ${esc(firstName(p.name))} is assigned and your date is confirmed.</div>
+        is due within 48 hours after ${esc(firstName(p.name))} is assigned and your date
+        is confirmed; unpaid holds are released.</div>
       <div class="summary-row"><span>${esc(pkg.tier)} ${inr(pkg.pricePerDay)}/day × ${booking.days} day${booking.days > 1 ? 's' : ''}</span>
         <span>${inr(total)}</span></div>
       <div class="summary-row zero-now"><span>Due now</span><span>₹0</span></div>
@@ -1460,7 +1551,7 @@ function wireProfile(p, reviews, eligibility) {
     booking.days = Math.max(1, booking.days - 1); paintDays();
   });
   $('#bkDaysPlus').addEventListener('click', () => {
-    booking.days = Math.min(14, booking.days + 1); paintDays();
+    booking.days = Math.min(7, booking.days + 1); paintDays();
   });
 
   /* Availability calendar */
@@ -1622,15 +1713,30 @@ function wireProfile(p, reviews, eligibility) {
   if (reviewForm) {
     let rating = 0;
     const hints = ['', 'Not for me', 'Okay', 'Good', 'Great', 'Unforgettable'];
-    $$('#starRow [data-star]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        rating = Number(btn.dataset.star);
-        $$('#starRow [data-star]').forEach((b) => {
-          const on = Number(b.dataset.star) <= rating;
-          b.classList.toggle('on', on);
-          b.setAttribute('aria-checked', String(Number(b.dataset.star) === rating));
-        });
-        $('#starHint').textContent = `${rating} of 5 — ${hints[rating]}`;
+    const starBtns = $$('#starRow [data-star]');
+    const chooseStar = (value, focus = false) => {
+      rating = value;
+      starBtns.forEach((b) => {
+        const n = Number(b.dataset.star);
+        b.classList.toggle('on', n <= rating);
+        b.setAttribute('aria-checked', String(n === rating));
+        /* Roving tabindex: one Tab stop for the whole radiogroup. */
+        b.tabIndex = n === Math.max(1, rating) ? 0 : -1;
+      });
+      $('#starHint').textContent = `${rating} of 5 — ${hints[rating]}`;
+      if (focus) starBtns[rating - 1]?.focus();
+    };
+    starBtns.forEach((btn, i) => { btn.tabIndex = i === 0 ? 0 : -1; });
+    starBtns.forEach((btn) => {
+      btn.addEventListener('click', () => chooseStar(Number(btn.dataset.star)));
+      btn.addEventListener('keydown', (e) => {
+        const current = Number(btn.dataset.star);
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          e.preventDefault(); chooseStar(Math.min(5, current + 1), true);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+          e.preventDefault(); chooseStar(Math.max(1, current - 1), true);
+        } else if (e.key === 'Home') { e.preventDefault(); chooseStar(1, true); }
+        else if (e.key === 'End') { e.preventDefault(); chooseStar(5, true); }
       });
     });
     reviewForm.addEventListener('submit', async (e) => {
@@ -1662,10 +1768,17 @@ function wireProfile(p, reviews, eligibility) {
 }
 function showFieldError(input, errorEl, message) {
   input?.classList.add('invalid');
-  if (errorEl) { errorEl.textContent = message; errorEl.classList.add('show'); }
+  input?.setAttribute('aria-invalid', 'true');
+  if (errorEl) {
+    if (errorEl.id) input?.setAttribute('aria-describedby', errorEl.id);
+    errorEl.setAttribute('role', 'alert');
+    errorEl.textContent = message;
+    errorEl.classList.add('show');
+  }
 }
 function clearFieldError(input, errorEl) {
   input?.classList.remove('invalid');
+  input?.removeAttribute('aria-invalid');
   if (errorEl) { errorEl.textContent = ''; errorEl.classList.remove('show'); }
 }
 
@@ -1686,10 +1799,15 @@ function paintLightbox() {
   const item = items[index];
   if (!item) return;
   const img = $('#lightboxImg');
-  img.src = item.url;
+  img.src = rawSafeUrl(item.url);
   img.alt = item.caption || '';
   $('#lightboxCap').textContent = item.caption || '';
   $('#lightboxCount').textContent = `${index + 1} / ${items.length}`;
+  if (!reducedMotion() && img.animate) {
+    img.animate(
+      [{ opacity: 0.35, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }],
+      { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
   $('#lightboxPrev').style.visibility = items.length > 1 ? 'visible' : 'hidden';
   $('#lightboxNext').style.visibility = items.length > 1 ? 'visible' : 'hidden';
 }
@@ -1755,7 +1873,7 @@ function openAuth(note = '', startMode = 'login') {
         <p class="field-error" id="auEmailError"></p>
         <label for="auPass">Password</label>
         <input type="password" id="auPass" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"
-               placeholder="${mode === 'login' ? 'Your password' : '6+ characters'}" required>
+               placeholder="${mode === 'login' ? 'Your password' : '8+ characters'}" required>
         <p class="field-error" id="auPassError"></p>
         <div id="auMsg"></div>
         <button type="submit" class="btn btn-primary btn-lg w-full" id="auSubmit" style="margin-top:20px">
@@ -1790,7 +1908,7 @@ function openAuth(note = '', startMode = 'login') {
       showFieldError($('#auEmail'), $('#auEmailError'), 'Enter a valid email address.'); valid = false;
     } else clearFieldError($('#auEmail'), $('#auEmailError'));
     if (password.length < 6) {
-      showFieldError($('#auPass'), $('#auPassError'), 'Password needs at least 6 characters.'); valid = false;
+      showFieldError($('#auPass'), $('#auPassError'), 'Password needs at least 8 characters.'); valid = false;
     } else clearFieldError($('#auPass'), $('#auPassError'));
     if (!valid) return;
 
@@ -1825,6 +1943,15 @@ function initAuth() {
   $('#cancelBackdrop').addEventListener('click', (e) => {
     if (e.target.id === 'cancelBackdrop') closeModal('cancelBackdrop');
   });
+  $('#invoiceBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'invoiceBackdrop') closeModal('invoiceBackdrop');
+  });
+  $('#rescheduleBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'rescheduleBackdrop') closeModal('rescheduleBackdrop');
+  });
+  $('#passwordBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'passwordBackdrop') closeModal('passwordBackdrop');
+  });
 }
 
 /* ── 14. My Bookings ──────────────────────────────────────────────────── */
@@ -1839,6 +1966,8 @@ function normaliseBooking(b) {
     startDate: b.startDate || b.eventDate || b.date || '',
     days: Number(b.days) || 1,
     packageTier: b.packageTier || b.package || '—',
+    packagePricePerDay: Number(b.packagePricePerDay) || 0,
+    endDate: b.endDate || '',
     totalPrice: Number(b.totalPrice) || 0,
     advanceAmount: Number(b.advanceAmount) || Math.round((Number(b.totalPrice) || 0) * 0.2),
     balanceAmount: Number(b.balanceAmount) || (Number(b.totalPrice) || 0)
@@ -1858,8 +1987,18 @@ async function loadBookings({ silent = false } = {}) {
     const data = await api('/api/bookings');
     state.myBookings = (data.bookings || data || []).map(normaliseBooking);
   } catch (err) {
+    if (!silent && !state.myBookings.length) {
+      /* An error is not an empty list — say so, with a way to retry. */
+      list.innerHTML = `
+        <div class="empty-state" role="alert">
+          <h3>We couldn't load your bookings</h3>
+          <p>${esc(err.message)}</p>
+          <button type="button" class="btn btn-primary" id="bookingsRetry">Try again</button>
+        </div>`;
+      $('#bookingsRetry').addEventListener('click', () => loadBookings());
+      return;
+    }
     if (!silent) toast(err.message, 'error');
-    state.myBookings = state.myBookings || [];
   }
   renderBookings(state.myBookings);
 }
@@ -1905,16 +2044,151 @@ function bookingCardHTML(b) {
       <div class="kv"><small>Photographer</small>${b.assignedPhotographer
         ? esc(b.assignedPhotographer) : 'Being assigned'}</div>
     </div>
-    ${b.status !== 'CANCELLED' && b.status !== 'COMPLETED' ? `
-      <div class="booking-actions">
+    <div class="booking-actions">
+      <button type="button" class="btn btn-soft btn-sm" data-invoice="${esc(b.id)}"
+              aria-label="View receipt for booking ${esc(b.id)}">View receipt</button>
+      ${waiting || b.status === 'CONFIRMED' ? `
+        <button type="button" class="btn btn-ghost btn-sm" data-reschedule="${esc(b.id)}"
+                aria-label="Reschedule booking ${esc(b.id)}">Reschedule</button>` : ''}
+      ${b.status !== 'CANCELLED' && b.status !== 'COMPLETED' ? `
         <button type="button" class="btn btn-ghost btn-sm" data-cancel-booking="${esc(b.id)}">
           Cancel booking</button>
-        <span class="muted" style="font-size:var(--text-xs)">Please inform your photographer first — we'll ask you to confirm.</span>
-      </div>` : ''}
+        <span class="muted" style="font-size:var(--text-xs)">Please inform your photographer first — we'll ask you to confirm.</span>` : ''}
+    </div>
   </article>`;
 }
 
+/* Receipt view: a calm, printable summary of one booking. It prefers
+   the server invoice (GET /api/bookings/:id/invoice — amounts recomputed
+   from the locked package price) and falls back gracefully to the
+   booking already on screen if that call fails. It never claims a
+   payment was received — amounts are labelled by when they fall due,
+   exactly as the waiting-list rule states. The sheet is painted into a
+   wrapper so the async refresh never destroys the focused control. */
+async function openInvoice(bookingId) {
+  const b = state.renderedBookings.find((x) => String(x.id) === String(bookingId))
+    || state.myBookings.find((x) => String(x.id) === String(bookingId));
+  if (!b) { toast('That booking could not be found.', 'error'); return; }
+  const requestId = ++state.invoiceRequestId;
+  const modal = $('#invoiceModal');
+  modal.innerHTML = `
+    <div class="modal-close-row no-print">
+      <div><h2>Booking receipt</h2>
+      <p class="muted" style="margin-top:6px">Keep this for your records, or print / save it as a PDF.</p></div>
+      <button type="button" class="icon-btn" data-invoice-close aria-label="Close receipt">${ICON.x}</button>
+    </div>
+    <p class="invoice-source no-print" id="invoiceSource" aria-live="polite">Checking the latest invoice…</p>
+    <div id="invoiceSheetWrap"></div>
+    <div class="invoice-actions no-print">
+      <button type="button" class="btn btn-ghost" data-invoice-copy>Copy booking ID</button>
+      <button type="button" class="btn btn-primary" data-invoice-print>Print / save PDF</button>
+    </div>`;
+  paintInvoiceSheet(b, null);
+  openModal('invoiceBackdrop');
+  $$('[data-invoice-close]', modal).forEach((btn) =>
+    btn.addEventListener('click', () => closeModal('invoiceBackdrop')));
+  $('[data-invoice-print]', modal).addEventListener('click', () => window.print());
+  $('[data-invoice-copy]', modal).addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(String(b.id));
+      toast(`Booking ID ${b.id} copied.`);
+    } catch {
+      toast(`Your booking ID is ${b.id}.`, 'info');
+    }
+  });
+  const stillCurrent = () => requestId === state.invoiceRequestId
+    && !$('#invoiceBackdrop').classList.contains('hidden');
+  try {
+    const data = await api(`/api/bookings/${encodeURIComponent(bookingId)}/invoice`);
+    if (!stillCurrent()) return;
+    const invoice = data.invoice || data;
+    if (!invoice || (invoice.bookingId != null
+        && String(invoice.bookingId) !== String(b.id))) {
+      throw new Error('Invoice did not match this booking.');
+    }
+    paintInvoiceSheet(b, invoice);
+    const issued = invoice.issuedAt ? ` · issued ${fmtDate(invoice.issuedAt)}` : '';
+    $('#invoiceSource').textContent =
+      `Invoice ${invoice.invoiceNumber || `INV-${b.id}`}${issued} — amounts verified by CaptureMoments.`;
+  } catch {
+    /* Graceful fallback: the client-rendered receipt stays on screen. */
+    if (!stillCurrent()) return;
+    $('#invoiceSource').textContent =
+      'Showing your booking details — the invoice service could not be reached just now.';
+  }
+}
+
+function paintInvoiceSheet(b, invoice) {
+  const wrap = $('#invoiceSheetWrap');
+  if (!wrap) return;
+  const status = normaliseStatus(invoice?.status || b.status);
+  const waiting = ['WAITING', 'WAITING_LIST'].includes(status);
+  const cancelled = status === 'CANCELLED';
+  const event = invoice?.event || {};
+  const line = Array.isArray(invoice?.lineItems) ? invoice.lineItems[0] : null;
+  const days = Number(event.days ?? line?.quantityDays ?? b.days) || 1;
+  const totalPrice = Number(invoice?.totalPrice ?? invoice?.subtotal ?? b.totalPrice) || 0;
+  const perDay = Number(line?.unitPricePerDay ?? b.packagePricePerDay)
+    || (days ? Math.round(totalPrice / days) : totalPrice);
+  const advanceAmount = Number(invoice?.advanceAmount ?? b.advanceAmount) || 0;
+  const balanceAmount = Number(invoice?.balanceAmount ?? b.balanceAmount) || 0;
+  const dueNow = invoice?.advanceDueNow != null
+    ? Number(invoice.advanceDueNow) || 0
+    : (waiting || cancelled ? 0 : advanceAmount);
+  const startDate = event.startDate || b.startDate;
+  const endDate = event.endDate || b.endDate || (startDate ? addDaysISO(startDate, days - 1) : '');
+  const dateLabel = endDate && endDate !== startDate
+    ? `${fmtDate(startDate)} – ${fmtDate(endDate)} · ${days} days`
+    : `${fmtDate(startDate)} · ${days} day${days > 1 ? 's' : ''}`;
+  const photographerName = invoice?.photographer?.name
+    || b.assignedPhotographer || b.photographerName;
+  const eventType = event.type || b.eventType;
+  const city = event.city || b.city;
+  const venue = event.venue || b.venue;
+  const customerName = invoice?.customer?.name || b.customerName;
+  const mobile = invoice?.customer?.mobile || b.mobile;
+  const lineDescription = line?.description || `${b.packageTier} package`;
+  const dueNote = cancelled
+    ? 'This booking was cancelled. No advance was due.'
+    : (invoice?.balanceDueNote || (waiting
+      ? '₹0 due now. The 20% advance falls due only after your photographer is assigned and your date is confirmed.'
+      : 'The 20% advance falls due after assignment; the balance is due later, as agreed with your photographer.'));
+  const paymentLabel = {
+    NO_PAYMENT_DUE_YET: 'No payment due yet',
+    ADVANCE_DUE: 'Advance due after assignment',
+    EVENT_COMPLETED: 'Event completed',
+    CANCELLED_NOTHING_DUE: 'Cancelled — nothing due',
+  }[invoice?.paymentStatus] || '';
+  wrap.innerHTML = `
+    <div class="invoice" id="invoiceSheet">
+      <div class="invoice-head">
+        <span class="brand-word">Capture<em>Moments</em></span>
+        <span class="status ${esc(status)}">${esc(STATUS_LABEL[status] || status)}</span>
+      </div>
+      <p class="invoice-id">Booking ID <strong>${esc(b.id)}</strong>${
+        invoice?.invoiceNumber ? ` · Invoice <strong>${esc(invoice.invoiceNumber)}</strong>` : ''}${
+        paymentLabel ? ` · ${esc(paymentLabel)}` : ''}</p>
+      <dl class="invoice-rows">
+        <div><dt>Photographer</dt><dd>${esc(photographerName)}${waiting ? ' <span class="muted">(assignment pending)</span>' : ''}</dd></div>
+        <div><dt>Event</dt><dd>${esc(eventType)}${city ? ` · ${esc(city)}` : ''}${venue ? ` · ${esc(venue)}` : ''}</dd></div>
+        <div><dt>Date</dt><dd>${dateLabel}</dd></div>
+        <div><dt>Package</dt><dd>${esc(b.packageTier)}</dd></div>
+        ${customerName ? `<div><dt>Booked for</dt><dd>${esc(customerName)}${mobile ? ` · ${esc(mobile)}` : ''}</dd></div>` : ''}
+      </dl>
+      <div class="invoice-lines">
+        <div class="summary-row"><span>${esc(lineDescription)} · ${inr(perDay)}/day × ${days} day${days > 1 ? 's' : ''}</span><span>${inr(totalPrice)}</span></div>
+        <div class="summary-row zero-now"><span>Due now</span><span>${dueNow ? inr(dueNow) : '₹0'}</span></div>
+        <div class="summary-row"><span>Advance after assignment (20%)</span><span>${inr(advanceAmount)}</span></div>
+        <div class="summary-row total"><span>Balance later</span><span>${inr(balanceAmount)}</span></div>
+      </div>
+      ${invoice?.taxNote ? `<p class="invoice-tax">${esc(invoice.taxNote)}</p>` : ''}
+      <p class="pay-note" style="margin-top:16px">${esc(dueNote)}</p>
+      <p class="invoice-foot">CaptureMoments · Clear per-day pricing. No payment until your photographer is assigned and your date is confirmed.</p>
+    </div>`;
+}
+
 function renderBookings(bookings) {
+  state.renderedBookings = bookings;
   const list = $('#bookingsList');
   if (!bookings.length) {
     list.innerHTML = `
@@ -1934,6 +2208,10 @@ function renderBookings(bookings) {
   list.innerHTML = bookings.map(bookingCardHTML).join('');
   $$('[data-cancel-booking]', list).forEach((btn) =>
     btn.addEventListener('click', () => openCancelFlow(btn.dataset.cancelBooking)));
+  $$('[data-invoice]', list).forEach((btn) =>
+    btn.addEventListener('click', () => openInvoice(btn.dataset.invoice)));
+  $$('[data-reschedule]', list).forEach((btn) =>
+    btn.addEventListener('click', () => openReschedule(btn.dataset.reschedule)));
 }
 
 async function searchBookingById() {
@@ -2014,6 +2292,280 @@ function openCancelFlow(bookingId) {
   });
 }
 
+/* Reschedule flow — WAITING_LIST / CONFIRMED only. A confirmed move
+   requires the photographer-informed confirmation (mirroring cancel);
+   a waiting move needs none (₹0 paid, nobody assigned yet). Changing
+   the day count reprices from the locked per-day package price, so the
+   preview below is exact, not an estimate. */
+function openReschedule(bookingId) {
+  const booking = state.renderedBookings.find((x) => String(x.id) === String(bookingId))
+    || state.myBookings.find((x) => String(x.id) === String(bookingId));
+  if (!booking) { toast('That booking could not be found.', 'error'); return; }
+  const confirmed = booking.status === 'CONFIRMED';
+  const minDate = minBookingISO();
+  const maxDate = addDaysISO(todayISO(), 730);
+  const perDay = booking.packagePricePerDay
+    || (booking.days ? Math.round(booking.totalPrice / booking.days) : booking.totalPrice);
+  let days = Math.min(7, Math.max(1, booking.days || 1));
+  const modal = $('#rescheduleModal');
+  modal.innerHTML = `
+    <div class="modal-close-row">
+      <div><h2>Reschedule booking</h2>
+      <p class="muted" style="margin-top:6px">${esc(booking.id)} · ${esc(booking.eventType)} ·
+        currently ${fmtDate(booking.startDate)} · ${booking.days} day${booking.days > 1 ? 's' : ''} ·
+        ${inr(booking.totalPrice)}</p></div>
+      <button type="button" class="icon-btn" data-rs-close aria-label="Close reschedule">${ICON.x}</button>
+    </div>
+    <form id="rsForm" novalidate>
+      <div class="form-stack">
+        <label for="rsDate">New start date</label>
+        <input type="date" id="rsDate" min="${minDate}" max="${maxDate}" required
+               value="${booking.startDate >= minDate ? esc(booking.startDate) : ''}">
+        <p class="field-hint">Earliest start is tomorrow, ${fmtDate(minDate)} — photographers need at least one day's notice.</p>
+        <p class="field-error" id="rsDateError"></p>
+
+        <label id="rsDaysLabel">How many days?</label>
+        <div class="stepper" role="group" aria-labelledby="rsDaysLabel">
+          <button type="button" id="rsDaysMinus" aria-label="One day fewer">−</button>
+          <output id="rsDaysOut" aria-live="polite"></output>
+          <button type="button" id="rsDaysPlus" aria-label="One day more">+</button>
+        </div>
+        <p class="field-hint">Up to 7 days. ${esc(booking.packageTier)} package at ${inr(perDay)}/day — the price only changes if the day count does.</p>
+      </div>
+
+      <div class="rs-preview" id="rsPreview" aria-live="polite"></div>
+
+      ${confirmed ? `
+      <label class="check-row" for="rsInformed" style="margin-top:18px">
+        <input type="checkbox" id="rsInformed">
+        <span>Yes, I have informed ${esc(booking.assignedPhotographer || booking.photographerName)}
+          about this date change.</span>
+      </label>
+      <p class="field-error" id="rsInformedError"></p>`
+      : `<p class="pay-note" style="margin-top:18px">Still on the waiting list — moving the date is free,
+          and ₹0 stays due until a photographer is assigned.</p>`}
+
+      <div id="rsMsg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-rs-close>Keep current dates</button>
+        <button type="submit" class="btn btn-primary" id="rsSubmit">Reschedule booking</button>
+      </div>
+    </form>`;
+  openModal('rescheduleBackdrop');
+  $$('[data-rs-close]', modal).forEach((btn) =>
+    btn.addEventListener('click', () => closeModal('rescheduleBackdrop')));
+
+  const dateInput = $('#rsDate');
+  const paint = () => {
+    $('#rsDaysOut').innerHTML = `${days} <small>day${days > 1 ? 's' : ''}</small>`;
+    $('#rsDaysMinus').disabled = days <= 1;
+    $('#rsDaysPlus').disabled = days >= 7;
+    const startDate = dateInput.value;
+    const total = perDay * days;
+    const advance = Math.round(total * 0.2);
+    const changed = days !== booking.days;
+    const sameSchedule = startDate === booking.startDate && !changed;
+    const range = startDate
+      ? (days > 1
+        ? `${fmtDate(startDate)} – ${fmtDate(addDaysISO(startDate, days - 1))}`
+        : fmtDate(startDate))
+      : 'Pick a start date';
+    $('#rsPreview').innerHTML = `
+      <div class="summary-row"><span>New schedule</span><span>${range} · ${days} day${days > 1 ? 's' : ''}</span></div>
+      <div class="summary-row"><span>${esc(booking.packageTier)} · ${inr(perDay)}/day × ${days}</span><span>${inr(total)}</span></div>
+      ${changed ? `<div class="summary-row"><span>Price change</span><span>${
+        total > booking.totalPrice ? '+' : '−'}${inr(Math.abs(total - booking.totalPrice))}
+        <span class="muted">(was ${inr(booking.totalPrice)})</span></span></div>` : ''}
+      <div class="summary-row"><span>Advance (20%)</span><span>${inr(advance)}${
+        confirmed ? '' : ' <span class="muted">· ₹0 due now</span>'}</span></div>
+      <div class="summary-row total"><span>Balance later</span><span>${inr(total - advance)}</span></div>
+      ${sameSchedule && startDate
+        ? '<p class="rs-same">That is the current schedule — pick a different date or day count to move it.</p>' : ''}`;
+  };
+  $('#rsDaysMinus').addEventListener('click', () => { days = Math.max(1, days - 1); paint(); });
+  $('#rsDaysPlus').addEventListener('click', () => { days = Math.min(7, days + 1); paint(); });
+  dateInput.addEventListener('change', () => {
+    clearFieldError(dateInput, $('#rsDateError'));
+    $('#rsMsg').innerHTML = '';
+    paint();
+  });
+  paint();
+  setTimeout(() => dateInput.focus({ preventScroll: true }), 70);
+
+  $('#rsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const startDate = dateInput.value;
+    let valid = true;
+    if (!startDate) {
+      showFieldError(dateInput, $('#rsDateError'), 'Please pick the new start date.');
+      valid = false;
+    } else if (startDate < minDate) {
+      showFieldError(dateInput, $('#rsDateError'),
+        `New date must be tomorrow (${fmtDate(minDate)}) or later.`);
+      valid = false;
+    } else if (startDate > maxDate) {
+      showFieldError(dateInput, $('#rsDateError'), 'New date must be within the next two years.');
+      valid = false;
+    } else if (startDate === booking.startDate && days === booking.days) {
+      showFieldError(dateInput, $('#rsDateError'),
+        'The booking is already on those dates — pick a different date or day count.');
+      valid = false;
+    } else clearFieldError(dateInput, $('#rsDateError'));
+
+    const informed = confirmed ? $('#rsInformed') : null;
+    if (confirmed && !informed.checked) {
+      showFieldError(informed, $('#rsInformedError'),
+        'Please confirm the photographer has been informed first.');
+      valid = false;
+    } else if (confirmed) clearFieldError(informed, $('#rsInformedError'));
+    if (!valid) {
+      (dateInput.classList.contains('invalid') ? dateInput : informed)?.focus();
+      return;
+    }
+
+    await withLoading($('#rsSubmit'), 'Rescheduling…', async () => {
+      try {
+        const payload = { startDate, days };
+        if (confirmed) payload.photographerInformed = true;
+        const data = await apiPost(
+          `/api/bookings/${encodeURIComponent(bookingId)}/reschedule`, payload);
+        const moved = data.booking ? normaliseBooking(data.booking) : null;
+        closeModal('rescheduleBackdrop');
+        toast(`Booking ${bookingId} moved to ${fmtDate(moved?.startDate || startDate)}${
+          (moved?.days || days) > 1 ? ` · ${moved?.days || days} days` : ''}.`);
+        /* List re-renders, so land focus on the moved booking's card. */
+        loadBookings().then(() => document
+          .querySelector(`[data-invoice="${CSS.escape(String(bookingId))}"]`)
+          ?.focus({ preventScroll: true }));
+        if (state.user?.role === 'ADMIN') loadAdmin();
+      } catch (err) {
+        /* 409 = date clash; the server message names the booked day. */
+        $('#rsMsg').innerHTML =
+          `<div class="alert alert-error" role="alert">${esc(err.message)}${
+            err.status === 409 ? ' Try another start date or fewer days.' : ''}</div>`;
+      }
+    });
+  });
+}
+
+/* Change password — the server revokes every older token and returns a
+   fresh one, which we store so this session continues seamlessly. */
+function openChangePassword() {
+  if (!state.user) { openAuth('Sign in first, then change your password.'); return; }
+  const modal = $('#passwordModal');
+  const passwordField = (id, label, autocomplete, placeholder) => `
+    <label for="${id}">${label}</label>
+    <div class="password-wrap">
+      <input type="password" id="${id}" autocomplete="${autocomplete}"
+             placeholder="${placeholder}" maxlength="128" required>
+      <button type="button" class="password-toggle" data-toggle-password="${id}"
+              aria-pressed="false" aria-label="Show ${label.toLowerCase()}">Show</button>
+    </div>`;
+  modal.innerHTML = `
+    <div class="modal-close-row">
+      <div><h2>Change password</h2>
+      <p class="muted" style="margin-top:6px">For ${esc(state.user.email || 'your account')}.
+        Other sessions will be signed out.</p></div>
+      <button type="button" class="icon-btn" data-cp-close aria-label="Close change password">${ICON.x}</button>
+    </div>
+    <form id="cpForm" novalidate>
+      <div class="form-stack">
+        ${passwordField('cpCurrent', 'Current password', 'current-password', 'Your current password')}
+        <p class="field-error" id="cpCurrentError"></p>
+        ${passwordField('cpNew', 'New password', 'new-password', '8+ characters')}
+        <p class="field-hint" id="cpHint" aria-live="polite">At least 8 characters — longer is stronger. Avoid common passwords.</p>
+        <p class="field-error" id="cpNewError"></p>
+        ${passwordField('cpConfirm', 'Confirm new password', 'new-password', 'Type it once more')}
+        <p class="field-error" id="cpConfirmError"></p>
+      </div>
+      <div id="cpMsg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-cp-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="cpSubmit">Change password</button>
+      </div>
+    </form>`;
+  openModal('passwordBackdrop');
+  lastFocusedBeforeModal = $('#userChip'); // menu item is hidden by now
+  $$('[data-cp-close]', modal).forEach((btn) =>
+    btn.addEventListener('click', () => closeModal('passwordBackdrop')));
+  $$('[data-toggle-password]', modal).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePassword);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', String(show));
+      btn.setAttribute('aria-label',
+        `${show ? 'Hide' : 'Show'} ${btn.getAttribute('aria-label').replace(/^(Show|Hide) /, '')}`);
+      input.focus({ preventScroll: true });
+    });
+  });
+  const newInput = $('#cpNew');
+  newInput.addEventListener('input', () => {
+    const len = newInput.value.length;
+    $('#cpHint').textContent = len >= 12
+      ? 'Good length — that is a strong start.'
+      : len >= 8
+        ? 'Length looks good — a few more characters makes it stronger.'
+        : `At least 8 characters${len ? ` (${8 - len} more to go)` : ''} — longer is stronger.`;
+    clearFieldError(newInput, $('#cpNewError'));
+  });
+  setTimeout(() => $('#cpCurrent')?.focus({ preventScroll: true }), 70);
+
+  $('#cpForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const current = $('#cpCurrent');
+    const next = $('#cpNew');
+    const confirm = $('#cpConfirm');
+    let valid = true;
+    if (!current.value) {
+      showFieldError(current, $('#cpCurrentError'), 'Enter your current password.');
+      valid = false;
+    } else clearFieldError(current, $('#cpCurrentError'));
+    if (next.value.length < 8) {
+      showFieldError(next, $('#cpNewError'), 'New password needs at least 8 characters.');
+      valid = false;
+    } else if (!next.value.trim()) {
+      showFieldError(next, $('#cpNewError'), 'New password cannot be only spaces.');
+      valid = false;
+    } else if (next.value === current.value) {
+      showFieldError(next, $('#cpNewError'),
+        'New password must be different from the current password.');
+      valid = false;
+    } else clearFieldError(next, $('#cpNewError'));
+    if (confirm.value !== next.value) {
+      showFieldError(confirm, $('#cpConfirmError'), 'The two new passwords do not match.');
+      valid = false;
+    } else clearFieldError(confirm, $('#cpConfirmError'));
+    if (!valid) {
+      modal.querySelector('input.invalid')?.focus();
+      return;
+    }
+
+    await withLoading($('#cpSubmit'), 'Changing…', async () => {
+      try {
+        const data = await apiPost('/api/auth/change-password', {
+          currentPassword: current.value,
+          newPassword: next.value,
+        });
+        closeModal('passwordBackdrop');
+        /* Store the fresh token — every older token is now revoked. */
+        setUser(data.user || state.user, data.token || state.token);
+        toast(data.message || 'Password changed. Other sessions have been signed out.');
+      } catch (err) {
+        if (err.status === 401) {
+          showFieldError(current, $('#cpCurrentError'), err.message);
+          current.focus();
+          current.select();
+        } else {
+          $('#cpMsg').innerHTML =
+            `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
+        }
+      }
+    });
+  });
+}
+
 function initBookings() {
   $('#bookingRefresh').addEventListener('click', () => loadBookings());
   $('#bookingSearchBtn').addEventListener('click', searchBookingById);
@@ -2073,19 +2625,43 @@ async function loadAdmin() {
         .map(normalisePhotographer).filter(Boolean);
     } catch { /* waiting table still renders; assign retries on refresh */ }
   }
+  if (!$('#adminStats').children.length) {
+    $('#adminStats').innerHTML = Array.from({ length: 3 },
+      () => '<div class="shimmer" style="height:112px;border-radius:var(--r-xl)" aria-hidden="true"></div>').join('');
+    $('#adminStats').setAttribute('aria-busy', 'true');
+  }
   let stats = {};
   let bookings = [];
   let notifications = [];
   try {
     const [statsData, bookingsData, notifData] = await Promise.all([
-      api('/api/admin/stats').catch(() => ({})),
-      api('/api/admin/bookings').catch(() => ({})),
-      api('/api/admin/notifications').catch(() => ({})),
+      api('/api/admin/stats').catch(() => null),
+      api('/api/admin/bookings').catch(() => null),
+      api('/api/admin/notifications').catch(() => null),
     ]);
-    stats = statsData.stats || statsData || {};
-    bookings = (bookingsData.bookings || bookingsData || []).map(normaliseBooking);
-    notifications = notifData.notifications || notifData || [];
-    if (bookingsData.stats && !Object.keys(stats).length) stats = bookingsData.stats;
+    $('#adminStats').removeAttribute('aria-busy');
+    if (!statsData && !bookingsData && !notifData) {
+      /* Every endpoint failed: an error state, not a dashboard of zeros. */
+      $('#adminStats').innerHTML = '';
+      $('#adminCharts').innerHTML = '';
+      $('#adminWaiting').innerHTML = `
+        <div class="empty-state" role="alert" style="margin-top:14px">
+          <h3>We couldn't load the dashboard</h3>
+          <p>Check your connection, then try again.</p>
+          <button type="button" class="btn btn-primary" id="adminRetry">Try again</button>
+        </div>`;
+      $('#adminList').innerHTML = '';
+      $('#adminNotifications').innerHTML = '';
+      $('#adminRetry').addEventListener('click', loadAdmin);
+      return;
+    }
+    const safeStats = statsData || {};
+    const safeBookings = bookingsData || {};
+    const safeNotifs = notifData || {};
+    stats = safeStats.stats || safeStats || {};
+    bookings = (safeBookings.bookings || safeBookings || []).map(normaliseBooking);
+    notifications = safeNotifs.notifications || safeNotifs || [];
+    if (safeBookings.stats && !Object.keys(stats).length) stats = safeBookings.stats;
   } catch (err) {
     toast(err.message, 'error');
     return;
@@ -2095,6 +2671,7 @@ async function loadAdmin() {
   renderAdminWaiting(bookings);
   renderAdminBookings(bookings);
   renderAdminNotifications(Array.isArray(notifications) ? notifications : []);
+  loadBlockedDates();
 }
 
 function renderAdminStats(stats, bookings) {
@@ -2231,8 +2808,192 @@ function renderAdminNotifications(notifications) {
     </div>`;
   }).join('')}</div>`;
 }
+/* ── Admin: photographer blocked dates (leave / unavailable days) ──────
+   Blocked dates merge into the public bookedDates server-side, so a
+   blocked day simply looks booked to customers. We also mirror the
+   change into the local roster cache so an open profile calendar is
+   right without a refetch. */
+function blockedPhotographer() {
+  return state.allPhotographers.find(
+    (p) => String(p.id) === String(state.adminBlockedPhotographerId)) || null;
+}
+function syncLocalBookedDate(photographerId, date, blocked) {
+  [...state.allPhotographers, ...state.photographers].forEach((p) => {
+    if (String(p.id) !== String(photographerId)) return;
+    p.bookedDates = blocked
+      ? [...new Set([...(p.bookedDates || []), date])].sort()
+      : (p.bookedDates || []).filter((d) => d !== date);
+  });
+}
+function renderBlockedPhotographerOptions() {
+  const select = $('#blockedPhotographer');
+  if (!select) return;
+  const people = state.allPhotographers.filter((p) => !p.demo);
+  if (!people.some((p) => String(p.id) === String(state.adminBlockedPhotographerId))) {
+    state.adminBlockedPhotographerId = people[0] ? String(people[0].id) : '';
+  }
+  select.innerHTML = people.length
+    ? people.map((p) => `<option value="${esc(p.id)}"${
+        String(p.id) === String(state.adminBlockedPhotographerId) ? ' selected' : ''
+      }>${esc(p.name)}${p.city ? ` · ${esc(p.city)}` : ''}</option>`).join('')
+    : '<option value="">No photographers available</option>';
+  const disabled = !people.length;
+  select.disabled = disabled;
+  $('#blockedDate').disabled = disabled;
+  $('#blockedReason').disabled = disabled;
+  $('#blockedAdd').disabled = disabled;
+}
+function paintBlockedList(rows) {
+  const list = $('#blockedList');
+  const person = blockedPhotographer();
+  const name = person ? person.name : 'This photographer';
+  if (!rows.length) {
+    list.innerHTML = `
+      <div class="blocked-empty">
+        <h4>No blocked dates for ${esc(name)}</h4>
+        <p>Every free day is bookable. Block a date above when they are on leave.</p>
+      </div>`;
+    return;
+  }
+  const today = todayISO();
+  list.innerHTML = `
+    <p class="blocked-count">${rows.length} blocked date${rows.length > 1 ? 's' : ''}
+      for ${esc(name)}</p>
+    <ul class="blocked-list">${rows.map((row) => {
+      const date = String(row.date || '');
+      const past = date < today;
+      const weekday = date
+        ? new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long' })
+        : '';
+      return `<li class="blocked-row${past ? ' is-past' : ''}">
+        <span class="blocked-date"><strong>${fmtDate(date)}</strong>
+          <small>${esc(weekday)}${row.reason ? ` · ${esc(row.reason)}` : ' · No reason given'}</small></span>
+        ${past ? '<span class="blocked-chip">Past</span>' : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-unblock="${esc(date)}"
+                aria-label="Remove blocked date ${fmtDate(date)} for ${esc(name)}">Remove</button>
+      </li>`;
+    }).join('')}</ul>`;
+  $$('[data-unblock]', list).forEach((btn) =>
+    btn.addEventListener('click', () => removeBlockedDate(btn.dataset.unblock, btn)));
+}
+async function loadBlockedDates() {
+  const list = $('#blockedList');
+  if (!list) return;
+  renderBlockedPhotographerOptions();
+  const photographerId = state.adminBlockedPhotographerId;
+  if (!photographerId) {
+    list.innerHTML = `
+      <div class="blocked-empty">
+        <h4>No photographers to manage yet</h4>
+        <p>Once the roster loads, pick a photographer to see their blocked dates.</p>
+      </div>`;
+    return;
+  }
+  const requestId = ++state.blockedRequestId;
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<p class="blocked-placeholder">Loading blocked dates…</p>';
+  try {
+    const data = await api(
+      `/api/admin/photographers/${encodeURIComponent(photographerId)}/blocked-dates`);
+    if (requestId !== state.blockedRequestId) return;
+    paintBlockedList(Array.isArray(data.blockedDates) ? data.blockedDates : []);
+  } catch (err) {
+    if (requestId !== state.blockedRequestId) return;
+    list.innerHTML = `
+      <div class="blocked-empty" role="alert">
+        <h4>We couldn't load blocked dates</h4>
+        <p>${esc(err.message)}</p>
+        <button type="button" class="btn btn-primary btn-sm" id="blockedRetry">Try again</button>
+      </div>`;
+    $('#blockedRetry').addEventListener('click', loadBlockedDates);
+  } finally {
+    if (requestId === state.blockedRequestId) list.removeAttribute('aria-busy');
+  }
+}
+async function addBlockedDate() {
+  const photographerId = state.adminBlockedPhotographerId;
+  const dateInput = $('#blockedDate');
+  const reasonInput = $('#blockedReason');
+  const msg = $('#blockedMsg');
+  const date = dateInput.value;
+  const minDate = minBookingISO();
+  if (!photographerId) {
+    msg.innerHTML = '<div class="alert alert-error" role="alert">Pick a photographer first.</div>';
+    return;
+  }
+  if (!date || date < minDate) {
+    msg.innerHTML = `<div class="alert alert-error" role="alert">Pick a date from tomorrow
+      (${fmtDate(minDate)}) onwards — past and same-day dates cannot be blocked.</div>`;
+    dateInput.focus();
+    return;
+  }
+  if (date > addDaysISO(todayISO(), 730)) {
+    msg.innerHTML = '<div class="alert alert-error" role="alert">Blocked dates must be within the next two years.</div>';
+    dateInput.focus();
+    return;
+  }
+  const person = blockedPhotographer();
+  await withLoading($('#blockedAdd'), 'Blocking…', async () => {
+    try {
+      const payload = { date };
+      const reason = reasonInput.value.trim();
+      if (reason) payload.reason = reason;
+      const data = await apiPost(
+        `/api/admin/photographers/${encodeURIComponent(photographerId)}/blocked-dates`,
+        payload);
+      syncLocalBookedDate(photographerId, date, true);
+      paintBlockedList(Array.isArray(data.blockedDates) ? data.blockedDates : []);
+      dateInput.value = '';
+      reasonInput.value = '';
+      msg.innerHTML = '';
+      toast(data.added === 0
+        ? `${fmtDate(date)} was already blocked for ${person?.name || 'this photographer'}.`
+        : `${fmtDate(date)} blocked for ${person?.name || 'this photographer'} — customers now see it as unavailable.`,
+        data.added === 0 ? 'info' : 'success');
+    } catch (err) {
+      /* 409 = a real booking sits on that date; message says so. */
+      msg.innerHTML =
+        `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
+    }
+  });
+}
+async function removeBlockedDate(date, btn) {
+  const photographerId = state.adminBlockedPhotographerId;
+  const person = blockedPhotographer();
+  await withLoading(btn, 'Removing…', async () => {
+    try {
+      const data = await api(
+        `/api/admin/photographers/${encodeURIComponent(photographerId)}`
+        + `/blocked-dates/${encodeURIComponent(date)}`,
+        { method: 'DELETE' });
+      syncLocalBookedDate(photographerId, date, false);
+      paintBlockedList(Array.isArray(data.blockedDates) ? data.blockedDates : []);
+      $('#blockedMsg').innerHTML = '';
+      toast(`${fmtDate(date)} is bookable again for ${person?.name || 'this photographer'}.`);
+      /* The clicked Remove button was re-rendered away — land focus
+         on the list instead of dropping it to <body>. */
+      $('#blockedList').focus({ preventScroll: true });
+    } catch (err) {
+      $('#blockedMsg').innerHTML =
+        `<div class="alert alert-error" role="alert">${esc(err.message)}</div>`;
+    }
+  });
+}
+
 function initAdmin() {
   $('#adminRefresh').addEventListener('click', loadAdmin);
+  const dateInput = $('#blockedDate');
+  dateInput.min = minBookingISO();
+  dateInput.max = addDaysISO(todayISO(), 730);
+  $('#blockedPhotographer').addEventListener('change', (e) => {
+    state.adminBlockedPhotographerId = e.target.value;
+    $('#blockedMsg').innerHTML = '';
+    loadBlockedDates();
+  });
+  $('#blockedForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    addBlockedDate();
+  });
 }
 
 /* ── 16. Global keyboard + focus trap ─────────────────────────────────── */
@@ -2254,10 +3015,23 @@ function initKeyboard() {
       return;
     }
     if (e.key === 'Escape') {
-      if (!$('#cancelBackdrop').classList.contains('hidden')) closeModal('cancelBackdrop');
+      if (!$('#passwordBackdrop').classList.contains('hidden')) closeModal('passwordBackdrop');
+      else if (!$('#rescheduleBackdrop').classList.contains('hidden')) closeModal('rescheduleBackdrop');
+      else if (!$('#invoiceBackdrop').classList.contains('hidden')) closeModal('invoiceBackdrop');
+      else if (!$('#cancelBackdrop').classList.contains('hidden')) closeModal('cancelBackdrop');
       else if (!$('#authBackdrop').classList.contains('hidden')) closeModal('authBackdrop');
       else if (!$('#compareBackdrop').classList.contains('hidden')) closeModal('compareBackdrop');
       else if (!$('#profileBackdrop').classList.contains('hidden')) closeProfile();
+      else if (!$('#userMenu').classList.contains('hidden')) {
+        $('#userMenu').classList.add('hidden');
+        $('#userChip').setAttribute('aria-expanded', 'false');
+        $('#userChip').focus();
+      } else if ($('#mainNav').classList.contains('open')) {
+        $('#mainNav').classList.remove('open');
+        $('#navToggle').setAttribute('aria-expanded', 'false');
+        $('#navToggle').setAttribute('aria-label', 'Open menu');
+        $('#navToggle').focus();
+      }
       return;
     }
     /* Keep Tab inside the topmost open modal. */
@@ -2266,11 +3040,17 @@ function initKeyboard() {
       if (!open) return;
       const focusables = $$(
         'button:not([disabled]),input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])',
-        open).filter((el) => el.offsetParent !== null);
+        open).filter((el) => el.getClientRects().length
+          && getComputedStyle(el).visibility !== 'hidden');
       if (!focusables.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      /* If focus escaped the dialog (e.g. the focused node was
+         re-rendered away), Tab pulls it back inside instead of
+         wandering the page behind the modal. */
+      if (!open.contains(document.activeElement)) {
+        e.preventDefault(); (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && document.activeElement === first) {
         e.preventDefault(); last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
         e.preventDefault(); first.focus();

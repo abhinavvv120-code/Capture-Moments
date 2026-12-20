@@ -1,4 +1,8 @@
-# CaptureMoments V4 — AWS-Powered Photographer Booking System
+# CaptureMoments V4.1 — AWS-Powered Photographer Booking System
+
+> App version **4.1.0** (`package.json`, `GET /api/health`). Deep R&D
+> round 2: see `RESEARCH-ROUND-2.md` for market/AWS/performance/
+> accessibility research and the decisions it drove.
 
 Book trusted photographers across **9 Indian cities** for **10 kinds of
 events** — weddings to college fests — with a calm, zero-pressure flow:
@@ -27,7 +31,8 @@ while you use the app; press `Ctrl+C` in it to stop the server.
 
 > **⚠️ First account = Admin.** The very first account you register
 > becomes the Admin (that's you, Abhinavvv). Register with your own email
-> and a password only you know, **before** showing the app to anyone.
+> and a password only you know (**8+ characters**; common passwords are
+> rejected), **before** showing the app to anyone.
 > Never share that password in chat, screenshots, or GitHub.
 
 Manual alternative (any OS):
@@ -38,7 +43,8 @@ npm test              # run the full API test suite
 ```
 
 Port busy? Start on another port: `set PORT=3001` then `node server.js`,
-and open http://localhost:3001. See `DEMO-SCRIPT.md` for fallbacks.
+and open http://localhost:3001. See **`TROUBLESHOOTING.md`** for port,
+password, secret, Git-pull, offline-photo and database recovery fixes.
 
 ---
 
@@ -73,13 +79,20 @@ That honesty scores better than pretending.
   reviews with rating breakdown, and an **availability calendar** of
   already-booked dates.
 - **Dark mode** toggle, remembered on the device.
-- Booking lookup by ID (`CM-2026-XXXX`) and a status timeline.
+- Booking lookup by ID (`CM-YYYY-XXXX`), a status timeline, and a
+  printable invoice/receipt view (amounts due only — no payment is taken).
+- **Reschedule** a waiting/confirmed booking from My Bookings
+  (confirmed moves need the photographer-informed confirmation,
+  exactly like cancellation; changing days reprices from the locked
+  package price). Change your password from the user menu — older
+  sessions are revoked.
 
 **Booking flow (the heart of the project)**
 1. **Request** a booking → status **Waiting List**, pay **₹0 now**.
-   Same-day bookings are blocked (tomorrow onwards). Double-booking the
-   same photographer on overlapping dates is rejected by the server
-   (HTTP 409), including multi-day ranges.
+   Same-day bookings are blocked (tomorrow onwards, India time; at most
+   7 days, starting within 2 years). Double-booking the same photographer
+   on overlapping dates is rejected by the server (HTTP 409), including
+   multi-day ranges, pre-booked seed dates and admin-blocked dates.
 2. **Admin assigns** a photographer → status **Confirmed**. Only now is
    the **20% advance** due; the 80% balance is payable before the event.
    A notification is recorded (SNS email in the AWS deployment).
@@ -87,19 +100,25 @@ That honesty scores better than pretending.
    informed; the server enforces this (HTTP 400 otherwise) and the dates
    are released immediately.
 4. **Review honestly** — only after a confirmed/completed booking with
-   that photographer, one review per booking. No fake reviews.
+   that photographer (including the photographer actually assigned),
+   one review per booking. No fake reviews.
 
 **For the admin**
 - **Admin dashboard**: waiting-for-assignment queue, all bookings,
-  assign / complete actions, revenue & advance-due analytics (by status,
-  by city, revenue by month), and the notification log.
+  assign action, revenue & advance-due analytics (by status, by city,
+  by event, revenue by city/month), and the notification log.
+  **Photographer availability** panel to block leave dates (they merge
+  into the public calendar). Marking a booking **completed** is
+  API-only today (`POST /api/admin/bookings/:id/complete`).
 
 **Under the hood**
-- scrypt password hashing (per-user salt), HMAC-signed session tokens
-  with expiry, auth rate limiting, input validation, security headers.
+- scrypt password hashing (per-user salt), 8+ character password policy,
+  HMAC-signed session tokens with expiry, password change that revokes
+  older sessions, auth rate limiting, strict input validation (over-long
+  fields are rejected, not silently truncated), security headers.
 - Atomic JSON DB writes; CloudWatch-style structured JSON request logs.
 - End-to-end API tests (`tests/test.js`) spawn the real server and run
-  216 assertions over HTTP, all passing at packaging. Run `npm test` to verify on your laptop.
+  472 assertions over HTTP, all passing at packaging. Run `npm test` to verify on your laptop.
 
 ---
 
@@ -132,6 +151,7 @@ Browser
 
 Full step-by-step deployment: **`AWS-DEPLOY-PLAYBOOK.md`**.
 Demo click-path: **`DEMO-SCRIPT.md`**. Viva prep: **`VIVA-QA.md`**.
+Fixes when something breaks: **`TROUBLESHOOTING.md`**.
 
 ---
 
@@ -144,7 +164,8 @@ Demo click-path: **`DEMO-SCRIPT.md`**. Viva prep: **`VIVA-QA.md`**.
 | `public/` | Frontend (Node locally; S3 + CloudFront on AWS) |
 | `data/db.json` | Local database — users, bookings, reviews, notifications. Auto-created, **git-ignored, never commit it** |
 | `db/schema.sql` | RDS MySQL schema mirroring the local data 1:1, with DB-level constraints |
-| `tests/test.js` | End-to-end API tests (`npm test`) |
+| `tests/test.js` | End-to-end API tests (`npm test`, 472 assertions) |
+| `TROUBLESHOOTING.md` | Port/password/secret/Git/offline/database recovery |
 | `start.bat` | Double-click Windows launcher (opens `localhost:3000`) |
 | `.env.example` | Environment variable names documented. Copy the names, never commit real secrets |
 
@@ -155,12 +176,15 @@ GET  /api/health                          service, version, time
 GET  /api/meta                            cities (with counts), events, stats
 GET  /api/photographers?city=&event=&q=&maxBudget=&sort=&favOnly=
 GET  /api/photographers/:id               full profile + reviews + calendar
-POST /api/auth/register                   first user = ADMIN
+POST /api/auth/register                   first user = ADMIN (password 8+ chars)
 POST /api/auth/login
+POST /api/auth/change-password            revokes older sessions
 GET  /api/auth/me                         (Bearer token)
 POST /api/bookings                        -> WAITING_LIST, advanceDueNow: 0
 GET  /api/bookings                        my bookings
 GET  /api/bookings/search?id=CM-2026-XXXX
+POST /api/bookings/:id/reschedule         confirmed: informed confirmation required
+GET  /api/bookings/:id/invoice            invoice data, amounts due (no tax invented)
 POST /api/bookings/:id/cancel             requires photographerInformed: true
 POST /api/photographers/:id/reviews       confirmed/completed bookings only
 GET  /api/admin/stats                     waiting/confirmed/revenue/advance due
@@ -168,9 +192,12 @@ GET  /api/admin/bookings                  all bookings
 POST /api/admin/bookings/:id/assign       -> CONFIRMED + notification
 POST /api/admin/bookings/:id/complete     -> COMPLETED, opens review invite
 GET  /api/admin/notifications             simulated SNS log
+GET  /api/admin/photographers/:id/blocked-dates
+POST /api/admin/photographers/:id/blocked-dates   block leave dates
+DELETE /api/admin/photographers/:id/blocked-dates/:date
 ```
 
-Errors are always `{ "error": "..." }` with honest status codes:
+Errors are always `{ "error": "...", "code": "..." }` with honest status codes:
 400 validation · 401 sign-in required · 403 forbidden · 404 not found ·
 405 wrong method · 409 conflict (double-booking, duplicate review) ·
 429 too many auth attempts.
@@ -179,9 +206,10 @@ Errors are always `{ "error": "..." }` with honest status codes:
 
 ## Safety rules (do not break these)
 
-- **Never commit** `data/` (contains accounts/bookings), `.env`, or any
-  secret — including the JWT/token secret. `.gitignore` already blocks
-  them; don't force-add.
+- **Never commit** `data/` (contains accounts/bookings), `.env`, any
+  `jwt-secret*` file, or any secret — including the JWT/token secret.
+  `.gitignore` already blocks them; don't force-add. Recovery steps are
+  in `TROUBLESHOOTING.md` §5.
 - **Never paste** your admin password, AWS root password, access keys, or
   RDS password into chat, git, or screenshots.
 - If a secret ever appears in a screenshot or commit, **rotate it**

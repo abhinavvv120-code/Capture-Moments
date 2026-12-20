@@ -142,13 +142,13 @@ function buildPackages(base, style) {
       pricePerDay: base,
       hours: 4,
       editedPhotos: 60,
-      deliveryDays: 7,
+      deliveryDays: 56,
       photographers: 1,
       features: [
         '4 hours of coverage by 1 photographer',
         '60 professionally edited photos',
         'Private online gallery to share with family',
-        'Delivery within 7 days',
+        'Teaser set within 48 hours; full gallery in 6–8 weeks',
         `Signature ${style} colour grade`,
       ],
     },
@@ -157,7 +157,7 @@ function buildPackages(base, style) {
       pricePerDay: standard,
       hours: 8,
       editedPhotos: 220,
-      deliveryDays: 5,
+      deliveryDays: 70,
       photographers: 2,
       features: [
         '8 hours of coverage by 2 photographers',
@@ -165,7 +165,7 @@ function buildPackages(base, style) {
         'Same-day teaser set (15 photos) for social media',
         'Premium lay-flat album (30 pages)',
         'Private online gallery + full-resolution downloads',
-        'Delivery within 5 days',
+        'Gallery in 8–10 weeks; album in 16–20 weeks',
       ],
       popular: true,
     },
@@ -174,7 +174,7 @@ function buildPackages(base, style) {
       pricePerDay: premium,
       hours: 12,
       editedPhotos: 450,
-      deliveryDays: 3,
+      deliveryDays: 42,
       photographers: 3,
       features: [
         '12 hours of coverage by 3 photographers',
@@ -182,7 +182,7 @@ function buildPackages(base, style) {
         'Cinematic highlight film (3–5 minutes)',
         'Luxury album + 20 fine-art prints',
         'Drone coverage (venue permitting)',
-        'Priority delivery within 3 days',
+        'Priority gallery in 4–6 weeks; album in 12–16 weeks',
         'Pre-event planning call and shot-list session',
       ],
     },
@@ -463,6 +463,61 @@ const PHOTOGRAPHERS = PHOTOGRAPHER_SEED.map((seed, index) => ({
 
 const SEED_REVIEWS = PHOTOGRAPHER_SEED.flatMap((seed, index) =>
   buildSeedReviews(seed, index));
+
+// ---------------------------------------------------------------------------
+// Catalogue invariants, checked once at load. A bad seed edit (duplicate
+// id, typo'd specialty, distribution that no longer sums) should fail
+// loudly at boot with a clear message, not surface as a broken filter
+// or contradictory numbers mid-demo. The catalogue is then deep-frozen:
+// runtime availability/reviews are merged copies (server.js), never
+// mutations of this data.
+// ---------------------------------------------------------------------------
+(function validateSeed() {
+  const fail = (msg) => { throw new Error(`seed.js catalogue error: ${msg}`); };
+  const ids = new Set();
+  for (const ph of PHOTOGRAPHERS) {
+    if (ids.has(ph.id)) fail(`duplicate photographer id ${ph.id}`);
+    ids.add(ph.id);
+    if (!STATE_BY_CITY.hasOwnProperty(ph.city)) fail(`${ph.id}: unknown city ${ph.city}`);
+    if (!(ph.basePrice > 0) || ph.pricePerDay !== ph.basePrice) fail(`${ph.id}: bad price`);
+    if (ph.rating < 0 || ph.rating > 5) fail(`${ph.id}: rating out of range`);
+    if (ph.packages.length !== 3
+      || ph.packages[0].pricePerDay !== ph.basePrice
+      || !(ph.packages[1].pricePerDay > ph.packages[0].pricePerDay)
+      || !(ph.packages[2].pricePerDay > ph.packages[1].pricePerDay)) {
+      fail(`${ph.id}: package tiers must ascend from the base price`);
+    }
+    for (const sp of ph.specialties) {
+      if (!EVENTS.includes(sp)) fail(`${ph.id}: unknown specialty ${sp}`);
+    }
+    const distSum = Object.values(ph.ratingDistribution).reduce((a, b) => a + b, 0);
+    if (distSum !== ph.reviewsCount) fail(`${ph.id}: rating distribution != reviewsCount`);
+    for (const d of ph.bookedDates) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)
+        || new Date(`${d}T00:00:00.000Z`).toISOString().slice(0, 10) !== d) {
+        fail(`${ph.id}: invalid booked date ${d}`);
+      }
+    }
+    if (new Set(ph.bookedDates).size !== ph.bookedDates.length) {
+      fail(`${ph.id}: duplicate booked dates`);
+    }
+  }
+  for (const r of SEED_REVIEWS) {
+    if (!ids.has(r.photographerId)) fail(`review ${r.id}: unknown photographer`);
+    if (!Number.isInteger(r.rating) || r.rating < 1 || r.rating > 5) {
+      fail(`review ${r.id}: rating out of range`);
+    }
+  }
+  const deepFreeze = (v) => {
+    if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+      Object.freeze(v);
+      for (const child of Object.values(v)) deepFreeze(child);
+    }
+    return v;
+  };
+  deepFreeze(CITIES); deepFreeze(EVENTS);
+  deepFreeze(PHOTOGRAPHERS); deepFreeze(SEED_REVIEWS);
+})();
 
 module.exports = {
   CITIES,

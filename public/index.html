@@ -14,6 +14,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://images.unsplash.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230E5F4A'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%23FAF7F2' stroke-width='2.6'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23FAF7F2'/%3E%3C/svg%3E">
@@ -56,6 +57,7 @@
           <p class="user-menu-head"><strong id="userMenuName"></strong><small id="userMenuEmail"></small></p>
           <a href="#bookingsSection" role="menuitem">My Bookings</a>
           <a href="#adminSection" role="menuitem" id="userMenuAdmin" class="hidden">Admin dashboard</a>
+          <button type="button" role="menuitem" id="changePasswordBtn">Change password</button>
           <button type="button" role="menuitem" id="signOutBtn">Sign out</button>
         </div>
       </div>
@@ -92,7 +94,7 @@
         <form class="hero-search hero-anim" id="heroSearch" style="--d:230ms" role="search" aria-label="Search photographers">
           <div class="hs-field hs-field-grow">
             <label for="hsQuery">Photographer or style</label>
-            <input type="search" id="hsQuery" placeholder="Try “candid” or a name…" autocomplete="off"
+            <input type="search" id="hsQuery" placeholder="Try a name, city or language…" autocomplete="off"
                    role="combobox" aria-expanded="false" aria-controls="hsSuggestions" aria-autocomplete="list">
             <div class="suggestions hidden" id="hsSuggestions" role="listbox" aria-label="Search suggestions"></div>
           </div>
@@ -134,12 +136,12 @@
         </figure>
         <figure class="collage-tall">
           <img src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=700&q=80"
-               alt="" loading="lazy" data-fallback="couple">
+               alt="" loading="lazy" decoding="async" fetchpriority="low" data-fallback="couple">
           <figcaption><span class="collage-tag">Engagements</span> Bengaluru</figcaption>
         </figure>
         <figure class="collage-small">
           <img src="https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=700&q=80"
-               alt="" loading="lazy" data-fallback="portrait">
+               alt="" loading="lazy" decoding="async" fetchpriority="low" data-fallback="portrait">
           <figcaption><span class="collage-tag">Portraits</span> Kochi</figcaption>
         </figure>
         <div class="collage-card">
@@ -164,7 +166,7 @@
   </section>
 
   <!-- ══════════════════ PHOTOGRAPHERS ══════════════════ -->
-  <section class="section" id="photographers" aria-labelledby="photographersTitle">
+  <section class="section" id="photographers" aria-labelledby="photographersTitle" tabindex="-1">
     <div class="section-head reveal">
       <div>
         <p class="section-eyebrow">The roster</p>
@@ -311,6 +313,35 @@
     <div id="adminWaiting"></div>
     <h3 class="admin-subhead">All bookings</h3>
     <div id="adminList"></div>
+
+    <h3 class="admin-subhead">Photographer availability</h3>
+    <p class="section-sub admin-note">Block leave, illness or personal days. Blocked dates show as
+      unavailable to customers and can never be double-booked. A date that already has a
+      booking cannot be blocked — cancel or reschedule that booking first.</p>
+    <div class="blocked-panel">
+      <form class="blocked-form" id="blockedForm" novalidate>
+        <div class="blocked-field blocked-field-grow">
+          <label for="blockedPhotographer">Photographer</label>
+          <select id="blockedPhotographer"></select>
+        </div>
+        <div class="blocked-field">
+          <label for="blockedDate">Date to block</label>
+          <input type="date" id="blockedDate" required>
+        </div>
+        <div class="blocked-field blocked-field-grow">
+          <label for="blockedReason">Reason <span class="muted">(optional)</span></label>
+          <input type="text" id="blockedReason" maxlength="200" autocomplete="off"
+                 placeholder="e.g. Family function, leave">
+        </div>
+        <button type="submit" class="btn btn-primary" id="blockedAdd">Block date</button>
+      </form>
+      <p class="field-hint">Earliest blockable date is tomorrow — same notice rule as bookings.</p>
+      <div id="blockedMsg" aria-live="polite"></div>
+      <div id="blockedList" tabindex="-1" aria-live="polite" aria-label="Blocked dates">
+        <p class="blocked-placeholder">Loading availability…</p>
+      </div>
+    </div>
+
     <h3 class="admin-subhead">Notification log</h3>
     <p class="section-sub admin-note">Every booking event that would notify the customer and photographer.</p>
     <div id="adminNotifications"></div>
@@ -353,13 +384,13 @@
     </nav>
   </div>
   <div class="footer-legal" id="terms">
-    <p id="cancellationPolicy"><strong>Cancellation.</strong> You can cancel a request from My Bookings after informing your photographer. No advance is due before assignment, so cancelling before confirmation costs nothing.</p>
+    <p id="cancellationPolicy"><strong>Rescheduling &amp; cancellation.</strong> You can move a waiting or confirmed booking to a new date from My Bookings — for a confirmed booking, please inform your photographer first. You can also cancel there after informing your photographer. No advance is due before assignment, so cancelling before confirmation costs nothing.</p>
     <p><strong>Terms.</strong> A booking is confirmed only after a photographer is assigned to your date. Package price, hours and delivery window are those shown on the photographer's profile when you book.</p>
     <p id="privacy"><strong>Privacy.</strong> Your name, mobile number and booking details are used only to arrange your shoot and notify you about it. We do not sell personal data.</p>
   </div>
   <div class="footer-base">
     <p>© <span id="footerYear">2026</span> CaptureMoments V4 · Made in India</p>
-    <p class="aws-strip">Powered by AWS</p>
+    <p class="aws-strip">Designed for AWS — deployment after college account setup</p>
   </div>
 </footer>
 
@@ -388,8 +419,20 @@
   <div class="modal modal-small" id="authModal" role="dialog" aria-modal="true" aria-label="Sign in or create account"></div>
 </div>
 
+<div class="modal-backdrop hidden" id="invoiceBackdrop">
+  <div class="modal modal-invoice" id="invoiceModal" role="dialog" aria-modal="true" aria-label="Booking receipt"></div>
+</div>
+
 <div class="modal-backdrop hidden" id="cancelBackdrop">
   <div class="modal modal-small" id="cancelModal" role="dialog" aria-modal="true" aria-label="Cancel booking"></div>
+</div>
+
+<div class="modal-backdrop hidden" id="rescheduleBackdrop">
+  <div class="modal modal-small" id="rescheduleModal" role="dialog" aria-modal="true" aria-label="Reschedule booking"></div>
+</div>
+
+<div class="modal-backdrop hidden" id="passwordBackdrop">
+  <div class="modal modal-small" id="passwordModal" role="dialog" aria-modal="true" aria-label="Change password"></div>
 </div>
 
 <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
@@ -400,7 +443,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5"/></svg>
   </button>
   <figure class="lightbox-figure">
-    <img id="lightboxImg" alt="">
+    <img id="lightboxImg" alt="" decoding="async">
     <figcaption id="lightboxCap"></figcaption>
   </figure>
   <button class="icon-btn lightbox-nav lightbox-next" id="lightboxNext" type="button" aria-label="Next photo">

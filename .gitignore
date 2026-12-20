@@ -17,6 +17,8 @@ node_modules/
 # data/ and data/db.json on first boot, so nothing here is needed in git.
 data/
 *.corrupt-*
+# Atomic-save temp files (db.json.<pid>.tmp) if a crash strands one
+*.tmp
 
 # Logs
 *.log
@@ -27,3 +29,6 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local env tooling
+.envrc

@@ -101,7 +101,7 @@ async function main() {
     assertEqual(health.status, 200, 'health returns 200');
     assert(health.json.ok === true, 'health ok flag is true');
     assertEqual(health.json.service, 'CaptureMoments', 'health names the service');
-    assertEqual(health.json.version, '4.0.0', 'health reports version 4.0.0');
+    assertEqual(health.json.version, '4.1.0', 'health reports version 4.1.0');
     assert(typeof health.json.time === 'string', 'health includes a timestamp');
     assert(health.headers.get('x-content-type-options') === 'nosniff',
       'security header X-Content-Type-Options present');
@@ -681,6 +681,852 @@ async function main() {
     assertEqual(tomorrowBooking.json.booking.advanceDueNow, 0,
       'tomorrow booking still pays ₹0 while waiting');
 
+    // --- Extended QA (V4.1 phase 2): auth boundaries & token tampering -----
+    console.log('Extended QA: auth boundaries and token tampering');
+    const shortName = await api('POST', '/api/auth/register',
+      { body: { name: 'A', email: 'shortname@example.com', password: 'longenough1' } });
+    assertEqual(shortName.status, 400, 'one-character name is a 400');
+    const paddedShortName = await api('POST', '/api/auth/register',
+      { body: { name: '  A  ', email: 'padded@example.com', password: 'longenough1' } });
+    assertEqual(paddedShortName.status, 400, 'name is trimmed before the length check');
+    const longPassword = await api('POST', '/api/auth/register',
+      { body: { name: 'Long Password', email: 'longpw@example.com', password: 'x'.repeat(129) } });
+    assertEqual(longPassword.status, 400, 'password over 128 characters is a 400');
+    const sevenChar = await api('POST', '/api/auth/register',
+      { body: { name: 'Seven Char', email: 'sevenchar@example.com', password: 'abc1234' } });
+    assertEqual(sevenChar.status, 400, 'password of 7 characters is below the minimum (400)');
+    const sixChar = await api('POST', '/api/auth/register',
+      { body: { name: 'Eight Char', email: 'sixchar@example.com', password: 'abc12345' } });
+    assertEqual(sixChar.status, 201, 'password of exactly 8 characters is accepted');
+    assert(!('passwordHash' in sixChar.json.user),
+      'register response never exposes the password hash');
+    const roleInjection = await api('POST', '/api/auth/register',
+      { body: { name: 'Role Injector', email: 'injector@example.com', password: 'injectpass1', role: 'ADMIN', id: 'u-fake' } });
+    assertEqual(roleInjection.json.user.role, 'CUSTOMER',
+      'registering with role:ADMIN in the body still creates a CUSTOMER');
+    assert(roleInjection.json.user.id !== 'u-fake',
+      'registering with a supplied id does not adopt it');
+    const duplicateUpper = await api('POST', '/api/auth/register',
+      { body: { name: 'Copy Upper', email: 'PRIYA@EXAMPLE.COM', password: 'whatever1' } });
+    assertEqual(duplicateUpper.status, 409, 'duplicate email check is case-insensitive');
+    const loginUpper = await api('POST', '/api/auth/login',
+      { body: { email: 'Priya@Example.com', password: 'priyapass1' } });
+    assertEqual(loginUpper.status, 200, 'login email is case-insensitive');
+    const loginNoPassword = await api('POST', '/api/auth/login',
+      { body: { email: 'priya@example.com' } });
+    assertEqual(loginNoPassword.status, 400, 'login without a password is a 400');
+    const unknownLogin = await api('POST', '/api/auth/login',
+      { body: { email: 'nobody-here@example.com', password: 'wrongpass' } });
+    const wrongAgain = await api('POST', '/api/auth/login',
+      { body: { email: 'priya@example.com', password: 'wrongpass' } });
+    assertEqual(unknownLogin.status, 401, 'unknown email login is a 401');
+    assertEqual(unknownLogin.json.error, wrongAgain.json.error,
+      'unknown-email and wrong-password errors are identical (no account oracle)');
+    assert(!('passwordHash' in me.json.user), '/api/auth/me never exposes the password hash');
+
+    const [tokenBody, tokenSig] = custToken.split('.');
+    const flippedSig = tokenSig.slice(0, -1) + (tokenSig.endsWith('A') ? 'B' : 'A');
+    const tamperedSig = await api('GET', '/api/auth/me', { token: `${tokenBody}.${flippedSig}` });
+    assertEqual(tamperedSig.status, 401, 'token with a tampered signature is a 401');
+    const flippedBody = (tokenBody.startsWith('A') ? 'B' : 'A') + tokenBody.slice(1);
+    const tamperedBody = await api('GET', '/api/auth/me', { token: `${flippedBody}.${tokenSig}` });
+    assertEqual(tamperedBody.status, 401, 'token with a tampered payload is a 401');
+    const emptySig = await api('GET', '/api/auth/me', { token: `${tokenBody}.` });
+    assertEqual(emptySig.status, 401, 'token with an empty signature is a 401');
+    const emptyBody = await api('GET', '/api/auth/me', { token: `.${tokenSig}` });
+    assertEqual(emptyBody.status, 401, 'token with an empty payload is a 401');
+    const basicAuth = await api('GET', '/api/auth/me',
+      { headers: { Authorization: 'Basic cHJpeWE6cHJpeWFwYXNzMQ==' } });
+    assertEqual(basicAuth.status, 401, 'Basic auth header is not accepted as a session');
+    const lowerBearer = await api('GET', '/api/auth/me',
+      { headers: { Authorization: `bearer ${custToken}` } });
+    assertEqual(lowerBearer.status, 200, 'lowercase bearer scheme is accepted');
+    const ghostUser = await api('GET', '/api/auth/me', {
+      token: forgeToken({ sub: 'u-does-not-exist', role: 'CUSTOMER', exp: Date.now() + 60000 }),
+    });
+    assertEqual(ghostUser.status, 401, 'validly signed token for a deleted user is a 401');
+    const noExpiry = await api('GET', '/api/auth/me', {
+      token: forgeToken({ sub: custId, role: 'CUSTOMER' }),
+    });
+    assertEqual(noExpiry.status, 401, 'token without an expiry claim is a 401');
+    const nonJsonBodyPart = Buffer.from('this is not json').toString('base64url');
+    const nonJsonSig = crypto
+      .createHmac('sha256', 'test-secret-not-for-production-0123456789')
+      .update(nonJsonBodyPart).digest('base64url');
+    const nonJsonToken = await api('GET', '/api/auth/me',
+      { token: `${nonJsonBodyPart}.${nonJsonSig}` });
+    assertEqual(nonJsonToken.status, 401, 'signed but non-JSON token payload is a 401');
+
+    // --- Extended QA: search / filter / sort combinations -------------------
+    console.log('Extended QA: search, filter and sort combinations');
+    assertEqual(meta.json.events.join('|'),
+      'Wedding|Engagement|Haldi/Mehendi/Sangeet|Birthday|Baby Shower|Housewarming|Corporate|College Fest|Portrait|Product Shoot',
+      'meta events are exactly the locked 10, in order');
+    const hydWedding = await api('GET', '/api/photographers?city=Hyderabad&event=Wedding');
+    assertEqual(hydWedding.json.total, 1, 'city+event: only one Hyderabad wedding photographer');
+    assertEqual(hydWedding.json.photographers[0].name, 'Vikramaditya Rao',
+      'city+event returns Vikramaditya Rao');
+    const hydWeddingBudget = await api('GET',
+      '/api/photographers?city=Hyderabad&event=Wedding&maxBudget=52000');
+    assertEqual(hydWeddingBudget.json.total, 1, 'maxBudget is inclusive at the exact price');
+    const hydWeddingUnder = await api('GET',
+      '/api/photographers?city=Hyderabad&event=Wedding&maxBudget=51999');
+    assertEqual(hydWeddingUnder.json.total, 0, 'maxBudget one rupee under excludes the photographer');
+    const cheapestOnly = await api('GET', '/api/photographers?maxBudget=19000');
+    assertEqual(cheapestOnly.json.total, 1, 'maxBudget=19000 leaves exactly the cheapest photographer');
+    const zeroBudget = await api('GET', '/api/photographers?maxBudget=0');
+    assertEqual(zeroBudget.json.total, 0, 'maxBudget=0 is valid and matches nobody');
+    const negativeBudget = await api('GET', '/api/photographers?maxBudget=-1');
+    assertEqual(negativeBudget.status, 400, 'negative maxBudget is a 400');
+    const textBudget = await api('GET', '/api/photographers?maxBudget=abc');
+    assertEqual(textBudget.status, 400, 'non-numeric maxBudget is a 400');
+    const emptyBudget = await api('GET', '/api/photographers?maxBudget=');
+    assertEqual(emptyBudget.json.total, 12, 'empty maxBudget is ignored');
+    const multiWord = await api('GET', '/api/photographers?q=karthikeya%20tirupati');
+    assertEqual(multiWord.json.total, 1, 'multi-word search requires every word to match');
+    const telugu = await api('GET', '/api/photographers?q=telugu');
+    assertEqual(telugu.json.total, 3, 'language search finds the 3 Telugu-speaking photographers');
+    const collegeFest = await api('GET', '/api/photographers?q=college%20fest');
+    assertEqual(collegeFest.json.total, 3, 'specialty search finds the 3 college-fest photographers');
+    const upperQuery = await api('GET', '/api/photographers?q=TIRUPATI');
+    assertEqual(upperQuery.json.total, 1, 'text search is case-insensitive');
+    const noMatch = await api('GET', '/api/photographers?q=zzzznotfound');
+    assertEqual(noMatch.json.total, 0, 'search with no match returns an empty list, not an error');
+    const candid = await api('GET', '/api/photographers?q=candid');
+    assertEqual(candid.json.total, 0,
+      'q=candid matches nobody — style/bio are not indexed (placeholder no longer suggests it)');
+    const badEvent = await api('GET', '/api/photographers?event=Reception');
+    assertEqual(badEvent.status, 400, 'unknown event filter is a 400');
+    const lowerCity = await api('GET', '/api/photographers?city=hyderabad');
+    assertEqual(lowerCity.status, 200, 'city filter is case-insensitive');
+    assertEqual(lowerCity.json.total, 2, 'lower-case city still finds both Hyderabad photographers');
+    const priceAscAlias = await api('GET', '/api/photographers?sort=price_asc');
+    assert(priceAscAlias.json.photographers.every((p, i, arr) => i === 0
+      || arr[i - 1].pricePerDay <= p.pricePerDay),
+    'sort=price_asc alias is fully monotonic ascending');
+    const priceDescAlias = await api('GET', '/api/photographers?sort=price_desc');
+    assert(priceDescAlias.json.photographers.every((p, i, arr) => i === 0
+      || arr[i - 1].pricePerDay >= p.pricePerDay),
+    'sort=price_desc alias is fully monotonic descending');
+    assert(byReviews.json.photographers.every((p, i, arr) => i === 0
+      || arr[i - 1].reviewsCount >= p.reviewsCount),
+    'sort=reviews is fully monotonic descending');
+    const unknownSort = await api('GET', '/api/photographers?sort=banana');
+    assertEqual(unknownSort.status, 400, 'unknown sort is a 400, not a silent fallback');
+    const favsTrue = await api('GET', '/api/photographers?favOnly=true&favs=ph1,ph2');
+    assertEqual(favsTrue.json.total, 2, 'favOnly=true&favs= form returns the favourites');
+    const favsFalse = await api('GET', '/api/photographers?favOnly=false');
+    assertEqual(favsFalse.json.total, 12, 'favOnly=false returns everyone');
+    const favsUnknown = await api('GET', '/api/photographers?favOnly=ph999');
+    assertEqual(favsUnknown.json.total, 0, 'favOnly with an unknown id returns nobody');
+    const favsSpaced = await api('GET', '/api/photographers?favOnly=ph1,%20ph2');
+    assertEqual(favsSpaced.json.total, 2, 'favOnly tolerates spaces after commas');
+    const favsCity = await api('GET', '/api/photographers?favOnly=ph1,ph2&city=Jaipur');
+    assertEqual(favsCity.json.total, 1, 'favourites combine with the city filter');
+    const detailPh1 = await api('GET', '/api/photographers/ph1');
+    assertEqual(detailPh1.json.photographer.packages.map((p) => p.pricePerDay).join(','),
+      '68000,109000,163000', 'ph1 package prices are Basic/1.6x/2.4x rounded to ₹1,000');
+    assertEqual(detailPh1.json.photographer.portfolio.length, 8,
+      'portfolio carries exactly 8 frames');
+
+    // --- Extended QA: booking validation boundaries -------------------------
+    console.log('Extended QA: booking validation boundaries');
+    const bookBody = (over = {}) => ({
+      photographerId: 'ph8', packageTier: 'Basic', eventType: 'Wedding',
+      city: 'Tirupati', startDate: '2027-12-20', days: 1,
+      name: 'Priya Customer', mobile: '9876543210', ...over,
+    });
+    for (const badDays of [0, 8, 2.5, -1, 'abc']) {
+      const res = await api('POST', '/api/bookings',
+        { token: custToken, body: bookBody({ days: badDays }) });
+      assertEqual(res.status, 400, `days=${JSON.stringify(badDays)} is a 400`);
+    }
+    const goldTier = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ packageTier: 'Gold' }) });
+    assertEqual(goldTier.status, 400, 'unknown package tier is a 400');
+    const lowerEvent = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ eventType: 'wedding' }) });
+    assertEqual(lowerEvent.status, 201, 'event type is matched case-insensitively');
+    assertEqual(lowerEvent.json.booking.eventType, 'Wedding',
+      'event type is stored in its canonical locked-list form');
+    const unknownBookingEvent = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ eventType: 'Reception', startDate: '2027-12-21' }) });
+    assertEqual(unknownBookingEvent.status, 400, 'unknown booking event type is a 400');
+    const badBookingCity = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ city: 'Atlantis' }) });
+    assertEqual(badBookingCity.status, 400, 'unknown booking city is a 400');
+    const ghostPhotographer = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ photographerId: 'ph999' }) });
+    assertEqual(ghostPhotographer.status, 404, 'booking an unknown photographer is a 404');
+    const noPhotographer = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ photographerId: undefined }) });
+    assertEqual(noPhotographer.status, 404, 'booking without a photographer id is a 404');
+    const badDateFormat = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ startDate: '20-12-2027' }) });
+    assertEqual(badDateFormat.status, 400, 'non-ISO date format is a 400');
+    const fakeDate = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ startDate: '2027-02-30' }) });
+    assertEqual(fakeDate.status, 400, 'a non-existent calendar date (30 Feb) is a 400');
+    const mobileStarts5 = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ mobile: '5876543210' }) });
+    assertEqual(mobileStarts5.status, 400, 'mobile starting with 5 is a 400');
+    const mobileShort = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ mobile: '987654321' }) });
+    assertEqual(mobileShort.status, 400, '9-digit mobile is a 400');
+    const bookingShortName = await api('POST', '/api/bookings',
+      { token: custToken, body: bookBody({ name: 'A' }) });
+    assertEqual(bookingShortName.status, 400, 'booking name under 2 characters is a 400');
+
+    const horizonDate = (offset) => {
+      const d = new Date(`${istToday}T00:00:00.000Z`);
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
+    const beyondHorizon = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph3', city: 'Chennai', startDate: horizonDate(731),
+      }),
+    });
+    assertEqual(beyondHorizon.status, 400, 'start date 731 days out is beyond the horizon (400)');
+    const atHorizon = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph3', city: 'Chennai', startDate: horizonDate(730),
+      }),
+    });
+    assertEqual(atHorizon.status, 201, 'start date exactly 730 days out is accepted');
+
+    const leapDay = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph5', city: 'Kochi', startDate: '2028-02-29' }),
+    });
+    assertEqual(leapDay.status, 201, 'leap day 2028-02-29 is a bookable date');
+    assertEqual(leapDay.json.booking.endDate, '2028-02-29', 'single-day endDate equals startDate');
+
+    const sevenDays = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph1', packageTier: 'Premium', city: 'Udaipur',
+        startDate: '2027-09-01', days: 7,
+      }),
+    });
+    assertEqual(sevenDays.status, 201, 'maximum 7-day booking is accepted');
+    assertEqual(sevenDays.json.booking.totalPrice, 163000 * 7,
+      '7-day total is Premium price x 7');
+    assertEqual(sevenDays.json.booking.advanceAmount, 228200,
+      '7-day advance is 20% of the total');
+    assertEqual(sevenDays.json.booking.endDate, '2027-09-07',
+      '7-day booking endDate spans the full range');
+
+    const tampered = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph7', eventType: 'Birthday', city: 'Goa',
+        startDate: '2027-10-05', totalPrice: 1, advanceAmount: 0,
+        status: 'CONFIRMED', userId: 'u-fake',
+        venue: 'V'.repeat(160), notes: 'N'.repeat(600),
+        name: 'Priya\nCustomer', mobile: '+91 98765-43210',
+      }),
+    });
+    assertEqual(tampered.status, 201, 'booking with tampered money fields is still created safely');
+    assertEqual(tampered.json.booking.totalPrice, 48000,
+      'server recomputes total price; client-sent totalPrice is ignored');
+    assertEqual(tampered.json.booking.status, 'WAITING_LIST',
+      'client-sent status CONFIRMED is ignored');
+    assertEqual(tampered.json.booking.userId, custId,
+      'booking owner comes from the token, not a client-sent userId');
+    assertEqual(tampered.json.booking.mobile, '9876543210',
+      '+91 mobile with spaces/dashes is normalised to 10 digits');
+    assertEqual(tampered.json.booking.venue.length, 160, 'venue at exactly 160 characters is accepted');
+    assertEqual(tampered.json.booking.notes.length, 600, 'notes at exactly 600 characters are accepted');
+    const venueTooLong = await api('POST', '/api/bookings', {
+      token: custToken, body: bookBody({ venue: 'V'.repeat(161), startDate: '2027-12-22' }),
+    });
+    assertEqual(venueTooLong.status, 400, 'venue over 160 characters is rejected, not truncated');
+    const notesTooLong = await api('POST', '/api/bookings', {
+      token: custToken, body: bookBody({ notes: 'N'.repeat(601), startDate: '2027-12-22' }),
+    });
+    assertEqual(notesTooLong.status, 400, 'notes over 600 characters are rejected, not truncated');
+    assertEqual(tampered.json.booking.name, 'Priya Customer',
+      'control characters in the name are stripped to spaces');
+
+    const defaultsBody = bookBody({
+      photographerId: 'ph9', eventType: 'Portrait', startDate: '2027-10-12',
+    });
+    delete defaultsBody.packageTier;
+    delete defaultsBody.city;
+    const defaults = await api('POST', '/api/bookings',
+      { token: custToken, body: defaultsBody });
+    assertEqual(defaults.status, 201, 'booking without package/city uses defaults');
+    assertEqual(defaults.json.booking.packageTier, 'Basic', 'default package tier is Basic');
+    assertEqual(defaults.json.booking.city, 'Mumbai',
+      'default city is the photographer\u2019s city');
+
+    const aliasBody = bookBody({
+      photographerId: 'ph4', eventType: 'Corporate', city: 'Mumbai',
+    });
+    delete aliasBody.startDate;
+    aliasBody.eventDate = '2027-10-19';
+    const alias = await api('POST', '/api/bookings', { token: custToken, body: aliasBody });
+    assertEqual(alias.status, 201, 'legacy eventDate alias is accepted');
+    assertEqual(alias.json.booking.startDate, '2027-10-19', 'eventDate alias maps to startDate');
+
+    // Adjacent-day boundary + second review for the same photographer.
+    const adjacent = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ startDate: '2027-06-17' }),
+    });
+    assertEqual(adjacent.status, 201,
+      'booking the day after an existing range ends does not clash');
+    const adjacentId = adjacent.json.booking.id;
+    const adjacentAssign = await api('POST',
+      `/api/admin/bookings/${adjacentId}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'karthikeya varma' } });
+    assertEqual(adjacentAssign.status, 200,
+      'assignment by lower-case photographer name works');
+    for (const badRating of [0, 6, 4.5]) {
+      const res = await api('POST', '/api/photographers/ph8/reviews', {
+        token: custToken,
+        body: { rating: badRating, comment: 'Rating boundary probe' },
+      });
+      assertEqual(res.status, 400, `rating=${badRating} is a 400`);
+    }
+    const shortComment = await api('POST', '/api/photographers/ph8/reviews', {
+      token: custToken, body: { rating: 5, comment: 'hi' },
+    });
+    assertEqual(shortComment.status, 400, 'review comment under 3 characters is a 400');
+    const badReviewEvent = await api('POST', '/api/photographers/ph8/reviews', {
+      token: custToken,
+      body: { rating: 5, eventType: 'Reception', comment: 'Event boundary probe' },
+    });
+    assertEqual(badReviewEvent.status, 400, 'review with an unknown event type is a 400');
+    const anonReview = await api('POST', '/api/photographers/ph8/reviews', {
+      body: { rating: 5, comment: 'Anonymous review attempt' },
+    });
+    assertEqual(anonReview.status, 401, 'review without sign-in is a 401');
+    const ghostReview = await api('POST', '/api/photographers/ph999/reviews', {
+      token: custToken, body: { rating: 5, comment: 'Review for nobody' },
+    });
+    assertEqual(ghostReview.status, 404, 'review for an unknown photographer is a 404');
+    const secondReview = await api('POST', '/api/photographers/ph8/reviews', {
+      token: custToken,
+      body: { rating: 4, comment: 'Second shoot with Karthikeya, still lovely.' },
+    });
+    assertEqual(secondReview.status, 201,
+      'a second confirmed booking earns a second review');
+    assertEqual(secondReview.json.review.bookingId, adjacentId,
+      'second review is tied to the second booking');
+
+    // --- Extended QA: state-machine completeness ----------------------------
+    console.log('Extended QA: state-machine completeness');
+    const assignDefault = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph6', city: 'Hyderabad', startDate: '2027-11-02' }),
+    });
+    const assignDefaultRes = await api('POST',
+      `/api/admin/bookings/${assignDefault.json.booking.id}/assign`,
+      { token: adminToken });
+    assertEqual(assignDefaultRes.status, 200, 'assign with no body succeeds');
+    assertEqual(assignDefaultRes.json.booking.assignedPhotographer, 'Vikramaditya Rao',
+      'assign with no photographer defaults to the booked photographer');
+
+    const seedConflictBooking = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph12', eventType: 'Portrait', city: 'Bengaluru',
+        startDate: '2027-03-14',
+      }),
+    });
+    assertEqual(seedConflictBooking.status, 201,
+      'booking ph12 on a date only ph8 has pre-booked succeeds');
+    const seedConflictAssign = await api('POST',
+      `/api/admin/bookings/${seedConflictBooking.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph8' } });
+    assertEqual(seedConflictAssign.status, 409,
+      'assigning a photographer pre-booked that day (seed calendar) is a 409');
+
+    const cancelFlow = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph2', city: 'Jaipur', startDate: '2027-11-09' }),
+    });
+    const cancelFlowId = cancelFlow.json.booking.id;
+    await api('POST', `/api/admin/bookings/${cancelFlowId}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph2' } });
+    const stringInformed = await api('POST', `/api/bookings/${cancelFlowId}/cancel`, {
+      token: custToken, body: { photographerInformed: 'true' },
+    });
+    assertEqual(stringInformed.status, 400,
+      'photographerInformed must be boolean true, not the string "true"');
+    const emptyCancel = await api('POST', `/api/bookings/${cancelFlowId}/cancel`,
+      { token: custToken, body: {} });
+    assertEqual(emptyCancel.status, 400, 'cancel with an empty body is a 400');
+    const reasonTooLong = await api('POST', `/api/bookings/${cancelFlowId}/cancel`, {
+      token: custToken,
+      body: { photographerInformed: true, reason: 'R'.repeat(301) },
+    });
+    assertEqual(reasonTooLong.status, 400,
+      'cancel reason over 300 characters is rejected, booking untouched');
+    const cancelConfirmed = await api('POST', `/api/bookings/${cancelFlowId}/cancel`, {
+      token: custToken,
+      body: { photographerInformed: true, reason: 'R'.repeat(300) },
+    });
+    assertEqual(cancelConfirmed.status, 200, 'a CONFIRMED booking can be cancelled when informed');
+    assertEqual(cancelConfirmed.json.booking.advanceDueNow, 0,
+      'nothing is advance-due after cancelling a confirmed booking');
+    assertEqual(cancelConfirmed.json.booking.cancelReason.length, 300,
+      'cancel reason at exactly 300 characters is accepted');
+    const rebookCancelled = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph2', city: 'Jaipur', startDate: '2027-11-09' }),
+    });
+    assertEqual(rebookCancelled.status, 201,
+      'dates from a cancelled confirmed booking are released');
+    const reviewCancelledOnly = await api('POST', '/api/photographers/ph2/reviews', {
+      token: custToken,
+      body: { rating: 5, comment: 'Review after only a cancelled booking' },
+    });
+    assertEqual(reviewCancelledOnly.status, 403,
+      'cancelled + waiting bookings do not unlock reviews');
+
+    // When the admin assigns a DIFFERENT photographer than the one booked,
+    // the assigned photographer must be reviewable. KNOWN GAP (reported to
+    // backend stream): the booked photographer is ALSO still reviewable from
+    // the same booking, so one booking can yield two reviews.
+    const reassignFlow = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph12', eventType: 'Portrait', city: 'Bengaluru',
+        startDate: '2027-11-16',
+      }),
+    });
+    await api('POST', `/api/admin/bookings/${reassignFlow.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph11' } });
+    const reviewAssigned = await api('POST', '/api/photographers/ph11/reviews', {
+      token: custToken,
+      body: { rating: 5, comment: 'Review for the photographer who actually shot it' },
+    });
+    assertEqual(reviewAssigned.status, 201,
+      'reviewing the ASSIGNED photographer is allowed');
+    const reviewBooked = await api('POST', '/api/photographers/ph12/reviews', {
+      token: custToken,
+      body: { rating: 5, comment: 'Review lands on the booked, not assigned, photographer' },
+    });
+    assert(reviewBooked.status === 403 || reviewBooked.status === 409,
+      'one booking yields one review: booked-but-not-assigned photographer is not reviewable');
+
+    const adminCancelBooking = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph10', eventType: 'Corporate', city: 'Bengaluru',
+        startDate: '2027-11-23',
+      }),
+    });
+    const adminCancel = await api('POST',
+      `/api/bookings/${adminCancelBooking.json.booking.id}/cancel`,
+      { token: adminToken, body: { photographerInformed: true } });
+    assertEqual(adminCancel.status, 200, 'admin can cancel a customer booking when informed');
+
+    const completeWaiting = await api('POST',
+      `/api/admin/bookings/${rebookCancelled.json.booking.id}/complete`,
+      { token: adminToken, body: {} });
+    assertEqual(completeWaiting.status, 409, 'completing a WAITING_LIST booking is a 409');
+    const completeCancelled = await api('POST',
+      `/api/admin/bookings/${cancelFlowId}/complete`,
+      { token: adminToken, body: {} });
+    assertEqual(completeCancelled.status, 409, 'completing a CANCELLED booking is a 409');
+    const completeTwice = await api('POST',
+      `/api/admin/bookings/${clashA.json.booking.id}/complete`,
+      { token: adminToken, body: {} });
+    assertEqual(completeTwice.status, 409, 'completing an already COMPLETED booking is a 409');
+    const completeMissing = await api('POST',
+      '/api/admin/bookings/CM-2026-9999/complete', { token: adminToken, body: {} });
+    assertEqual(completeMissing.status, 404, 'completing an unknown booking is a 404');
+    const assignMissing = await api('POST',
+      '/api/admin/bookings/CM-2026-9999/assign',
+      { token: adminToken, body: { assignedPhotographer: 'ph8' } });
+    assertEqual(assignMissing.status, 404, 'assigning an unknown booking is a 404');
+    const cancelMissing = await api('POST', '/api/bookings/CM-2026-9999/cancel',
+      { token: custToken, body: { photographerInformed: true } });
+    assertEqual(cancelMissing.status, 404, 'cancelling an unknown booking is a 404');
+    const custAssign = await api('POST',
+      `/api/admin/bookings/${rebookCancelled.json.booking.id}/assign`,
+      { token: custToken, body: { assignedPhotographer: 'ph2' } });
+    assertEqual(custAssign.status, 403, 'customer assigning a booking gets 403');
+    const custComplete = await api('POST',
+      `/api/admin/bookings/${rebookCancelled.json.booking.id}/complete`,
+      { token: custToken, body: {} });
+    assertEqual(custComplete.status, 403, 'customer completing a booking gets 403');
+    const custNotifications = await api('GET', '/api/admin/notifications',
+      { token: custToken });
+    assertEqual(custNotifications.status, 403, 'customer reading notifications gets 403');
+    const custAdminBookings = await api('GET', '/api/admin/bookings', { token: custToken });
+    assertEqual(custAdminBookings.status, 403, 'customer listing all bookings gets 403');
+    const anonAdminBookings = await api('GET', '/api/admin/bookings');
+    assertEqual(anonAdminBookings.status, 401, 'anonymous listing all bookings gets 401');
+
+    // --- Extended QA: admin stats correctness (recomputed independently) ----
+    console.log('Extended QA: admin stats correctness');
+    const statsSnap = await api('GET', '/api/admin/stats', { token: adminToken });
+    const deltaBooking = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({
+        photographerId: 'ph9', eventType: 'Birthday', city: 'Mumbai',
+        startDate: '2027-12-01',
+      }),
+    });
+    await api('POST', `/api/admin/bookings/${deltaBooking.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph9' } });
+    const statsDelta = await api('GET', '/api/admin/stats', { token: adminToken });
+    assertEqual(statsDelta.json.revenue - statsSnap.json.revenue, 32000,
+      'stats revenue increases by exactly the confirmed booking total');
+    assertEqual(statsDelta.json.advanceDue - statsSnap.json.advanceDue, 6400,
+      'stats advanceDue increases by exactly the 20% advance');
+    assertEqual(statsDelta.json.confirmed - statsSnap.json.confirmed, 1,
+      'stats confirmed count increases by one');
+    assertEqual(statsDelta.json.waiting, statsSnap.json.waiting,
+      'stats waiting count is unchanged by a create+assign pair');
+
+    const allAdminBookings = await api('GET', '/api/admin/bookings', { token: adminToken });
+    const recomputed = {
+      total: allAdminBookings.json.bookings.length,
+      revenue: allAdminBookings.json.bookings
+        .filter((b) => ['CONFIRMED', 'COMPLETED'].includes(b.status))
+        .reduce((s, b) => s + b.totalPrice, 0),
+      advanceDue: allAdminBookings.json.bookings
+        .filter((b) => b.status === 'CONFIRMED')
+        .reduce((s, b) => s + b.advanceAmount, 0),
+    };
+    assertEqual(statsDelta.json.totalBookings, recomputed.total,
+      'stats totalBookings matches the bookings list');
+    assertEqual(statsDelta.json.revenue, recomputed.revenue,
+      'stats revenue equals sum of confirmed+completed totals');
+    assertEqual(statsDelta.json.advanceDue, recomputed.advanceDue,
+      'stats advanceDue equals sum of confirmed advances');
+    assertEqual(Object.values(statsDelta.json.bookingsByStatus)
+      .reduce((s, n) => s + n, 0), recomputed.total,
+    'bookingsByStatus sums to totalBookings');
+    assertEqual(Object.values(statsDelta.json.bookingsByCity)
+      .reduce((s, n) => s + n, 0), recomputed.total,
+    'bookingsByCity sums to totalBookings');
+    assertEqual(Object.values(statsDelta.json.bookingsByEvent)
+      .reduce((s, n) => s + n, 0), recomputed.total,
+    'bookingsByEvent sums to totalBookings');
+    assertEqual(Object.values(statsDelta.json.revenueByCity)
+      .reduce((s, n) => s + n, 0), recomputed.revenue,
+    'revenueByCity sums to revenue');
+    assertEqual(Object.values(statsDelta.json.revenueByMonth)
+      .reduce((s, n) => s + n, 0), recomputed.revenue,
+    'revenueByMonth sums to revenue');
+    assertEqual(statsDelta.json.waiting, statsDelta.json.bookingsByStatus.WAITING_LIST,
+      'stats waiting mirrors bookingsByStatus');
+    assertEqual(statsDelta.json.recentBookings.length,
+      Math.min(8, recomputed.total), 'recentBookings is capped at 8');
+    assert(statsDelta.json.recentBookings.every((b, i, arr) => i === 0
+      || arr[i - 1].createdAt >= b.createdAt),
+    'recentBookings are newest first');
+
+    const notifNow = await api('GET', '/api/admin/notifications', { token: adminToken });
+    assert(notifNow.json.notifications.every((n, i, arr) => i === 0
+      || arr[i - 1].createdAt >= n.createdAt),
+    'notifications are newest first');
+    assert(notifNow.json.notifications.every((n) => [
+      'BOOKING_CREATED', 'BOOKING_CONFIRMED', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'BOOKING_RESCHEDULED',
+    ].includes(n.type)), 'notification types are only the booking events');
+
+    // --- Extended QA: fresh-customer end-to-end flow -------------------------
+    console.log('Extended QA: fresh-customer end-to-end flow');
+    const e2eReg = await api('POST', '/api/auth/register',
+      { body: { name: 'E2E Fresh', email: 'e2e-fresh@example.com', password: 'e2efreshpass1' } });
+    const e2eToken = e2eReg.json.token;
+    const e2eBooking = await api('POST', '/api/bookings', {
+      token: e2eToken,
+      body: {
+        photographerId: 'ph11', packageTier: 'Basic', eventType: 'Baby Shower',
+        city: 'Hyderabad', startDate: '2027-12-08', days: 1,
+        name: 'E2E Fresh', mobile: '9876543210',
+      },
+    });
+    assertEqual(e2eBooking.json.booking.advanceDueNow, 0, 'E2E: ₹0 due on the waiting list');
+    const e2eSearch = await api('GET',
+      `/api/bookings/search?id=${e2eBooking.json.booking.id.toLowerCase()}`,
+      { token: e2eToken });
+    assertEqual(e2eSearch.json.booking.status, 'WAITING_LIST',
+      'E2E: Booking ID search finds the waiting booking');
+    const e2eAssign = await api('POST',
+      `/api/admin/bookings/${e2eBooking.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'Nandini Reddy' } });
+    assertEqual(e2eAssign.json.booking.advanceDueNow, 4400,
+      'E2E: 20% of ₹22,000 (₹4,400) due after assignment');
+    const e2eReview = await api('POST', '/api/photographers/ph11/reviews', {
+      token: e2eToken,
+      body: { rating: 5, comment: 'E2E review after confirmation, all smooth.' },
+    });
+    assertEqual(e2eReview.status, 201, 'E2E: review succeeds after confirmation');
+    const e2eSecond = await api('POST', '/api/bookings', {
+      token: e2eToken,
+      body: {
+        photographerId: 'ph11', packageTier: 'Basic', eventType: 'Birthday',
+        city: 'Hyderabad', startDate: '2027-12-15', days: 1,
+        name: 'E2E Fresh', mobile: '9876543210',
+      },
+    });
+    const e2eCancel = await api('POST',
+      `/api/bookings/${e2eSecond.json.booking.id}/cancel`,
+      { token: e2eToken, body: { photographerInformed: true } });
+    assertEqual(e2eCancel.json.booking.status, 'CANCELLED',
+      'E2E: waiting-list booking cancels after informing');
+    const e2eMine = await api('GET', '/api/bookings', { token: e2eToken });
+    assertEqual(e2eMine.json.bookings.length, 2, 'E2E: customer sees exactly their 2 bookings');
+
+    // --- Extended QA: change-password, reschedule, invoice, blocked dates --
+    console.log('Extended QA: change-password, reschedule, invoice, blocked dates');
+    const cpWrong = await api('POST', '/api/auth/change-password', {
+      token: sixChar.json.token,
+      body: { currentPassword: 'not-the-password', newPassword: 'brandnewpass1' },
+    });
+    assertEqual(cpWrong.status, 401, 'change-password with wrong current password is a 401');
+    const cpSame = await api('POST', '/api/auth/change-password', {
+      token: sixChar.json.token,
+      body: { currentPassword: 'abc12345', newPassword: 'abc12345' },
+    });
+    assertEqual(cpSame.status, 400, 'new password equal to current is a 400');
+    const cpShort = await api('POST', '/api/auth/change-password', {
+      token: sixChar.json.token,
+      body: { currentPassword: 'abc12345', newPassword: 'short' },
+    });
+    assertEqual(cpShort.status, 400, 'new password under 8 characters is a 400');
+    const cpAnon = await api('POST', '/api/auth/change-password', {
+      body: { currentPassword: 'abc12345', newPassword: 'brandnewpass1' },
+    });
+    assertEqual(cpAnon.status, 401, 'change-password without sign-in is a 401');
+    const cpOk = await api('POST', '/api/auth/change-password', {
+      token: sixChar.json.token,
+      body: { currentPassword: 'abc12345', newPassword: 'brandnewpass1' },
+    });
+    assertEqual(cpOk.status, 200, 'change-password succeeds with the correct current password');
+    assert(cpOk.json.token && cpOk.json.token !== sixChar.json.token,
+      'change-password returns a fresh token');
+    const meOldToken = await api('GET', '/api/auth/me', { token: sixChar.json.token });
+    assertEqual(meOldToken.status, 401, 'pre-change token is revoked after password change');
+    const meNewToken = await api('GET', '/api/auth/me', { token: cpOk.json.token });
+    assertEqual(meNewToken.status, 200, 'fresh token works after password change');
+    const loginOldPassword = await api('POST', '/api/auth/login',
+      { body: { email: 'sixchar@example.com', password: 'abc12345' } });
+    assertEqual(loginOldPassword.status, 401, 'old password no longer logs in');
+    const loginNewPassword = await api('POST', '/api/auth/login',
+      { body: { email: 'sixchar@example.com', password: 'brandnewpass1' } });
+    assertEqual(loginNewPassword.status, 200, 'new password logs in');
+
+    const reschedWaiting = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: custToken, body: { startDate: '2027-11-10', days: 2 } });
+    assertEqual(reschedWaiting.status, 200,
+      'waiting-list booking reschedules without photographer-informed');
+    assertEqual(reschedWaiting.json.booking.totalPrice, 116000,
+      'reschedule reprices from the locked package price (2 days)');
+    assertEqual(reschedWaiting.json.booking.advanceDueNow, 0,
+      'rescheduled waiting booking still pays ₹0');
+    assertEqual(reschedWaiting.json.booking.endDate, '2027-11-11',
+      'rescheduled endDate follows the new range');
+    const reschedSame = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: custToken, body: { startDate: '2027-11-10', days: 2 } });
+    assertEqual(reschedSame.status, 400, 'rescheduling to the same dates is a 400');
+    const reschedPast = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: custToken, body: { startDate: '2020-01-01' } });
+    assertEqual(reschedPast.status, 400, 'rescheduling into the past is a 400');
+    const reschedStranger = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: otherToken, body: { startDate: '2027-11-12' } });
+    assertEqual(reschedStranger.status, 404,
+      "another customer rescheduling gets 404 (existence not leaked)");
+    const reschedCancelled = await api('POST',
+      `/api/bookings/${cancelFlowId}/reschedule`,
+      { token: custToken, body: { startDate: '2027-11-12' } });
+    assertEqual(reschedCancelled.status, 409, 'rescheduling a cancelled booking is a 409');
+    await api('POST', `/api/admin/bookings/${rebookCancelled.json.booking.id}/assign`,
+      { token: adminToken, body: { assignedPhotographer: 'ph2' } });
+    const reschedUninformed = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: custToken, body: { startDate: '2027-11-12', days: 1 } });
+    assertEqual(reschedUninformed.status, 400,
+      'rescheduling a confirmed booking without informing is a 400');
+    const reschedConfirmed = await api('POST',
+      `/api/bookings/${rebookCancelled.json.booking.id}/reschedule`,
+      { token: custToken, body: { startDate: '2027-11-12', days: 1, photographerInformed: true } });
+    assertEqual(reschedConfirmed.status, 200,
+      'confirmed booking reschedules after informing the photographer');
+    assertEqual(reschedConfirmed.json.booking.advanceDueNow, 11600,
+      'advance due follows the repriced total after reschedule');
+    assert(reschedConfirmed.json.booking.timeline
+      .some((t) => /Rescheduled from/.test(t.note)),
+    'timeline records the reschedule');
+
+    const invoice = await api('GET',
+      `/api/bookings/${e2eBooking.json.booking.id}/invoice`, { token: e2eToken });
+    assertEqual(invoice.status, 200, 'owner can fetch the invoice');
+    assertEqual(invoice.json.invoice.invoiceNumber,
+      `INV-${e2eBooking.json.booking.id}`, 'invoice number derives from the booking id');
+    assertEqual(invoice.json.invoice.paymentStatus, 'ADVANCE_DUE',
+      'confirmed invoice states the advance is due');
+    assertEqual(invoice.json.invoice.advanceDueNow, 4400,
+      'invoice advance due matches the booking');
+    assertEqual(invoice.json.invoice.lineItems[0].amount, 22000,
+      'invoice line item matches the package total');
+    assert(/GST not included/.test(invoice.json.invoice.taxNote),
+      'invoice honestly states GST is not included');
+    const invoiceStranger = await api('GET',
+      `/api/bookings/${e2eBooking.json.booking.id}/invoice`, { token: otherToken });
+    assertEqual(invoiceStranger.status, 404, "another customer's invoice is a 404");
+    const invoiceAdmin = await api('GET',
+      `/api/bookings/${e2eBooking.json.booking.id}/invoice`, { token: adminToken });
+    assertEqual(invoiceAdmin.status, 200, 'admin can fetch any invoice');
+    const invoiceMissing = await api('GET', '/api/bookings/CM-2026-9999/invoice',
+      { token: custToken });
+    assertEqual(invoiceMissing.status, 404, 'invoice for an unknown booking is a 404');
+    const waitingInvoice = await api('GET',
+      `/api/bookings/${seedConflictBooking.json.booking.id}/invoice`,
+      { token: custToken });
+    assertEqual(waitingInvoice.json.invoice.paymentStatus, 'NO_PAYMENT_DUE_YET',
+      'waiting-list invoice states nothing is due yet');
+    assertEqual(waitingInvoice.json.invoice.advanceDueNow, 0,
+      'waiting-list invoice advance due is ₹0');
+
+    const blockDate = await api('POST', '/api/admin/photographers/ph3/blocked-dates', {
+      token: adminToken, body: { date: '2027-12-05', reason: 'Family leave' },
+    });
+    assertEqual(blockDate.status, 201, 'admin can block a photographer date');
+    assertEqual(blockDate.json.added, 1, 'blocking reports one date added');
+    const blockAgain = await api('POST', '/api/admin/photographers/ph3/blocked-dates', {
+      token: adminToken, body: { date: '2027-12-05', reason: 'Family leave' },
+    });
+    assertEqual(blockAgain.status, 200, 're-blocking the same date is idempotent (200)');
+    assertEqual(blockAgain.json.added, 0, 'idempotent re-block adds nothing');
+    const blockedList = await api('GET', '/api/admin/photographers/ph3/blocked-dates',
+      { token: adminToken });
+    assert(blockedList.json.blockedDates.some((b) => b.date === '2027-12-05'),
+      'blocked-dates list contains the blocked date');
+    const detailBlocked = await api('GET', '/api/photographers/ph3');
+    assert(detailBlocked.json.photographer.bookedDates.includes('2027-12-05'),
+      'blocked date appears in the public availability calendar');
+    const bookBlocked = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph3', city: 'Chennai', startDate: '2027-12-05' }),
+    });
+    assertEqual(bookBlocked.status, 409, 'booking a blocked date is a 409');
+    const custBlock = await api('POST', '/api/admin/photographers/ph3/blocked-dates', {
+      token: custToken, body: { date: '2027-12-06' },
+    });
+    assertEqual(custBlock.status, 403, 'customer blocking dates gets 403');
+    const blockBookedDate = await api('POST', '/api/admin/photographers/ph8/blocked-dates', {
+      token: adminToken, body: { date: '2027-06-15' },
+    });
+    assertEqual(blockBookedDate.status, 409,
+      'blocking a date with an existing booking is a 409');
+    const blockPast = await api('POST', '/api/admin/photographers/ph3/blocked-dates', {
+      token: adminToken, body: { date: '2020-01-01' },
+    });
+    assertEqual(blockPast.status, 400, 'blocking a past date is a 400');
+    const blockGhost = await api('POST', '/api/admin/photographers/ph999/blocked-dates', {
+      token: adminToken, body: { date: '2027-12-05' },
+    });
+    assertEqual(blockGhost.status, 404, 'blocking dates for an unknown photographer is a 404');
+    const unblock = await api('DELETE',
+      '/api/admin/photographers/ph3/blocked-dates/2027-12-05', { token: adminToken });
+    assertEqual(unblock.status, 200, 'admin can unblock a date');
+    const unblockAgain = await api('DELETE',
+      '/api/admin/photographers/ph3/blocked-dates/2027-12-05', { token: adminToken });
+    assertEqual(unblockAgain.status, 404, 'unblocking a non-blocked date is a 404');
+    const bookUnblocked = await api('POST', '/api/bookings', {
+      token: custToken,
+      body: bookBody({ photographerId: 'ph3', city: 'Chennai', startDate: '2027-12-05' }),
+    });
+    assertEqual(bookUnblocked.status, 201, 'unblocked date is bookable again');
+
+    // --- Extended QA: security headers, static files, traversal -------------
+    console.log('Extended QA: security headers and static serving');
+    assertEqual(health.headers.get('permissions-policy'),
+      'camera=(), microphone=(), geolocation=()', 'Permissions-Policy disables device APIs');
+    assertEqual(health.headers.get('cross-origin-opener-policy'), 'same-origin',
+      'Cross-Origin-Opener-Policy is same-origin');
+    assertEqual(health.headers.get('cross-origin-resource-policy'), 'same-origin',
+      'Cross-Origin-Resource-Policy is same-origin');
+    assertEqual(health.headers.get('cache-control'), 'no-store',
+      'API responses are never cached');
+    assert(csp.includes("frame-ancestors 'none'"), 'CSP forbids framing');
+    assert(csp.includes("base-uri 'self'"), 'CSP locks the base URI');
+    assert(csp.includes("form-action 'self'"), 'CSP locks form actions');
+    assert(csp.includes("connect-src 'self'"), 'CSP restricts connections to same origin');
+    assert(!health.headers.get('strict-transport-security'),
+      'no HSTS header on plain-HTTP localhost');
+
+    const css = await api('GET', '/css/styles.css');
+    assertEqual(css.status, 200, 'stylesheet is served');
+    assert((css.headers.get('content-type') || '').includes('text/css'),
+      'stylesheet has a CSS content type');
+    const etag = css.headers.get('etag');
+    assert(Boolean(etag), 'static files carry an ETag');
+    const notModified = await fetch(`${base}/css/styles.css`,
+      { headers: { 'If-None-Match': etag } });
+    assertEqual(notModified.status, 304, 'matching If-None-Match returns 304');
+    const headHome = await fetch(`${base}/`, { method: 'HEAD' });
+    assertEqual(headHome.status, 200, 'HEAD / succeeds');
+    assertEqual(await headHome.text(), '', 'HEAD / returns no body');
+    const spaRoute = await api('GET', '/photographers/karthikeya');
+    assertEqual(spaRoute.status, 200, 'extension-less route falls back to the SPA');
+    assert(spaRoute.text.includes('<title>CaptureMoments'),
+      'SPA fallback serves index.html');
+    const putBookings = await api('PUT', '/api/bookings', { token: custToken, body: {} });
+    assertEqual(putBookings.status, 405, 'PUT on /api/bookings is a 405');
+    const postHealth = await api('POST', '/api/health', { body: {} });
+    assertEqual(postHealth.status, 405, 'POST on /api/health is a 405');
+    const deleteStatic = await fetch(`${base}/index.html`, { method: 'DELETE' });
+    assertEqual(deleteStatic.status, 405, 'DELETE on a static path is a 405');
+    const charsetJson = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ email: 'sixchar@example.com', password: 'brandnewpass1' }),
+    });
+    assertEqual(charsetJson.status, 200, 'application/json with charset is accepted');
+    const arrayBody = await fetch(`${base}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([1, 2, 3]),
+    });
+    assertEqual(arrayBody.status, 400, 'JSON array body is a 400');
+    const emptyBodyLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+    });
+    assertEqual(emptyBodyLogin.status, 400, 'empty body on login is a clean 400');
+
+    // Raw requests: fetch/URL would normalise dot segments away before the
+    // server ever sees them, so traversal probes go over node:http directly.
+    const http = require('node:http');
+    const rawGet = (rawPath) => new Promise((resolve, reject) => {
+      const req = http.request(
+        { host: '127.0.0.1', port, path: rawPath, method: 'GET' },
+        (res) => {
+          let text = '';
+          res.on('data', (d) => { text += d; });
+          res.on('end', () => resolve({ status: res.statusCode, text }));
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    for (const rawPath of [
+      '/../server.js', '/%2e%2e/server.js', '/....//server.js',
+      '/css/../../server.js', '/data/db.json', '/seed.js',
+      '/tests/test.js', '/package.json', '/.git/', '/%2eenv',
+    ]) {
+      const res = await rawGet(rawPath);
+      assert(res.status === 403 || res.status === 404,
+        `raw traversal/sensitive path ${rawPath} is refused (${res.status})`);
+      assert(!res.text.includes('CaptureMoments V4 — backend'),
+        `raw path ${rawPath} never leaks server source`);
+    }
+
     // --- Misc contract behaviour --------------------------------------------------
     console.log('Miscellaneous contract behaviour');
     const unknownApi = await api('GET', '/api/does-not-exist');
@@ -824,6 +1670,134 @@ async function main() {
       assertEqual(bkJson.booking.id, 'CM-2026-1008',
         'booking sequence is repaired past existing ids (no duplicates)');
     } finally { await stopExtra(partial); }
+
+    console.log('Extended QA: rate-limit boundary, trusted proxy, secret rotation');
+    const spawnServer = async ({ dbFile: file, env = {} }) => {
+      const extraPort = await freePort();
+      const extra = spawn(process.execPath,
+        [path.join(__dirname, '..', 'server.js')], {
+          env: {
+            ...process.env, PORT: String(extraPort), HOST: '127.0.0.1',
+            CAPTUREMOMENTS_DB: file,
+            JWT_SECRET: 'test-secret-not-for-production-0123456789',
+            ...env,
+          },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      const extraBase = `http://127.0.0.1:${extraPort}`;
+      await waitForHealth(extraBase, extra);
+      return { extra, extraBase };
+    };
+    const killServer = async (extra) => {
+      extra.kill('SIGTERM');
+      await Promise.race([
+        new Promise((r) => extra.on('exit', r)),
+        new Promise((r) => setTimeout(r, 2000)),
+      ]);
+      if (extra.exitCode === null) extra.kill('SIGKILL');
+    };
+    const postJson = async (url, body, headers = {}) => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+      let json = null;
+      try { json = await res.json(); } catch (_) { /* ignore */ }
+      return { status: res.status, json, headers: res.headers };
+    };
+
+    // Rate-limit boundary: register + login share one IP+email bucket.
+    const rlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v4-ratelimit-'));
+    const rl = await spawnServer({
+      dbFile: path.join(rlDir, 'db.json'), env: { AUTH_RATE_LIMIT: '3' },
+    });
+    try {
+      const reg = await postJson(`${rl.extraBase}/api/auth/register`, {
+        name: 'Rate Limited', email: 'rl@example.com', password: 'rlpassword1',
+      });
+      assertEqual(reg.status, 201, 'rate-limit probe: registration is attempt 1');
+      const wrong1 = await postJson(`${rl.extraBase}/api/auth/login`,
+        { email: 'rl@example.com', password: 'wrongpass' });
+      assertEqual(wrong1.status, 401, 'rate-limit probe: wrong login is attempt 2');
+      const wrong2 = await postJson(`${rl.extraBase}/api/auth/login`,
+        { email: 'rl@example.com', password: 'wrongpass' });
+      assertEqual(wrong2.status, 401, 'rate-limit probe: wrong login is attempt 3 (at the limit)');
+      const overLimit = await postJson(`${rl.extraBase}/api/auth/login`,
+        { email: 'rl@example.com', password: 'rlpassword1' });
+      assertEqual(overLimit.status, 429,
+        'attempt 4 is rate-limited even with the correct password');
+      const otherEmail = await postJson(`${rl.extraBase}/api/auth/login`,
+        { email: 'someone-else@example.com', password: 'wrongpass' });
+      assertEqual(otherEmail.status, 401,
+        'rate limit is per email: a different email is unaffected');
+    } finally {
+      await killServer(rl.extra);
+      fs.rmSync(rlDir, { recursive: true, force: true });
+    }
+
+    // Trusted proxy: X-Forwarded-For is believed only with TRUST_PROXY=1,
+    // and HSTS appears only when the proxy reports HTTPS.
+    const tpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v4-proxy-'));
+    const tp = await spawnServer({
+      dbFile: path.join(tpDir, 'db.json'),
+      env: { AUTH_RATE_LIMIT: '3', TRUST_PROXY: '1' },
+    });
+    try {
+      const httpsHealth = await fetch(`${tp.extraBase}/api/health`,
+        { headers: { 'X-Forwarded-Proto': 'https' } });
+      assert((httpsHealth.headers.get('strict-transport-security') || '')
+        .includes('max-age=31536000'),
+      'HSTS is sent when a trusted proxy reports HTTPS');
+      const httpHealth = await fetch(`${tp.extraBase}/api/health`);
+      assert(!httpHealth.headers.get('strict-transport-security'),
+        'no HSTS without the forwarded-HTTPS signal');
+      let proxyStatuses = [];
+      for (let i = 0; i < 4; i += 1) {
+        const attempt = await postJson(`${tp.extraBase}/api/auth/login`,
+          { email: 'proxy@example.com', password: 'wrongpass' },
+          { 'X-Forwarded-For': `198.51.100.${i + 1}` });
+        proxyStatuses.push(attempt.status);
+      }
+      assert(proxyStatuses.every((s) => s === 401),
+        'with TRUST_PROXY=1, distinct forwarded IPs get distinct rate-limit buckets');
+    } finally {
+      await killServer(tp.extra);
+      fs.rmSync(tpDir, { recursive: true, force: true });
+    }
+
+    // Secret rotation: restarting with a new JWT_SECRET invalidates old
+    // tokens but accounts and passwords survive (the TROUBLESHOOTING flow).
+    const rotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'capturemoments-v4-rotate-'));
+    const rotDb = path.join(rotDir, 'db.json');
+    const rotA = await spawnServer({ dbFile: rotDb });
+    let rotToken;
+    try {
+      const reg = await postJson(`${rotA.extraBase}/api/auth/register`, {
+        name: 'Rotate Admin', email: 'rotate@example.com', password: 'rotatepass1',
+      });
+      assertEqual(reg.status, 201, 'rotation probe: account created before rotation');
+      rotToken = reg.json.token;
+    } finally { await killServer(rotA.extra); }
+    const rotB = await spawnServer({
+      dbFile: rotDb,
+      env: { JWT_SECRET: 'rotated-secret-not-for-production-9876543210' },
+    });
+    try {
+      const meOld = await fetch(`${rotB.extraBase}/api/auth/me`,
+        { headers: { Authorization: `Bearer ${rotToken}` } });
+      assertEqual(meOld.status, 401, 'old token is invalid after JWT_SECRET rotation');
+      const relogin = await postJson(`${rotB.extraBase}/api/auth/login`,
+        { email: 'rotate@example.com', password: 'rotatepass1' });
+      assertEqual(relogin.status, 200, 'password login still works after rotation');
+      assertEqual(relogin.json.user.role, 'ADMIN', 'admin role survives rotation');
+      const meNew = await fetch(`${rotB.extraBase}/api/auth/me`,
+        { headers: { Authorization: `Bearer ${relogin.json.token}` } });
+      assertEqual(meNew.status, 200, 'new token works after rotation');
+    } finally {
+      await killServer(rotB.extra);
+      fs.rmSync(rotDir, { recursive: true, force: true });
+    }
 
     const traversal = await api('GET', '/..%2fserver.js');
     assert(traversal.status === 403 || traversal.status === 404,

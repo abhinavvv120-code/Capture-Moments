@@ -1,4 +1,4 @@
-# CaptureMoments — Viva Q&A (20 questions)
+# CaptureMoments — Viva Q&A (26 questions)
 
 Simple, speakable English answers. Read each answer aloud twice tonight.
 If you forget a line, say the **first sentence only** — it carries the
@@ -32,10 +32,12 @@ Cancellation is possible, but only after informing the photographer."
 
 **4. How do you stop double-booking?**
 "The server checks the dates before saving. If that photographer is
-already booked on overlapping dates, the server rejects it with error
-409, conflict. Same-day bookings are also blocked. In RDS, this check
-runs inside a transaction, so two people cannot book the same date at
-the same time."
+already booked on overlapping dates — including pre-booked dates and
+admin-blocked leave dates — the server rejects it with error 409,
+conflict. Same-day bookings are also blocked, and a booking is at most
+7 days. Rescheduling runs the same check. In RDS, this check runs
+inside a transaction, so two people cannot book the same date at the
+same time."
 
 **5. How do reviews stay honest?**
 "A review is allowed only after a confirmed or completed booking with
@@ -97,8 +99,9 @@ and 80 percent balance, with checks so the money always adds up."
 
 **15. How are passwords stored?**
 "Never as plain text. We use scrypt hashing with a random salt for every
-user. Even if someone sees the database, they cannot read the
-passwords. Login sessions use signed tokens with expiry."
+user, and passwords must be at least 8 characters. Even if someone sees
+the database, they cannot read the passwords. Login sessions use signed
+tokens with expiry, and changing your password revokes older sessions."
 
 **16. How is your app secured?**
 "Password hashing, signed session tokens, rate limiting on login
@@ -118,12 +121,14 @@ free. The API is stateless, so we can add more EC2 servers behind a
 load balancer with Auto Scaling. RDS can grow, and read replicas can
 handle heavy catalogue reading."
 
-**19. What will it cost? What is the free tier?**
-"We will use free-tier sizes — a small EC2 instance and a small RDS
-instance. Before creating anything, we will set a Billing Alarm and a
-Budget, so we get an alert before any surprise bill. After the demo, we
-will delete EC2 and RDS, because they charge by the hour even when
-idle."
+**19. What will it cost? What is the free tier / free plan?**
+"First we will verify what kind of account the college gives us. New AWS
+accounts created after 15 July 2025 get credits — 100 dollars at sign-up
+and up to 100 more — with a Free plan for 6 months, instead of the old
+12-month free tier. So I will not assume 750 free hours. Before creating
+anything, we set a Billing Alarm and a Budget, use the smallest eligible
+EC2 and RDS sizes, and after the demo we delete EC2 and RDS, because
+they charge by the hour even when idle."
 
 **20. Is it live on AWS now? What is pending?**
 "Honestly, not yet. Today it runs locally on my laptop, with a JSON
@@ -132,6 +137,46 @@ Monday, 21st December. My deployment order is: billing alarm first,
 then IAM, RDS, EC2, S3 with CloudFront, SNS with Lambda, and
 CloudWatch. Real payments are also pending — today we only show amounts
 due, no payment gateway."
+
+### Security, testing and honest limits
+**21. What if a session token is stolen or tampered with?**
+"Tokens are HMAC-signed, so tampering is detected, and they expire.
+Changing the password bumps a token version on the server, so every
+older token — including a stolen one — stops working immediately.
+Login and registration are also rate-limited per IP and email."
+
+**22. How did you test the project?**
+"An automated end-to-end test suite spawns the real server with a
+throwaway database and runs 472 assertions over HTTP: booking rules,
+double-booking, cancellation, reviews, admin stats, security headers,
+path traversal, rate limiting, and corrupt-database recovery. I run it
+with npm test before every demo."
+
+**23. What happens if the database file is corrupted?**
+"Locally, the server renames the corrupt file aside, starts clean, and
+logs the error — it never crashes the whole app. Writes are atomic, so
+a crash cannot leave a half-written database. On AWS, RDS gives managed
+backups and transactions, which is exactly why we move to it."
+
+**24. What are the current limitations?**
+"Honestly: it runs locally with a JSON database, so it is single-server
+only; there is no real payment gateway — we track amounts due; photos
+are sample Unsplash images until S3; and a few backend features —
+reschedule, blocked dates, marking completed — do not have UI buttons
+yet. The core flow, waiting list to confirmed to review, is complete."
+
+**25. Why is the advance only 20%? Why not full payment?**
+"Because trust is the product. The customer risks zero until a real
+photographer is assigned, then 20 percent confirms the date, and the
+80 percent balance is due before the event. The invoice shows exactly
+what is due at each stage and never claims money was received."
+
+**26. How do you stop a surprise AWS bill on a credit-based account?**
+"Guardrails before resources: verify the account plan and credit
+balance first, create a zero-spend budget and billing alarm, tag every
+resource, use only small eligible instances, avoid NAT gateways, load
+balancers and idle Elastic IPs, check Cost Explorer after deploying,
+and delete — not just stop — EC2 and RDS when the project ends."
 
 ---
 
