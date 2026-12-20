@@ -1,6 +1,6 @@
 'use strict';
 /**
- * CaptureMoments V4.6 — end-to-end API tests.
+ * CaptureMoments V5 — end-to-end API tests.
  * Spawns the real server on a free port with a throwaway temp database,
  * then exercises the full contract over HTTP with Node's built-in fetch.
  * Run with: npm test   (exit code 0 = all assertions passed)
@@ -93,7 +93,7 @@ async function main() {
 
   try {
     await waitForHealth(base, child);
-    console.log(`CaptureMoments V4.6 API tests against ${base}\n`);
+    console.log(`CaptureMoments V5 API tests against ${base}\n`);
 
     // --- Health & meta ---------------------------------------------------
     console.log('Health and meta');
@@ -101,7 +101,7 @@ async function main() {
     assertEqual(health.status, 200, 'health returns 200');
     assert(health.json.ok === true, 'health ok flag is true');
     assertEqual(health.json.service, 'CaptureMoments', 'health names the service');
-    assertEqual(health.json.version, '4.6.0', 'health reports version 4.6.0');
+    assertEqual(health.json.version, '5.0.0', 'health reports version 5.0.0');
     assert(typeof health.json.time === 'string', 'health includes a timestamp');
     assert(health.headers.get('x-content-type-options') === 'nosniff',
       'security header X-Content-Type-Options present');
@@ -1523,7 +1523,7 @@ async function main() {
       const res = await rawGet(rawPath);
       assert(res.status === 403 || res.status === 404,
         `raw traversal/sensitive path ${rawPath} is refused (${res.status})`);
-      assert(!res.text.includes('CaptureMoments V4.6 — backend'),
+      assert(!res.text.includes('CaptureMoments V5 — backend'),
         `raw path ${rawPath} never leaks server source`);
     }
 
@@ -1802,7 +1802,7 @@ async function main() {
     const traversal = await api('GET', '/..%2fserver.js');
     assert(traversal.status === 403 || traversal.status === 404,
       'path traversal outside public/ is refused');
-    assert(!traversal.text.includes('CaptureMoments V4.6 — backend'),
+    assert(!traversal.text.includes('CaptureMoments V5 — backend'),
       'server source is never served statically');
   } finally {
     child.kill('SIGTERM');

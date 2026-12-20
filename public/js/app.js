@@ -845,6 +845,7 @@ function cardHTML(p, index) {
       </button>
       <button type="button" class="card-fav ${isFav ? 'is-fav' : ''}" data-fav="${esc(id)}"
               aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Save'} ${esc(p.name)} ${isFav ? 'from' : 'to'} favourites">${ICON.heart}</button>
+      <span class="card-plate" aria-hidden="true">No. ${String(index + 1).padStart(2, '0')} — ${esc(p.city)}</span>
       <span class="card-price-chip">from ${inr(p.pricePerDay)} <small>/ day · Basic 4 hrs</small></span>
     </div>
     <div class="card-body">
@@ -1316,7 +1317,7 @@ function renderProfile(p, reviews, eligibility) {
             <button type="button" class="portfolio-item" data-lightbox-open="${i}"
                     aria-label="View photo: ${esc(item.caption)}">
               <img loading="lazy" decoding="async" fetchpriority="low" width="600" height="600" src="${safeUrl(item.url)}" alt="${esc(item.caption)}">
-              <span class="portfolio-cap">${esc(item.caption)}</span>
+              <span class="portfolio-cap"><span class="plate-no">Plate ${String(i + 1).padStart(2, '0')}</span> ${esc(item.caption)}</span>
             </button>`).join('')}
         </div>
       </section>
@@ -3089,7 +3090,7 @@ function initKeyboard() {
 }
 
 
-/* ── V4.5 pointer light: cursor-follow specular on cards + glass ──────
+/* ── V5 pointer light: cursor-follow specular on cards + glass ──────
    Desktop fine-pointer only, rAF-throttled, transform/opacity-free
    (writes --mx/--my custom properties consumed by gradients).
    Disabled for touch and prefers-reduced-motion. */
@@ -3113,22 +3114,45 @@ function initPointerLight() {
 }
 
 
-/* ── V4.6 editorial: event strip + scroll-drifting photo arc ────────── */
+/* ── V5 scroll story (halvo reference) ─────────────────────────────
+   One rAF loop, transform/opacity only. The photo arc sweeps
+   diagonally through the hero as you scroll (cards rotate, lift and
+   settle like a ribbon), the giant wordmark drifts opposite, and the
+   hero copy eases away. Stops past the hero; off for reduced-motion. */
 function initEditorial() {
   $$('[data-event-strip]').forEach((el) => el.addEventListener('click', () => {
     setFilter('event', el.dataset.eventStrip);
     scrollToPhotographers();
   }));
+  if (reducedMotion()) return;
   const track = $('#photoArcTrack');
+  const figs = track ? $$('figure', track) : [];
   const word = $('.hero-wordmark');
-  if (reducedMotion() || (!track && !word)) return;
+  const copy = $('.hero-copy');
   let frame = 0;
   const update = () => {
     frame = 0;
     const y = window.scrollY;
-    if (y > window.innerHeight * 1.6) return;
-    if (track) track.style.transform = `translate3d(${(-y * 0.06).toFixed(1)}px,0,0)`;
-    if (word) word.style.transform = `translate3d(${(y * 0.05).toFixed(1)}px,${(y * 0.12).toFixed(1)}px,0)`;
+    const vh = window.innerHeight;
+    if (y > vh * 1.8) return;
+    const t = Math.min(1, y / (vh * 0.85));
+    const ease = 1 - Math.pow(1 - t, 3);
+    if (track) track.style.transform =
+      `translate3d(${(-ease * vh * 0.22).toFixed(1)}px,${(ease * vh * 0.10).toFixed(1)}px,0)`;
+    figs.forEach((fig, i) => {
+      const c = i - (figs.length - 1) / 2;
+      const rot = c * (3 + ease * 7);
+      const lift = Math.abs(c) * (14 + ease * 44) - ease * 26;
+      const scale = 1 - Math.abs(c) * 0.03 + ease * 0.05;
+      fig.style.transform =
+        `rotate(${rot.toFixed(2)}deg) translate3d(0,${lift.toFixed(1)}px,0) scale(${scale.toFixed(3)})`;
+    });
+    if (word) word.style.transform =
+      `translate3d(calc(-50% + ${(ease * 90).toFixed(1)}px),${(ease * 130).toFixed(1)}px,0)`;
+    if (copy) {
+      copy.style.transform = `translate3d(0,${(-ease * 34).toFixed(1)}px,0)`;
+      copy.style.opacity = String(1 - ease * 0.25);
+    }
   };
   window.addEventListener('scroll', () => {
     if (!frame) frame = requestAnimationFrame(update);

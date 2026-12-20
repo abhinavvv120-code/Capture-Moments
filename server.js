@@ -1,7 +1,7 @@
 'use strict';
 /**
  * ===========================================================================
- * CaptureMoments V4.6 — backend API + static file server
+ * CaptureMoments V5 — backend API + static file server
  * AWS-Powered Photographer Booking System (solo backup build)
  * ===========================================================================
  *
@@ -88,7 +88,7 @@ const { CITIES, EVENTS, PHOTOGRAPHERS, SEED_REVIEWS } = require('./seed');
 // ---------------------------------------------------------------------------
 
 const SERVICE_NAME = 'CaptureMoments';
-const VERSION = '4.6.0';
+const VERSION = '5.0.0';
 const PORT = (() => {
   const parsed = Number(process.env.PORT);
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
@@ -2117,7 +2117,7 @@ if (require.main === module) {
       events: EVENTS.length,
       dbFile: DB_FILE,
     });
-    console.log(`CaptureMoments V4.6 running at http://localhost:${PORT}`);
+    console.log(`CaptureMoments V5 running at http://localhost:${PORT}`);
     console.log('First account you register becomes the Admin.');
   });
 }
