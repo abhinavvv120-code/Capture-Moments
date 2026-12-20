@@ -316,6 +316,7 @@ async function withLoading(btn, label, fn) {
 let revealObserver = null;
 function markRevealed(el) {
   el.classList.add('in');
+  setTimeout(() => el.style.removeProperty('--i'), 1400);
   if (el.style.transitionDelay) {
     setTimeout(() => { el.style.transitionDelay = ''; }, 1100);
   }
@@ -334,8 +335,9 @@ function observeReveals(root = document) {
         revealObserver.unobserve(entry.target);
       }
     });
-  }, { threshold: 0, rootMargin: '0px 0px 12% 0px' });
-  pending.forEach((el) => {
+  }, { threshold: 0, rootMargin: '0px 0px 25% 0px' });
+  pending.forEach((el, i) => {
+    el.style.setProperty('--i', String(Math.min(i, 8)));
     revealObserver.observe(el);
     /* Fallback so content can never stay stuck invisible if IO is
        delayed/throttled (background tab, glide-scroll, slow paint):
@@ -2820,7 +2822,7 @@ function barChartHTML(title, subtitle, series, formatValue) {
 }
 function paintBars(root = document) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    $$('[data-bar-fill]', root).forEach((bar) => { bar.style.width = `${bar.dataset.barFill}%`; });
+    $$('[data-bar-fill]', root).forEach((bar) => { bar.style.transform = `scaleX(${(Number(bar.dataset.barFill)||0)/100})`; });
   }));
 }
 
@@ -3308,63 +3310,86 @@ function initEditorial() {
   const figs = $$('figure', track);
   const word = $('.hero-wordmark');
   const copy = $('.hero-copy');
-  /* Base rotation/offset come from the markup's --r/--y custom props. */
   const base = figs.map((fig) => ({
     r: parseFloat(fig.style.getPropertyValue('--r')) || 0,
     y: parseFloat(fig.style.getPropertyValue('--y')) || 0,
   }));
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* Cached geometry: refreshed on resize only, never read per frame. */
+  let vh = window.innerHeight || 1;
+  let heroH = hero ? hero.offsetHeight : vh;
+  let heroRect = null;
+  const measure = () => {
+    vh = window.innerHeight || 1;
+    heroH = hero ? hero.offsetHeight : vh;
+    heroRect = hero ? hero.getBoundingClientRect() : null;
+    if (heroRect) heroRect = { left: heroRect.left, top: heroRect.top + window.scrollY,
+      width: heroRect.width, height: heroRect.height };
+  };
+  measure();
   let frame = 0;
-  let mouseX = 0; let mouseY = 0;      /* target, -1..1 */
-  let depthX = 0; let depthY = 0;      /* eased current value */
+  let mouseX = 0; let mouseY = 0;
+  let depthX = 0; let depthY = 0;
+  let smoothT = 0;               /* eased scroll progress = fluid inertia */
+  let idleTimer = 0;
   const render = () => {
     frame = 0;
-    const vh = window.innerHeight || 1;
-    const heroH = hero ? hero.offsetHeight : vh;
-    if (window.scrollY > heroH + vh * 0.4) return; /* past hero: rest */
-    /* Gentle scroll parallax — a drift, not a pinned scroll-jack. */
-    const t = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroH)));
-    const ease = 1 - Math.pow(1 - t, 3);
-    /* Ease mouse depth toward its target for a soft, physical feel. */
+    if (window.scrollY > heroH + vh * 0.4 && Math.abs(smoothT - 1) < 0.001) {
+      document.documentElement.classList.remove('fluid-live');
+      return; /* past hero: rest, no rAF loop */
+    }
+    document.documentElement.classList.add('fluid-live');
+    const target = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroH)));
+    /* Lerp toward the real scroll position: decorative layers glide
+       with gentle inertia while the page scroll itself is untouched
+       (no scroll-jacking, no fighting the user). */
+    smoothT += (target - smoothT) * 0.085;
+    if (Math.abs(target - smoothT) < 0.0004) smoothT = target;
+    const ease = 1 - Math.pow(1 - smoothT, 3);
     depthX += (mouseX - depthX) * 0.08;
     depthY += (mouseY - depthY) * 0.08;
     track.style.transform =
-      `translate3d(${(-ease * 46 + depthX * -14).toFixed(1)}px,`
-      + `${(ease * 26 + depthY * -8).toFixed(1)}px,0) `
-      + `rotate(${(-ease * 1.4 + depthX * 0.5).toFixed(2)}deg)`;
+      `translate3d(${(-ease * 54 + depthX * -16).toFixed(1)}px,`
+      + `${(ease * 30 + depthY * -9).toFixed(1)}px,0) `
+      + `rotate(${(-ease * 1.6 + depthX * 0.5).toFixed(2)}deg)`;
     figs.forEach((fig, i) => {
       const c = i - (figs.length - 1) / 2;
-      const rot = base[i].r + c * ease * 1.6 + depthX * c * 0.35;
-      const lift = base[i].y + Math.abs(c) * ease * 10 - ease * 8
-        + depthY * (6 - Math.abs(c) * 1.5);
-      const shift = depthX * c * 4;
+      const rot = base[i].r + c * ease * 1.9 + depthX * c * 0.4;
+      const lift = base[i].y + Math.abs(c) * ease * 12 - ease * 10
+        + depthY * (7 - Math.abs(c) * 1.6);
+      const shift = depthX * c * 5;
+      const scale = 1 + ease * 0.03 - Math.abs(c) * ease * 0.006;
       fig.style.transform =
         `rotate(${rot.toFixed(2)}deg) translate3d(${shift.toFixed(1)}px,`
-        + `${lift.toFixed(1)}px,0)`;
+        + `${lift.toFixed(1)}px,0) scale(${scale.toFixed(3)})`;
     });
     if (word) {
       word.style.transform =
-        `translate3d(calc(-50% + ${(ease * 42 + depthX * 18).toFixed(1)}px),`
-        + `${(ease * 54 + depthY * 10).toFixed(1)}px,0)`;
+        `translate3d(${(ease * 48 + depthX * 20).toFixed(1)}px,`
+        + `${(ease * 60 + depthY * 12).toFixed(1)}px,0)`;
     }
     if (copy) {
-      /* Drift only — copy (and the search in it) never fades out. */
-      copy.style.transform = `translate3d(0,${(-ease * 14).toFixed(1)}px,0)`;
+      copy.style.transform = `translate3d(0,${(-ease * 16).toFixed(1)}px,0)`;
       copy.style.opacity = '1';
     }
-    /* Keep easing while the mouse depth is still settling. */
-    if (Math.abs(mouseX - depthX) > 0.001 || Math.abs(mouseY - depthY) > 0.001) {
-      frame = requestAnimationFrame(render);
+    const settling = Math.abs(target - smoothT) > 0.0004
+      || Math.abs(mouseX - depthX) > 0.001 || Math.abs(mouseY - depthY) > 0.001;
+    if (settling) frame = requestAnimationFrame(render);
+    else {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() =>
+        document.documentElement.classList.remove('fluid-live'), 240);
     }
   };
   const queue = () => { if (!frame) frame = requestAnimationFrame(render); };
   window.addEventListener('scroll', queue, { passive: true });
-  window.addEventListener('resize', queue, { passive: true });
+  window.addEventListener('resize', () => { measure(); queue(); }, { passive: true });
   if (finePointer && hero) {
     hero.addEventListener('pointermove', (e) => {
-      const r = hero.getBoundingClientRect();
-      mouseX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-      mouseY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      if (!heroRect) measure();
+      mouseX = Math.max(-1, Math.min(1, ((e.clientX - heroRect.left) / heroRect.width) * 2 - 1));
+      mouseY = Math.max(-1, Math.min(1,
+        ((e.clientY + window.scrollY - heroRect.top) / heroRect.height) * 2 - 1));
       queue();
     }, { passive: true });
     hero.addEventListener('pointerleave', () => { mouseX = 0; mouseY = 0; queue(); });

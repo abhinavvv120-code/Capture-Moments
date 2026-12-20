@@ -1,4 +1,4 @@
-/* CaptureMoments V5.1 — occasions first, editorial calm, liquid glass. */
+/* CaptureMoments V5.2 — occasions first, editorial calm, liquid glass. */
 /* Glass=floating layer only;content solid. Tokens: sf=surface pn=panel ik=ink i2/i3=muted ln/l2=lines
 ac/a2/as/ai=emerald rd/rD/rs=red am=amber st=star gl/g2=glass fd=field se=serif sa=sans bd=border tr=transition */
 /*1 Tokens*/
@@ -784,7 +784,7 @@ background:#fff;animation:none;transform:none;opacity:1}
 .status{border:1px solid #777;color:#000;background:#fff}}
 
 /* ================================================================
-   V5.1 — live-QA repair layer (occasions first, visible hero,
+   V5.2 — live-QA repair layer (occasions first, visible hero,
    single-row header, contained wordmarks, capsule radius system)
    Base state is always VISIBLE: animation only enhances, and its
    end state is the resting state. No-JS / JS-failure = readable.
@@ -1133,7 +1133,7 @@ html{scroll-behavior:auto}
 .site-header .brand{gap:0}.header-actions .icon-btn{width:42px;height:42px}}
 @media (max-width:768px){.filter-bar{position:static}}
 
-/* V5.1 integration hooks */
+/* V5.2 integration hooks */
 .hero-settled .hero-anim,.hero-settled .hero-line>span{opacity:1!important;transform:none!important}
 .suggestions-solid{background:var(--pn,#fff)!important;backdrop-filter:none}
 .card-fav.fav-active,.card-fav.is-fav{color:#E60023!important}
@@ -1145,3 +1145,168 @@ body.has-compare-tray .toast-stack--above-tray{bottom:118px}
 .recent-placeholder{display:flex;align-items:center;justify-content:center;min-height:92px;border:1px dashed var(--ln);border-radius:24px;color:var(--i2);padding:18px;text-align:center}
 .photo-arc{pointer-events:none}
 @media(max-width:640px){body.has-compare-tray .toast-stack--above-tray{bottom:148px}}
+
+/* ================================================================
+   V5.2 — fluid motion / popping animation / looks pass
+   Honest frame-rate note: the browser is capped by the display
+   refresh rate (60/90/120Hz). This layer removes the work that
+   caused dropped frames so motion can hold that cap: transform
+   and opacity only, backdrop-filter only on the floating layer,
+   no permanent will-change, no layout reads in scroll handlers.
+   ================================================================ */
+:root{
+--pop:cubic-bezier(.34,1.56,.64,1);          /* overshoot settle */
+--pop-soft:cubic-bezier(.34,1.32,.64,1);
+--glide:cubic-bezier(.22,1,.36,1);
+--spring:cubic-bezier(.34,1.32,.64,1);
+--tr:transform .45s var(--pop-soft),background-color .25s,color .25s,border-color .25s,box-shadow .35s,opacity .25s;
+--bf:blur(24px) saturate(1.85)}
+[data-theme=dark]{--bf:blur(24px) saturate(1.7)}
+
+/* --- Perf: backdrop-filter ONLY on floating layer. Card pills and
+       chips scroll with content; blurring dozens of them every
+       frame was the main stutter source. They keep a translucent
+       tint + specular gradient, which reads as glass over photos
+       without repainting the backdrop. --- */
+:is(.card-fav,.card-compare,.card-price-chip,.card-plate,.chip,.occasion-chip,.fav-toggle){
+-webkit-backdrop-filter:none;backdrop-filter:none;
+background-color:color-mix(in srgb,var(--sf) 78%,transparent);
+background-image:radial-gradient(16rem 9rem at var(--mx,50%) var(--my,0%),#FFFFFF66,transparent 62%),
+linear-gradient(155deg,#FFFFFF59,#FFFFFF14 45%,#FFFFFF2E)}
+[data-theme=dark] :is(.card-fav,.card-compare,.card-price-chip,.card-plate,.chip,.occasion-chip,.fav-toggle){
+background-color:color-mix(in srgb,var(--sf) 82%,transparent);
+background-image:radial-gradient(16rem 9rem at var(--mx,50%) var(--my,0%),#FFFFFF2E,transparent 62%),
+linear-gradient(155deg,#FFFFFF1F,#FFFFFF08 45%,#FFFFFF14)}
+:is(.card-compare[aria-pressed=true],.chip.active,.occasion-chip.active,
+.occasion-chip[aria-pressed=true],.fav-toggle[aria-pressed=true]){background-image:none}
+
+/* --- will-change discipline: only while actually animating --- */
+.hero-copy,.photo-arc-track,.photo-arc figure{will-change:auto}
+.fluid-live .photo-arc-track,.fluid-live .photo-arc figure,
+.fluid-live .hero-wordmark{will-change:transform}
+.card:hover,.city-tile:hover,.event-strip button:hover,.recent-card:hover{will-change:transform}
+
+/* --- Containment: isolate card layout/style work (no paint
+       containment, so shadows and glass pills are never clipped) --- */
+.card,.city-tile,.event-strip button,.recent-card,.stat,.step{contain:layout style}
+.grid,.city-grid,.event-strip{contain:layout style}
+
+/* --- Hero: visible base state kept, drift transform allowed again
+       (V5.1 !important froze it), popping staggered entrance --- */
+.hero-copy{transform:none;opacity:1}
+.hero-wordmark{transform:none}
+@keyframes hero-pop{0%{opacity:0;transform:translateY(34px) scale(.965)}
+62%{opacity:1;transform:translateY(-4px) scale(1.006)}
+100%{opacity:1;transform:none}}
+.hero-line>span{animation:hero-pop .95s var(--pop) backwards}
+.hero-line:nth-child(2)>span{animation-delay:.12s}
+.hero-anim{animation:hero-pop .9s var(--pop) backwards;animation-delay:var(--d,0ms)}
+.hero-search{animation:hero-pop 1s var(--pop) backwards;animation-delay:.34s}
+.occasion-chips .occasion-chip{animation:chip-pop .7s var(--pop) backwards}
+.occasion-chips .occasion-chip:nth-child(1){animation-delay:.46s}
+.occasion-chips .occasion-chip:nth-child(2){animation-delay:.52s}
+.occasion-chips .occasion-chip:nth-child(3){animation-delay:.58s}
+.occasion-chips .occasion-chip:nth-child(4){animation-delay:.64s}
+.occasion-chips .occasion-chip:nth-child(5){animation-delay:.70s}
+.occasion-chips .occasion-chip:nth-child(6){animation-delay:.76s}
+.occasion-chips .occasion-chip:nth-child(7){animation-delay:.82s}
+.occasion-chips .occasion-chip:nth-child(8){animation-delay:.88s}
+@keyframes chip-pop{0%{opacity:0;transform:translateY(18px) scale(.82)}
+60%{opacity:1;transform:translateY(-3px) scale(1.05)}
+100%{opacity:1;transform:none}}
+.photo-arc figure{animation:arc-pop 1.05s var(--pop) backwards}
+.photo-arc figure:nth-child(1){animation-delay:.5s}.photo-arc figure:nth-child(2){animation-delay:.57s}
+.photo-arc figure:nth-child(3){animation-delay:.64s}.photo-arc figure:nth-child(4){animation-delay:.71s}
+.photo-arc figure:nth-child(5){animation-delay:.78s}.photo-arc figure:nth-child(6){animation-delay:.85s}
+.photo-arc figure:nth-child(7){animation-delay:.92s}
+@keyframes arc-pop{0%{opacity:0;transform:rotate(var(--r,0deg)) translateY(56px) scale(.9)}
+62%{opacity:1}
+100%{opacity:1;transform:rotate(var(--r,0deg)) translateY(var(--y,0)) scale(1)}}
+/* Ambient colour orbs: transform-only slow drift behind glass */
+.hero::before{animation:orb-drift 16s ease-in-out infinite alternate;will-change:auto}
+@keyframes orb-drift{from{transform:translate3d(-2%,0,0) scale(1)}
+to{transform:translate3d(3%,4%,0) scale(1.08)}}
+
+/* --- Popping reveals: rise + scale overshoot, staggered by --i
+       (set in JS per batch), early trigger so nothing pops blank --- */
+.reveal{opacity:0;transform:translateY(38px) scale(.955);
+transition:opacity .7s var(--glide),transform .85s var(--pop);
+transition-delay:calc(var(--i,0)*70ms)}
+.reveal.in{opacity:1;transform:none}
+.card.reveal.in:hover{transform:translateY(-10px) scale(1.012)}
+.city-tile.reveal.in:hover{transform:translateY(-7px) scale(1.01)}
+
+/* --- Cards / tiles / controls: spring lift, image zoom, press --- */
+.card{transition:transform .6s var(--pop-soft),box-shadow .45s,border-color .3s,opacity .7s var(--glide)}
+.card:hover{transform:translateY(-10px) scale(1.012)}
+.card:active{transform:translateY(-4px) scale(.995)}
+.card-img>img{transition:transform 1.15s var(--glide);transform:scale(1.001)}
+.card:hover .card-img>img{transform:scale(1.09)}
+.city-tile,.event-strip button,.recent-card,.occasion-chip,.chip,.btn,.icon-btn,.fav-toggle,.card-compare{
+transition:transform .5s var(--pop-soft),background-color .25s,color .25s,border-color .3s,box-shadow .4s}
+.event-strip button:hover{transform:translateY(-6px) scale(1.015)}
+.event-strip button:active,.occasion-chip:active,.chip:active{transform:scale(.95)}
+.btn:hover{transform:translateY(-2px) scale(1.02)}
+.btn:active{transform:scale(.96)}
+.icon-btn:active{transform:scale(.9)}
+.card-fav{transition:transform .45s var(--pop)}
+.card-fav:hover{transform:scale(1.14) rotate(-6deg)}
+.card-fav:active{transform:scale(.88)}
+.card-fav.is-fav svg{animation:heart-pop .65s var(--pop)}
+@keyframes heart-pop{0%{transform:scale(.5) rotate(-14deg)}
+55%{transform:scale(1.45) rotate(6deg)}78%{transform:scale(.92)}
+100%{transform:scale(1)}}
+.burst{animation:burst .8s var(--glide) forwards}
+@keyframes burst{from{opacity:.95;transform:scale(.5)}to{opacity:0;transform:scale(1.7)}}
+/* Sheen sweep on primary CTA (transform only, clipped by radius) */
+.btn-primary{position:relative;overflow:hidden}
+.btn-primary::after{content:"";position:absolute;inset:0;pointer-events:none;
+background:linear-gradient(105deg,transparent 30%,#FFFFFF59 50%,transparent 70%);
+transform:translateX(-120%);transition:transform .8s var(--glide)}
+.btn-primary:hover::after{transform:translateX(120%)}
+
+/* --- Modals / drawer / toast / menus: popping entrances --- */
+.modal{animation:modal-pop .65s var(--pop)}
+@keyframes modal-pop{0%{opacity:0;transform:translateY(44px) scale(.94)}
+62%{opacity:1;transform:translateY(-5px) scale(1.008)}
+100%{opacity:1;transform:none}}
+.compare-drawer-inner{animation:drawer-pop .7s var(--pop)}
+@keyframes drawer-pop{0%{opacity:0;transform:translateY(40px) scale(.95)}
+62%{opacity:1;transform:translateY(-4px) scale(1.006)}
+100%{opacity:1;transform:none}}
+.toast{animation:toast-pop .6s var(--pop)}
+@keyframes toast-pop{0%{opacity:0;transform:translateY(26px) scale(.9)}
+62%{opacity:1;transform:translateY(-3px) scale(1.03)}
+100%{opacity:1;transform:none}}
+.user-menu,.suggestions{animation:menu-pop .5s var(--pop);transform-origin:top center}
+@keyframes menu-pop{0%{opacity:0;transform:translateY(-12px) scale(.94)}
+100%{opacity:1;transform:none}}
+.lightbox-figure{animation:modal-pop .6s var(--pop)}
+.portfolio-item img,.profile-hero img{transition:transform 1.1s var(--glide)}
+.portfolio-item:hover img{transform:scale(1.07)}
+/* Rating bar: scaleX instead of width (compositor, no layout) */
+.rating-bar-fill,.bar-fill{transform-origin:left center;transition:transform 1s var(--glide)}
+
+/* --- Fluid scroll feel: decorative layers get smoothed inertia in
+       JS; the page itself is never scroll-jacked. Sticky glass gets
+       a compositor layer so it does not jitter over scrolling cards. --- */
+.site-header,.filter-bar{transform:translateZ(0)}
+html{scroll-behavior:smooth}
+@media (hover:none){
+.card:hover,.city-tile:hover,.event-strip button:hover,.btn:hover{transform:none}
+.card:hover .card-img>img{transform:scale(1.001)}}
+
+/* --- Reduced motion: everything rests visible, no pop/drift --- */
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{animation:none!important;transition:none!important}
+.reveal,.hero-anim,.hero-line>span,.hero-search,.occasion-chips .occasion-chip,
+.photo-arc figure{opacity:1!important;transform:none!important}
+.photo-arc figure{transform:rotate(var(--r,0deg)) translateY(var(--y,0))!important}
+.card:hover,.city-tile:hover,.btn:hover,.chip:hover,.event-strip button:hover,
+.card:hover .card-img>img,.portfolio-item:hover img{transform:none!important}}
+@media (prefers-reduced-transparency:reduce){
+:is(.card-fav,.card-compare,.card-price-chip,.card-plate,.chip,.occasion-chip,.fav-toggle){
+background-color:var(--sf);background-image:none}}
+
+.bar-fill{width:100%;transform:scaleX(0)}
