@@ -5,7 +5,7 @@ const { now } = require('./clock');
 const db = require('./db');
 
 const TOPIC_ARN = 'arn:aws:sns:ap-south-1:123456789012:captureMoments-booking-events';
-const ALLOWED_EVENTS = new Set(['created', 'assigned', 'advance-missed', 'cancelled', 'rescheduled', 'completed']);
+const ALLOWED_EVENTS = new Set(['created', 'assigned', 'advance-recorded', 'advance-missed', 'cancelled', 'rescheduled', 'completed']);
 
 function record(database, event, booking, details = {}) {
   if (!ALLOWED_EVENTS.has(event)) throw new TypeError(`Unsupported notification event: ${event}`);

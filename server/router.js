@@ -114,6 +114,11 @@ async function dispatch(request, response, url) {
     requireSession(session); const body = await security.readJson(request); security.exactFields(body, ['eventDate', 'days', 'returnToWaitingList']);
     send(response, 200, { booking: await booking.reschedule(session.user, match[0], body) }); return true;
   }
+  match = routeMatch(pathname, /^\/api\/bookings\/([^/]+)\/record-advance$/);
+  if (method === 'POST' && match) {
+    requireSession(session); const body = await security.readJson(request); security.exactFields(body, []);
+    send(response, 200, { booking: await booking.recordAdvanceByCustomer(session.user, match[0]) }); return true;
+  }
   match = routeMatch(pathname, /^\/api\/bookings\/([^/]+)\/invoice$/);
   if (method === 'GET' && match) { requireSession(session); send(response, 200, await booking.invoice(session.user, match[0])); return true; }
   match = routeMatch(pathname, /^\/api\/bookings\/([^/]+)$/);

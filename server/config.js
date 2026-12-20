@@ -42,6 +42,22 @@ function loadJwtSecret() {
 
 readEnvFile();
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EXTRA_ADMINS = 8;
+
+function parseAdminEmails(single = process.env.ADMIN_EMAIL, list = process.env.ADMIN_EMAILS) {
+  const result = new Set();
+  const primary = String(single || '').trim().toLowerCase();
+  if (primary && EMAIL_PATTERN.test(primary)) result.add(primary);
+  const extras = String(list || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry && EMAIL_PATTERN.test(entry));
+  const uniqueExtras = [...new Set(extras)].slice(0, MAX_EXTRA_ADMINS);
+  for (const email of uniqueExtras) result.add(email);
+  return [...result];
+}
+
 const config = Object.freeze({
   root: ROOT,
   dataDir: DATA_DIR,
@@ -51,6 +67,9 @@ const config = Object.freeze({
   port: Number(process.env.PORT || 3000),
   jwtSecret: loadJwtSecret(),
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+  adminEmails: parseAdminEmails(process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS),
+  getAdminEmails: () => parseAdminEmails(process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS),
+  parseAdminEmails,
   secureCookies: process.env.COOKIE_SECURE === 'true',
   version: require(path.join(ROOT, 'package.json')).version
 });

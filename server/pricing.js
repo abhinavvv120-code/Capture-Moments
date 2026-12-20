@@ -36,9 +36,44 @@ function formatRupees(amount) {
 
 function bookingAmounts(booking) {
   const total = booking.pricing.total;
-  const assigned = Boolean(booking.assignedPhotographerId) && ['CONFIRMED', 'COMPLETED'].includes(booking.status);
-  const advance = assigned ? booking.pricing.advance : 0;
-  return { total, advance, amountDue: assigned && booking.advanceReceived ? total - advance : (assigned ? advance : 0) };
+  const scheduledAdvance = booking.pricing.advance;
+  if (booking.status === 'WAITING_LIST') {
+    return { total, advance: 0, advancePaid: 0, balance: total, amountDue: 0, refundAmount: 0, refundNote: '' };
+  }
+  if (booking.status === 'CANCELLED') {
+    const advancePaid = booking.advanceReceived ? scheduledAdvance : 0;
+    return {
+      total,
+      advance: advancePaid,
+      advancePaid,
+      balance: 0,
+      amountDue: 0,
+      refundAmount: booking.refundAmount || 0,
+      refundNote: booking.refundNote || ''
+    };
+  }
+  const advancePaid = booking.advanceReceived ? scheduledAdvance : 0;
+  const balance = total - scheduledAdvance;
+  if (booking.status === 'COMPLETED') {
+    return {
+      total,
+      advance: scheduledAdvance,
+      advancePaid,
+      balance,
+      amountDue: booking.advanceReceived ? balance : total,
+      refundAmount: 0,
+      refundNote: ''
+    };
+  }
+  return {
+    total,
+    advance: scheduledAdvance,
+    advancePaid,
+    balance,
+    amountDue: booking.advanceReceived ? 0 : scheduledAdvance,
+    refundAmount: 0,
+    refundNote: ''
+  };
 }
 
 module.exports = { calculate, findPackage, formatRupees, bookingAmounts };

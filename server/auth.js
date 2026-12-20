@@ -23,8 +23,13 @@ async function register(body) {
   const password = await security.hashPassword(body.password);
   const user = await db.mutate((database) => {
     if (database.users.some((item) => item.email === email)) throw Object.assign(new Error('An account with this email already exists.'), { status: 409, code: 'EMAIL_EXISTS' });
-    const adminAllowed = !config.adminEmail || config.adminEmail === email;
-    const role = adminAllowed && !database.users.some((item) => item.role === 'ADMIN') ? 'ADMIN' : 'CUSTOMER';
+    const allowlist = config.getAdminEmails();
+    let role = 'CUSTOMER';
+    if (allowlist.length > 0) {
+      role = allowlist.includes(email) ? 'ADMIN' : 'CUSTOMER';
+    } else if (!database.users.some((item) => item.role === 'ADMIN')) {
+      role = 'ADMIN';
+    }
     const created = { id: crypto.randomUUID(), name, email, role, passwordSalt: password.salt,
       passwordHash: password.hash, tokenVersion: 0, createdAt: now().toISOString() };
     database.users.push(created);
@@ -47,7 +52,19 @@ async function login(body) {
   }
   const matched = await security.checkPassword(body.password, user.passwordSalt, user.passwordHash);
   if (!matched) throw Object.assign(new Error('Email or password is incorrect.'), { status: 401, code: 'LOGIN_FAILED' });
-  return { user: publicUser(user), token: security.signToken(user) };
+  const allowlist = config.getAdminEmails();
+  let activeUser = user;
+  if (allowlist.includes(email) && user.role !== 'ADMIN') {
+    activeUser = await db.mutate((store) => {
+      const stored = store.users.find((item) => item.id === user.id);
+      if (stored && stored.role !== 'ADMIN') {
+        stored.role = 'ADMIN';
+        stored.promotedAt = now().toISOString();
+      }
+      return stored || user;
+    });
+  }
+  return { user: publicUser(activeUser), token: security.signToken(activeUser) };
 }
 
 async function logout(session) {

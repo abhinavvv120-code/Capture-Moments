@@ -107,10 +107,36 @@ async function cancel(user, id, photographerInformed) {
   return db.mutate((database) => {
     const booking = findBooking(database, id, user.id);
     if (booking.status === 'CONFIRMED' && photographerInformed !== true) fail(422, 'CONFIRM_PHOTOGRAPHER_INFORMED', 'Confirm that you have informed the photographer before cancelling.');
-    appendHistory(booking, 'CANCELLED', user.id, booking.status === 'WAITING_LIST' ? 'Customer cancelled while on waiting list.' : 'Customer confirmed photographer was informed.');
+    const wasConfirmed = booking.status === 'CONFIRMED';
+    const beforeEvent = booking.eventDate > istDateString();
+    let note = 'Customer cancelled while on waiting list.';
+    if (wasConfirmed) {
+      if (booking.advanceReceived && beforeEvent) {
+        booking.refundStatus = 'SIMULATED_FULL_REFUND';
+        booking.refundAmount = booking.pricing.advance;
+        booking.refundNote = 'Full simulated advance refund noted because cancellation occurred before the event.';
+        booking.refundedAt = now().toISOString();
+        note = 'Customer confirmed photographer was informed. Full simulated advance refund noted.';
+      } else if (booking.advanceReceived) {
+        booking.refundStatus = 'REVIEW_REQUIRED';
+        booking.refundAmount = 0;
+        booking.refundNote = 'Cancellation recorded on or after event date; review refund offline.';
+        note = 'Customer confirmed photographer was informed. Refund requires manual review.';
+      } else {
+        booking.refundStatus = 'NONE';
+        booking.refundAmount = 0;
+        booking.refundNote = 'No advance was recorded, so no refund is due.';
+        note = 'Customer confirmed photographer was informed. No advance was recorded.';
+      }
+    } else {
+      booking.refundStatus = 'NONE';
+      booking.refundAmount = 0;
+      booking.refundNote = 'No advance was collected while on the waiting list.';
+    }
+    appendHistory(booking, 'CANCELLED', user.id, note);
     booking.assignedPhotographerId = null;
     booking.advanceDueBy = null;
-    logNotification(database, 'cancelled', booking);
+    logNotification(database, 'cancelled', booking, { refundStatus: booking.refundStatus, refundAmount: booking.refundAmount });
     return booking;
   });
 }
@@ -159,6 +185,22 @@ async function assign(admin, id, photographerId) {
   });
 }
 
+async function recordAdvanceByCustomer(user, id) {
+  await sweepMissedAdvances();
+  return db.mutate((database) => {
+    const booking = findBooking(database, id, user.id);
+    if (booking.status !== 'CONFIRMED') fail(409, 'INVALID_STATUS', 'Advance can only be recorded for a confirmed booking.');
+    if (booking.advanceReceived) fail(409, 'ALREADY_RECORDED', 'Advance has already been recorded.');
+    booking.advanceReceived = true;
+    booking.advanceReceivedAt = now().toISOString();
+    booking.advanceRecordedBy = 'CUSTOMER';
+    booking.history.push({ status: 'CONFIRMED', at: booking.advanceReceivedAt, actorId: user.id, note: 'Advance recorded by customer (simulated payment). Date locked.', event: 'advance-recorded' });
+    booking.updatedAt = booking.advanceReceivedAt;
+    logNotification(database, 'advance-recorded', booking, { recordedBy: 'CUSTOMER', amount: booking.pricing.advance, simulated: true });
+    return booking;
+  });
+}
+
 async function markAdvanceReceived(admin, id) {
   await sweepMissedAdvances();
   return db.mutate((database) => {
@@ -167,8 +209,10 @@ async function markAdvanceReceived(admin, id) {
     if (booking.advanceReceived) fail(409, 'ALREADY_RECORDED', 'Advance has already been recorded.');
     booking.advanceReceived = true;
     booking.advanceReceivedAt = now().toISOString();
-    booking.history.push({ status: 'CONFIRMED', at: booking.advanceReceivedAt, actorId: admin.id, note: 'Advance received (simulated).', event: 'advance-received' });
+    booking.advanceRecordedBy = 'ADMIN';
+    booking.history.push({ status: 'CONFIRMED', at: booking.advanceReceivedAt, actorId: admin.id, note: 'Advance received (simulated). Date locked.', event: 'advance-received' });
     booking.updatedAt = booking.advanceReceivedAt;
+    logNotification(database, 'advance-recorded', booking, { recordedBy: 'ADMIN', amount: booking.pricing.advance, simulated: true });
     return booking;
   });
 }
@@ -238,4 +282,4 @@ async function createReview(user, body) {
 }
 
 module.exports = { ACTIVE, TRANSITIONS, sweepMissedAdvances, create, list, get, cancel, reschedule, assign,
-  markAdvanceReceived, complete, invoice, availability, adminBookings, blockDate, unblockDate, createReview };
+  recordAdvanceByCustomer, markAdvanceReceived, complete, invoice, availability, adminBookings, blockDate, unblockDate, createReview };

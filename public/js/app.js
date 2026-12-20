@@ -124,7 +124,19 @@ function renderBookings() {
   const rows = (state.bookings || []).filter((booking) => !query || booking.id.toLowerCase().includes(query)).map((booking) => {
     const photographer = state.photographers.find((item) => item.id === booking.assignedPhotographerId || item.id === booking.preferredPhotographerId);
     const timeline = booking.history.map((item) => `<li><strong>${escapeHTML(item.status.replaceAll('_', ' '))}</strong> · ${escapeHTML(new Date(item.at).toLocaleString())}<br>${escapeHTML(item.note)}</li>`).join('');
-    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s) · ${escapeHTML(photographer?.name || 'Photographer pending')}</p><p>Total ${money(booking.pricing.total)} · Amount due now ${money(booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance))}</p><ol class="timeline">${timeline}</ol><div class="card-bottom"><button class="outline-button" data-action="invoice" data-id="${escapeHTML(booking.id)}" type="button">Invoice</button>${['WAITING_LIST', 'CONFIRMED'].includes(booking.status) ? `<button class="outline-button" data-action="reschedule" data-id="${escapeHTML(booking.id)}" type="button">Reschedule</button><button class="outline-button" data-action="cancel-booking" data-id="${escapeHTML(booking.id)}" data-status="${escapeHTML(booking.status)}" type="button">Cancel</button>` : ''}</div></article>`;
+    const dueNow = booking.status === 'WAITING_LIST' || booking.status === 'CANCELLED'
+      ? 0
+      : booking.status === 'COMPLETED'
+        ? (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.total)
+        : (booking.advanceReceived ? 0 : booking.pricing.advance);
+    const advanceNote = booking.status === 'CONFIRMED'
+      ? (booking.advanceReceived ? 'Advance paid (simulated) · Date locked' : `20% advance due by ${new Date(booking.advanceDueBy).toLocaleString()}`)
+      : booking.status === 'COMPLETED'
+        ? `80% balance due ${money(booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.total)}`
+        : booking.status === 'CANCELLED' && booking.refundNote
+          ? booking.refundNote
+          : 'No advance due while waiting';
+    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s) · ${escapeHTML(photographer?.name || 'Photographer pending')}</p><p>Total ${money(booking.pricing.total)} · Amount due now ${money(dueNow)} · ${escapeHTML(advanceNote)}</p><ol class="timeline">${timeline}</ol><div class="card-bottom">${booking.status === 'CONFIRMED' && !booking.advanceReceived ? `<button class="pill-button" data-action="record-advance" data-id="${escapeHTML(booking.id)}" type="button">Record advance (simulated)</button>` : ''}<button class="outline-button" data-action="invoice" data-id="${escapeHTML(booking.id)}" type="button">Invoice</button>${['WAITING_LIST', 'CONFIRMED'].includes(booking.status) ? `<button class="outline-button" data-action="reschedule" data-id="${escapeHTML(booking.id)}" type="button">Reschedule</button><button class="outline-button" data-action="cancel-booking" data-id="${escapeHTML(booking.id)}" data-status="${escapeHTML(booking.status)}" type="button">Cancel</button>` : ''}</div></article>`;
   }).join('');
   setHTML(root, rows || '<p>No bookings yet. Choose a photographer to send a request.</p>');
 }
@@ -142,8 +154,16 @@ async function openAdmin() {
 async function showInvoice(id) {
   const result = await get(`/api/bookings/${encodeURIComponent(id)}/invoice`);
   const booking = result.booking;
-  const amountDue = booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance);
-  showModal(`<p class="eyebrow">CaptureMoments · receipt</p><h2>Booking invoice.</h2><p>Booking ID ${escapeHTML(booking.id)}</p><p>${escapeHTML(result.photographerName)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s)</p><div class="invoice-lines"><div class="invoice-row"><span>${escapeHTML(booking.packageName)} · ${booking.days} day(s)</span><strong>${money(booking.pricing.total)}</strong></div><div class="invoice-row"><span>Advance (20%, after assignment)</span><strong>${money(booking.status === 'WAITING_LIST' ? 0 : booking.pricing.advance)}</strong></div><div class="invoice-row"><span>Amount due now</span><strong>${money(amountDue)}</strong></div></div><p>There is no online payment processing in this capstone. Advance receipt is simulated by an admin.</p><button class="pill-button" type="button" data-action="print">Print invoice</button>`, 'Invoice');
+  const amounts = result.amounts || {
+    total: booking.pricing.total,
+    advance: booking.status === 'WAITING_LIST' ? 0 : booking.pricing.advance,
+    advancePaid: booking.advanceReceived ? booking.pricing.advance : 0,
+    balance: booking.pricing.total - booking.pricing.advance,
+    amountDue: booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance),
+    refundAmount: booking.refundAmount || 0,
+    refundNote: booking.refundNote || ''
+  };
+  showModal(`<p class="eyebrow">CaptureMoments · receipt (simulated payment)</p><h2>Booking invoice.</h2><p>Booking ID ${escapeHTML(booking.id)} · Status: ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(result.photographerName)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s)</p><div class="invoice-lines"><div class="invoice-row"><span>${escapeHTML(booking.packageName)} · ${booking.days} day(s) total</span><strong>${money(amounts.total)}</strong></div><div class="invoice-row"><span>Advance (20%)</span><strong>${money(amounts.advancePaid)} paid${booking.advanceReceived ? ' (simulated)' : (booking.status === 'CONFIRMED' ? ' · due within 48 hrs' : '')}</strong></div><div class="invoice-row"><span>Remaining balance (80%)</span><strong>${money(amounts.balance)}</strong></div><div class="invoice-row"><span>Amount due now</span><strong>${money(amounts.amountDue)}</strong></div>${amounts.refundNote ? `<div class="invoice-row"><span>Refund note (simulated)</span><strong>${amounts.refundAmount ? `${money(amounts.refundAmount)} · ` : ''}${escapeHTML(amounts.refundNote)}</strong></div>` : ''}</div><p>No real money moves in this college capstone. All advance payments and refunds are simulated records.</p><button class="pill-button" type="button" data-action="print">Print invoice</button>`, 'Invoice');
 }
 
 function updateCompareTray() {
@@ -240,6 +260,10 @@ document.addEventListener('click', async (event) => {
         const active = Number(item.dataset.rating) <= selectedRating;
         item.setAttribute('aria-pressed', String(active)); item.textContent = active ? '★' : '☆';
       });
+    }
+    if (action === 'record-advance') {
+      await post(`/api/bookings/${encodeURIComponent(id)}/record-advance`, {});
+      await loadBookings(); renderBookings(); toast('Advance recorded (simulated). Date locked.');
     }
     if (action === 'invoice') await showInvoice(id);
     if (action === 'cancel-booking') {
