@@ -1766,3 +1766,132 @@ button.cal-day:active:not([disabled]){transform:scale(.94)}
   /* iOS Safari zooms focused inputs under 16px. */
   .blocked-field select,.blocked-field input{font-size:16px}
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   V4.2 — macOS-level aesthetics layer (Liquid Glass-inspired)
+   Glass = floating control layer only. Content cards stay opaque.
+   Tinted regular glass for legibility; see DESIGN-V42.md.
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#F7F4EE; --bg-soft:#EFE9DE; --surface:#FFFFFF; --surface-2:#FBF9F4;
+  --ink:#1D1D1F; --ink-2:#3A3A3C; --muted:#5F594F; --faint:#575046;
+  --line:rgba(60,52,40,.12); --line-strong:rgba(60,52,40,.24);
+  --accent:#0B5C46; --accent-strong:#084A38; --accent-soft:#DFEEE6;
+  --glass:rgba(252,250,246,.78);
+  --glass-strong:rgba(252,250,246,.92);
+  --glass-line:rgba(255,255,255,.65);
+  --glass-edge:rgba(60,52,40,.14);
+  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(60,52,40,.05);
+  --glass-blur:blur(22px) saturate(1.8);
+  --shadow-sm:0 1px 2px rgba(29,29,31,.05),0 6px 18px rgba(29,29,31,.06);
+  --shadow-md:0 2px 8px rgba(29,29,31,.06),0 18px 42px rgba(29,29,31,.10);
+  --shadow-lg:0 6px 16px rgba(29,29,31,.08),0 34px 76px rgba(29,29,31,.18);
+  --page-max:1280px; --header-h:72px;
+  --r-sm:12px; --r-md:16px; --r-lg:22px; --r-xl:28px; --r-2xl:34px;
+  --text-hero:clamp(2.8rem,5.6vw,4.8rem);
+  --ease-spring:cubic-bezier(.32,1.35,.64,1);
+}
+[data-theme="dark"]{
+  --bg:#161514; --bg-soft:#1E1C1A; --surface:#232120; --surface-2:#292624;
+  --ink:#F5F5F7; --ink-2:#D8D4CC; --muted:#B0A89B; --faint:#ABA192;
+  --line:rgba(245,245,247,.12); --line-strong:rgba(245,245,247,.24);
+  --accent:#43D6A4; --accent-strong:#63E2B8; --accent-soft:#173A2E;
+  --glass:rgba(30,28,26,.78);
+  --glass-strong:rgba(30,28,26,.92);
+  --glass-line:rgba(255,255,255,.14);
+  --glass-edge:rgba(255,255,255,.16);
+  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.35);
+}
+body{background:
+  radial-gradient(900px 520px at 92% -8%,var(--accent-soft) 0%,transparent 58%),
+  radial-gradient(760px 480px at -14% 22%,var(--bg-soft) 0%,transparent 60%),
+  var(--bg);background-attachment:fixed}
+::selection{background:var(--accent);color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 5px var(--accent-soft)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* Glass control surfaces */
+.site-header,.filter-bar,.hero-search,.suggestions,.user-menu,
+.modal,.booking-card,.compare-drawer-inner,.toast,.collage-card,
+.auth-tabs,.lightbox-count{
+  background:var(--glass);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-highlight),var(--shadow-md);
+}
+.site-header{border-inline:0;border-top:0;border-radius:0}
+.site-header.scrolled{box-shadow:var(--glass-highlight),0 12px 36px rgba(29,29,31,.10)}
+.main-nav{gap:4px;padding:5px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px solid var(--glass-edge);box-shadow:var(--glass-highlight)}
+.main-nav a{border-radius:var(--r-pill)}
+.main-nav a.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+[data-theme="dark"] .main-nav a.active{background:rgba(255,255,255,.14)}
+.icon-btn,.user-chip{border:1px solid var(--glass-edge);background:color-mix(in srgb,var(--surface) 60%,transparent);box-shadow:var(--glass-highlight)}
+.icon-btn:hover,.user-chip:hover{background:var(--surface)}
+.hero-search{border-radius:var(--r-2xl);padding:8px}
+.hs-field{border-radius:calc(var(--r-2xl) - 8px)}
+.hs-submit{border-radius:calc(var(--r-2xl) - 8px)}
+.filter-bar{border-radius:var(--r-xl);padding:14px}
+.suggestions,.user-menu{border-radius:var(--r-lg)}
+.modal{border-radius:var(--r-2xl)}
+.modal-small,.modal-compare,.modal-invoice{background:var(--glass-strong)}
+.booking-card{border-radius:var(--r-xl)}
+.compare-drawer-inner{border-radius:var(--r-xl)}
+.toast{border-radius:18px;color:var(--ink)}
+.collage-card{border-radius:var(--r-lg)}
+.auth-tabs{border-radius:var(--r-pill);padding:5px}
+.auth-tab{border-radius:var(--r-pill)}
+.auth-tab[aria-pressed="true"]{background:var(--surface);box-shadow:var(--shadow-sm),var(--glass-highlight)}
+[data-theme="dark"] .auth-tab[aria-pressed="true"]{background:rgba(255,255,255,.16)}
+
+/* Content stays opaque, layered depth */
+.card,.city-tile,.step,.recent-card,.pkg,.review,.fact,.invoice,.blocked-panel{
+  border-radius:var(--r-lg);border-color:var(--line);box-shadow:var(--shadow-sm)}
+.card:hover,.city-tile:hover,.step:hover,.pkg:hover{box-shadow:var(--shadow-lg)}
+.card-img{border-radius:calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0}
+.chip,.pill,.tag,.badge{border-radius:var(--r-pill)}
+.chip{background:color-mix(in srgb,var(--surface) 72%,transparent);backdrop-filter:blur(10px) saturate(1.5);-webkit-backdrop-filter:blur(10px) saturate(1.5);box-shadow:var(--glass-highlight)}
+.btn{position:relative;overflow:hidden}
+.btn-primary::after,.chip.active::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-120%);transition:transform 650ms var(--ease-out);pointer-events:none}
+.btn-primary:hover::after,.chip.active:hover::after{transform:translateX(120%)}
+.btn-ghost{background:color-mix(in srgb,var(--surface) 65%,transparent);backdrop-filter:blur(12px) saturate(1.5);-webkit-backdrop-filter:blur(12px) saturate(1.5);box-shadow:var(--glass-highlight)}
+input,select,textarea{border-radius:var(--r-md)}
+.form-stack input,.form-stack select,.form-stack textarea,.input{
+  background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.form-stack input:focus,.form-stack select:focus,.form-stack textarea:focus,.input:focus{
+  border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.hero-title{letter-spacing:-.035em;text-wrap:balance}
+.section-head h2{letter-spacing:-.03em}
+.price,.summary-row span:last-child{font-variant-numeric:tabular-nums}
+.lightbox .icon-btn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6)}
+.card-price-chip,.card-fav,.card-compare,.collage-tag{
+  background:rgba(252,250,246,.86);backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.6);box-shadow:var(--glass-highlight),var(--shadow-sm)}
+[data-theme="dark"] .card-price-chip,[data-theme="dark"] .card-fav,[data-theme="dark"] .card-compare,[data-theme="dark"] .collage-tag{
+  background:rgba(30,28,26,.86);border-color:rgba(255,255,255,.18);color:var(--ink)}
+.site-footer{background:color-mix(in srgb,var(--bg-soft) 72%,transparent);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}
+
+/* Fallbacks: no backdrop-filter, reduced transparency */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,.booking-card,
+  .compare-drawer-inner,.toast,.collage-card,.auth-tabs,.chip,.btn-ghost,.site-footer{
+    background:var(--glass-strong)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .site-header,.filter-bar,.hero-search,.suggestions,.user-menu,.modal,.booking-card,
+  .compare-drawer-inner,.toast,.collage-card,.auth-tabs,.chip,.btn-ghost,.site-footer,
+  .card-price-chip,.card-fav,.card-compare,.collage-tag,.lightbox .icon-btn{
+    background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  body{background:var(--bg)}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn-primary::after,.chip.active::after{display:none}
+}
+@media (max-width:860px){
+  :root{--header-h:64px}
+  .main-nav{padding:0;background:transparent;border:0;box-shadow:none}
+  .modal{border-radius:28px 28px 0 0}
+  .filter-bar{border-radius:var(--r-lg)}
+}

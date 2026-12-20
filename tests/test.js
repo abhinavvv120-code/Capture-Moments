@@ -101,7 +101,7 @@ async function main() {
     assertEqual(health.status, 200, 'health returns 200');
     assert(health.json.ok === true, 'health ok flag is true');
     assertEqual(health.json.service, 'CaptureMoments', 'health names the service');
-    assertEqual(health.json.version, '4.1.0', 'health reports version 4.1.0');
+    assertEqual(health.json.version, '4.2.0', 'health reports version 4.2.0');
     assert(typeof health.json.time === 'string', 'health includes a timestamp');
     assert(health.headers.get('x-content-type-options') === 'nosniff',
       'security header X-Content-Type-Options present');
