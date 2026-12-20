@@ -2139,3 +2139,204 @@ body:has(.compare-drawer:not(.hidden)) .toast-stack{bottom:118px}
 @media (max-width:860px){
   :root{--header-h:60px}
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   V4.4 — Pinterest aesthetic + buttery motion + Liquid Glass light
+   physics (see DESIGN-V44.md). Glass opacity unchanged from V4.3 so the
+   computed AA contrast holds (light ink 6.44:1 / muted-glass 5.00:1 /
+   accent-glass 4.56:1 worst-case; dark ink 5.49:1 / muted 4.63:1).
+   Light comes from speculars, caustics, ambient orbs and a
+   cursor-follow highlight — not from making text unreadable.
+   Motion: transform/opacity only; backdrop-filter count unchanged.
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --ease-butter:cubic-bezier(.22,1,.36,1);
+  --ease-spring-soft:cubic-bezier(.34,1.3,.64,1);
+  --ease-spring-snappy:cubic-bezier(.34,1.56,.64,1);
+  --ease-glide:cubic-bezier(.65,0,.35,1);
+  --mx:50%; --my:0%;
+  --caustic:radial-gradient(420px 180px at var(--mx) var(--my),rgba(255,255,255,.34),transparent 62%),
+            radial-gradient(260px 140px at 88% -10%,rgba(232,161,58,.16),transparent 65%),
+            radial-gradient(300px 160px at 6% 110%,rgba(14,95,74,.14),transparent 65%);
+}
+[data-theme="dark"]{
+  --caustic:radial-gradient(420px 180px at var(--mx) var(--my),rgba(255,255,255,.16),transparent 62%),
+            radial-gradient(260px 140px at 88% -10%,rgba(232,161,58,.12),transparent 65%),
+            radial-gradient(300px 160px at 6% 110%,rgba(67,214,164,.14),transparent 65%);
+}
+
+/* Ambient light orbs drifting behind the hero glass (transform only). */
+.hero{overflow:hidden}
+.hero-glow::before,.hero-glow::after{
+  content:"";position:absolute;border-radius:50%;pointer-events:none;
+  filter:blur(2px);will-change:transform;
+}
+.hero-glow::before{width:520px;height:520px;right:-120px;top:-220px;
+  background:radial-gradient(circle at 35% 35%,rgba(67,214,164,.42),rgba(14,95,74,.10) 55%,transparent 72%);
+  animation:orb-drift-a 18s var(--ease-glide) infinite alternate}
+.hero-glow::after{width:460px;height:460px;left:-160px;bottom:-260px;
+  background:radial-gradient(circle at 40% 40%,rgba(232,161,58,.40),rgba(190,90,120,.12) 55%,transparent 72%);
+  animation:orb-drift-b 22s var(--ease-glide) infinite alternate}
+@keyframes orb-drift-a{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-70px,54px,0) scale(1.12)}}
+@keyframes orb-drift-b{from{transform:translate3d(0,0,0) scale(1.06)}to{transform:translate3d(84px,-48px,0) scale(.96)}}
+
+/* Hero entrance choreography: rise + de-blur settle, staggered by --d. */
+.hero-anim{animation:hero-in-v44 900ms var(--ease-butter) forwards;animation-delay:var(--d,0ms)}
+@keyframes hero-in-v44{from{opacity:0;transform:translateY(30px) scale(.985)}to{opacity:1;transform:none}}
+.hero-collage figure{overflow:hidden}
+.hero-collage figure img{transition:transform 1200ms var(--ease-butter)}
+.hero-collage figure:hover img{transform:scale(1.06)}
+.collage-card{animation:float-soft 7s var(--ease-glide) infinite}
+
+/* Glass light physics: caustic layer + rim that brightens on hover,
+   cursor-follow specular via --mx/--my (JS, desktop pointer only). */
+.site-header,.filter-bar,.hero-search,.booking-card,.compare-drawer-inner,
+.modal,.toast,.collage-card,.suggestions,.user-menu{
+  background-image:var(--caustic),var(--glass-tint);
+}
+.site-header{transition:box-shadow 420ms var(--ease-butter)}
+.filter-bar,.hero-search,.booking-card,.compare-drawer-inner{
+  transition:box-shadow 420ms var(--ease-butter),transform 420ms var(--ease-butter)}
+.filter-bar:hover,.hero-search:focus-within,.booking-card:hover{
+  box-shadow:var(--glass-highlight),0 24px 60px rgba(29,29,31,.16),
+    inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(255,255,255,.35)}
+[data-theme="dark"] .filter-bar:hover,[data-theme="dark"] .hero-search:focus-within,
+[data-theme="dark"] .booking-card:hover{
+  box-shadow:var(--glass-highlight),0 24px 60px rgba(0,0,0,.5),
+    inset 0 1px 0 rgba(255,255,255,.34),0 0 0 1px rgba(255,255,255,.14)}
+.hero-search:focus-within{transform:translateY(-2px)}
+
+/* Search focus glow (Pinterest pill search, emerald light). */
+.hs-field:focus-within,.filter-search:focus-within{
+  box-shadow:var(--glass-highlight),0 0 0 3px var(--accent-soft),0 10px 30px rgba(14,95,74,.16)}
+.filter-search input:focus{box-shadow:0 0 0 3px var(--accent-soft),0 10px 30px rgba(14,95,74,.14)}
+
+/* ── Pinterest cards: editorial image, hover wash + actions, lift ──── */
+.card{border-radius:26px;transition:transform 520ms var(--ease-butter),
+  box-shadow 520ms var(--ease-butter),border-color 240ms}
+.card:hover{transform:translateY(-10px)}
+.card:active{transform:translateY(-4px) scale(.992);transition-duration:140ms}
+.card-img{aspect-ratio:4/3.4}
+.card-img img{transition:transform 1100ms var(--ease-butter)}
+.card:hover .card-img img{transform:scale(1.09)}
+.card-img::before{ /* Pinterest hover wash */
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;
+  background:linear-gradient(to bottom,rgba(20,16,12,.20),transparent 34%,transparent 58%,rgba(20,16,12,.34));
+  transition:opacity 420ms var(--ease-butter)}
+.card:hover .card-img::before,.card:focus-within .card-img::before{opacity:1}
+/* Cursor light sweeping the photo + card rim */
+.card::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
+  border-radius:inherit;transition:opacity 420ms var(--ease-butter);
+  background:radial-gradient(340px 220px at var(--mx) var(--my),rgba(255,255,255,.20),transparent 60%)}
+.card:hover::after{opacity:1}
+.card-fav,.card-compare,.card-price-chip{
+  transition:transform 380ms var(--ease-spring-soft),opacity 300ms,background 240ms,color 240ms}
+.card:hover .card-fav,.card:hover .card-price-chip{transform:translateY(-2px)}
+.card:hover .card-compare{transform:translateY(-2px)}
+.card-fav:hover{transform:translateY(-2px) scale(1.14)}
+.card-fav:active{transform:scale(.88)}
+.card-fav.is-fav{color:#E60023} /* Pinterest save red, one action only */
+.card-fav .burst{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
+  border:2px solid rgba(230,0,35,.55);animation:heart-burst 560ms var(--ease-butter) forwards}
+@keyframes heart-burst{from{opacity:1;transform:scale(.55)}to{opacity:0;transform:scale(1.7)}}
+.card-compare .compare-box{transition:transform 320ms var(--ease-spring-snappy),background 200ms,border-color 200ms}
+.card-compare[aria-pressed="true"] .compare-box{transform:scale(1.12) rotate(-4deg)}
+.card-compare:active{transform:scale(.95)}
+.card-view-btn{transition:transform 320ms var(--ease-spring-soft),background 220ms,color 220ms,box-shadow 320ms}
+.card:hover .card-view-btn{transform:translateY(-1px);box-shadow:0 10px 24px rgba(14,95,74,.20)}
+.tag{transition:transform 300ms var(--ease-spring-soft),background 220ms}
+.tag:hover{transform:translateY(-2px)}
+.rating-star{display:inline-block;transition:transform 380ms var(--ease-spring-snappy)}
+.card:hover .rating-star{transform:scale(1.28) rotate(10deg)}
+
+/* Reveal: softer rise + scale, spring settle (stagger inline already). */
+.reveal{transform:translateY(34px) scale(.985);
+  transition:opacity 820ms var(--ease-butter),transform 820ms var(--ease-butter)}
+.reveal.in{opacity:1;transform:none}
+
+/* Buttons & chips: press physics + light sheen. */
+.btn{transition:transform 340ms var(--ease-spring-soft),box-shadow 340ms var(--ease-butter),background 220ms,color 220ms}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.96);transition-duration:120ms}
+.chip{transition:transform 340ms var(--ease-spring-soft),background 220ms,color 220ms,box-shadow 340ms}
+.chip:hover{transform:translateY(-2px)}
+.chip:active{transform:scale(.94);transition-duration:120ms}
+.icon-btn,.user-chip{transition:transform 340ms var(--ease-spring-soft),background 220ms,color 220ms}
+.icon-btn:hover,.user-chip:hover{transform:translateY(-1px) scale(1.05)}
+.icon-btn:active,.user-chip:active{transform:scale(.92)}
+.main-nav a{transition:transform 300ms var(--ease-spring-soft),background 220ms,color 220ms}
+.main-nav a:hover{transform:translateY(-1px)}
+.city-tile{transition:transform 520ms var(--ease-butter),box-shadow 520ms var(--ease-butter)}
+.city-tile:hover{transform:translateY(-6px)}
+.city-tile img{transition:transform 1000ms var(--ease-butter)}
+.city-tile:hover img{transform:scale(1.08)}
+.recent-card{transition:transform 440ms var(--ease-butter),box-shadow 440ms var(--ease-butter)}
+.recent-card:hover{transform:translateY(-5px)}
+.pkg{transition:transform 440ms var(--ease-butter),box-shadow 440ms var(--ease-butter),border-color 220ms}
+.pkg:hover{transform:translateY(-4px)}
+.portfolio-item{overflow:hidden}
+.portfolio-item img{transition:transform 900ms var(--ease-butter)}
+.portfolio-item:hover img{transform:scale(1.07)}
+
+/* Modals / sheets / drawer / toast / lightbox: spring entrances. */
+.modal{animation:modal-in-v44 560ms var(--ease-spring-soft)}
+@keyframes modal-in-v44{from{opacity:0;transform:translateY(44px) scale(.97)}60%{opacity:1}to{opacity:1;transform:none}}
+.compare-drawer{animation:drawer-in-v44 620ms var(--ease-spring-soft)}
+@keyframes drawer-in-v44{from{opacity:0;transform:translate(-50%,44px) scale(.97)}to{opacity:1;transform:translate(-50%,0)}}
+.compare-thumbs img{transition:transform 380ms var(--ease-spring-soft)}
+.compare-thumbs img:hover{transform:translateY(-4px) scale(1.08)}
+.toast{animation:toast-in-v44 560ms var(--ease-spring-soft)}
+@keyframes toast-in-v44{from{opacity:0;transform:translateY(28px) scale(.94)}60%{opacity:1}to{opacity:1;transform:none}}
+.toast.leaving{animation:toast-out 280ms var(--ease-glide) forwards}
+.lightbox-figure img{animation:lightbox-in-v44 520ms var(--ease-spring-soft)}
+@keyframes lightbox-in-v44{from{opacity:0;transform:scale(.94) translateY(14px)}to{opacity:1;transform:none}}
+.suggestions,.user-menu{animation:menu-in 340ms var(--ease-spring-soft)}
+.suggestion{transition:transform 260ms var(--ease-butter),background 200ms}
+.suggestion:hover,.suggestion.active{transform:translateX(4px)}
+
+/* Star rating fill animation + skeleton shimmer polish. */
+.star-row button{transition:transform 320ms var(--ease-spring-snappy),color 200ms}
+.star-row button:hover{transform:scale(1.22) rotate(-6deg)}
+.shimmer::after{animation:shimmer 1.35s var(--ease-glide) infinite}
+.skeleton-card{border-radius:26px}
+
+/* Typography / colour harmony polish (Pinterest: images carry colour). */
+.section-head h2{letter-spacing:-.032em}
+.card-body{padding:20px 22px 22px}
+.card-top h3{letter-spacing:-.018em}
+.hero-title em,.brand-word em{font-style:normal;color:var(--accent)}
+
+/* Breakpoint audit 1278/1024/768/390: motion scales down, no overflow. */
+@media (max-width:1024px){
+  .hero-glow::before{width:420px;height:420px}
+  .hero-glow::after{width:380px;height:380px}
+}
+@media (max-width:768px){
+  .card:hover{transform:translateY(-5px)}
+  .card-img{aspect-ratio:4/3}
+  .hero-glow::before,.hero-glow::after{opacity:.7}
+}
+@media (max-width:480px){
+  .card{border-radius:22px}
+  .btn:hover,.chip:hover{transform:none}
+}
+
+/* Reduced motion / transparency: light stays, movement goes. */
+@media (prefers-reduced-motion:reduce){
+  .hero-glow::before,.hero-glow::after,.collage-card{animation:none!important}
+  .card::after{display:none}
+  .card:hover,.btn:hover,.chip:hover,.city-tile:hover,.recent-card:hover,
+  .pkg:hover,.icon-btn:hover,.user-chip:hover{transform:none}
+  .card:hover .card-img img,.city-tile:hover img,.portfolio-item:hover img,
+  .hero-collage figure:hover img{transform:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .site-header,.filter-bar,.hero-search,.booking-card,.compare-drawer-inner,
+  .modal,.toast,.collage-card,.suggestions,.user-menu{background-image:none}
+  .hero-glow::before,.hero-glow::after{display:none}
+}
+@media (hover:none){
+  .card::after{display:none}
+  .card:hover{transform:none}
+  .card:hover .card-img img{transform:none}
+}

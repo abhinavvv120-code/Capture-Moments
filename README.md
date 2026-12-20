@@ -1,6 +1,6 @@
-# CaptureMoments V4.3 — AWS-Powered Photographer Booking System
+# CaptureMoments V4.4 — AWS-Powered Photographer Booking System
 
-> App version **4.3.0** (`package.json`, `GET /api/health`). Stronger Liquid Glass pass + live-QA bug fixes (see DESIGN-V43.md; V4.2 design in DESIGN-V42.md). Deep R&D
+> App version **4.4.0** (`package.json`, `GET /api/health`). Pinterest aesthetic + buttery motion + Liquid Glass light-physics pass (see DESIGN-V44.md; earlier glass passes in DESIGN-V43.md / DESIGN-V42.md). Deep R&D
 > round 2: see `RESEARCH-ROUND-2.md` for market/AWS/performance/
 > accessibility research and the decisions it drove.
 

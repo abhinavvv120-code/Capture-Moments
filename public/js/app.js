@@ -880,6 +880,12 @@ function toggleFavourite(id) {
   $$(`[data-fav="${CSS.escape(id)}"]`).forEach((btn) => {
     btn.classList.toggle('is-fav', nowFav);
     btn.setAttribute('aria-pressed', String(nowFav));
+    if (nowFav && !reducedMotion()) {
+      const burst = document.createElement('span');
+      burst.className = 'burst'; burst.setAttribute('aria-hidden', 'true');
+      btn.appendChild(burst);
+      setTimeout(() => burst.remove(), 600);
+    }
   });
   const person = state.allPhotographers.find((p) => String(p.id) === id);
   toast(nowFav
@@ -3059,6 +3065,30 @@ function initKeyboard() {
   });
 }
 
+
+/* ── V4.4 pointer light: cursor-follow specular on cards + glass ──────
+   Desktop fine-pointer only, rAF-throttled, transform/opacity-free
+   (writes --mx/--my custom properties consumed by gradients).
+   Disabled for touch and prefers-reduced-motion. */
+function initPointerLight() {
+  if (reducedMotion()) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let frame = 0; let target = null; let x = 0; let y = 0;
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest?.('.card,.filter-bar,.hero-search,.booking-card,.compare-drawer-inner,.collage-card');
+    if (!el) return;
+    target = el; x = e.clientX; y = e.clientY;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!target) return;
+      const r = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${((x - r.left) / r.width * 100).toFixed(1)}%`);
+      target.style.setProperty('--my', `${((y - r.top) / r.height * 100).toFixed(1)}%`);
+    });
+  }, { passive: true });
+}
+
 /* ── 17. Init ─────────────────────────────────────────────────────────── */
 async function init() {
   initTheme();
@@ -3072,6 +3102,7 @@ async function init() {
   initBookings();
   initAdmin();
   initKeyboard();
+  initPointerLight();
   observeReveals();
   renderAuthUI();
 
