@@ -9,6 +9,8 @@ const { now } = require('./clock');
 function publicUser(user) { return { id: user.id, name: user.name, email: user.email, role: user.role }; }
 
 function validateIdentity(name, email, password) {
+  if (typeof name === 'string') name = name.trim();
+  if (typeof email === 'string') email = email.trim();
   const errors = {};
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) errors.name = 'Enter a name between 2 and 80 characters.';
   if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email address.';
@@ -23,13 +25,9 @@ async function register(body) {
   const password = await security.hashPassword(body.password);
   const user = await db.mutate((database) => {
     if (database.users.some((item) => item.email === email)) throw Object.assign(new Error('An account with this email already exists.'), { status: 409, code: 'EMAIL_EXISTS' });
-    const allowlist = config.getAdminEmails();
-    let role = 'CUSTOMER';
-    if (allowlist.length > 0) {
-      role = allowlist.includes(email) ? 'ADMIN' : 'CUSTOMER';
-    } else if (!database.users.some((item) => item.role === 'ADMIN')) {
-      role = 'ADMIN';
-    }
+    const listedAdmin = config.isAdminEmail(email);
+    const firstAccountAdmin = config.adminEmails.length === 0 && !database.users.some((item) => item.role === 'ADMIN');
+    const role = listedAdmin || firstAccountAdmin ? 'ADMIN' : 'CUSTOMER';
     const created = { id: crypto.randomUUID(), name, email, role, passwordSalt: password.salt,
       passwordHash: password.hash, tokenVersion: 0, createdAt: now().toISOString() };
     database.users.push(created);
@@ -52,19 +50,15 @@ async function login(body) {
   }
   const matched = await security.checkPassword(body.password, user.passwordSalt, user.passwordHash);
   if (!matched) throw Object.assign(new Error('Email or password is incorrect.'), { status: 401, code: 'LOGIN_FAILED' });
-  const allowlist = config.getAdminEmails();
-  let activeUser = user;
-  if (allowlist.includes(email) && user.role !== 'ADMIN') {
-    activeUser = await db.mutate((store) => {
-      const stored = store.users.find((item) => item.id === user.id);
-      if (stored && stored.role !== 'ADMIN') {
-        stored.role = 'ADMIN';
-        stored.promotedAt = now().toISOString();
-      }
-      return stored || user;
+  let current = user;
+  if (user.role !== 'ADMIN' && config.isAdminEmail(email)) {
+    current = await db.mutate((database) => {
+      const stored = database.users.find((item) => item.id === user.id);
+      stored.role = 'ADMIN';
+      return stored;
     });
   }
-  return { user: publicUser(activeUser), token: security.signToken(activeUser) };
+  return { user: publicUser(current), token: security.signToken(current) };
 }
 
 async function logout(session) {

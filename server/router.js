@@ -35,22 +35,24 @@ function searchPhotographers(database, url) {
   const params = url.searchParams;
   let found = database.photographers.map((item) => photographerView(item, database));
   const text = (params.get('q') || '').trim().toLocaleLowerCase('en-IN');
-  if (text) found = found.filter((item) => [item.name, item.city, ...item.specialties, ...item.languages].join(' ').toLocaleLowerCase('en-IN').includes(text));
-  if (params.has('city')) found = found.filter((item) => item.city.toLowerCase() === params.get('city').toLowerCase());
+  if (text) found = found.filter((item) => [item.name, item.city, ...(item.serviceCities || []), ...item.specialties, ...item.languages].join(' ').toLocaleLowerCase('en-IN').includes(text));
+  if (params.has('city')) found = found.filter((item) => [item.city, ...(item.serviceCities || [])].some((city) => city.toLowerCase() === params.get('city').toLowerCase()));
   if (params.has('event')) found = found.filter((item) => item.specialties.includes(params.get('event')));
   if (params.has('maxBudget')) found = found.filter((item) => item.packages[0].price <= Number(params.get('maxBudget')));
   const sort = params.get('sort');
-  if (sort === 'price-low') found.sort((a, b) => a.fromPrice - b.fromPrice);
-  else if (sort === 'rating') found.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  else found.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'price-low') found.sort((a, b) => a.fromPrice - b.fromPrice || (b.rating || 0) - (a.rating || 0));
+  else if (sort === 'price-high') found.sort((a, b) => b.fromPrice - a.fromPrice || (b.rating || 0) - (a.rating || 0));
+  else found.sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.reviewCount - a.reviewCount || a.fromPrice - b.fromPrice);
   return found;
 }
 
 async function dispatch(request, response, url) {
   const { method } = request;
   const pathname = url.pathname;
-  const isAuthRoute = pathname.startsWith('/api/auth/');
-  const limit = security.rateLimit(request, isAuthRoute);
+  // Only credential submissions get the strict bucket. Counting GET /api/auth/me
+  // (called on every page load) locked people out of login after ~10 refreshes.
+  const isCredentialRoute = method === 'POST' && ['/api/auth/login', '/api/auth/register', '/api/auth/change-password'].includes(pathname);
+  const limit = security.rateLimit(request, isCredentialRoute);
   if (!limit.allowed) {
     response.setHeader('Retry-After', String(limit.retryAfter));
     send(response, 429, { error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again shortly.' } });
@@ -64,12 +66,12 @@ async function dispatch(request, response, url) {
   if (method === 'POST' && pathname === '/api/auth/register') {
     const body = await security.readJson(request); security.exactFields(body, ['name', 'email', 'password']);
     const result = await auth.register(body);
-    send(response, 201, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, undefined, request) }); return true;
+    send(response, 201, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, 7200, request) }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/login') {
     const body = await security.readJson(request); security.exactFields(body, ['email', 'password']);
     const result = await auth.login(body);
-    send(response, 200, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, undefined, request) }); return true;
+    send(response, 200, { user: result.user }, { 'Set-Cookie': security.sessionCookie(result.token, 7200, request) }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/logout') {
     await auth.logout(session);
@@ -92,6 +94,11 @@ async function dispatch(request, response, url) {
     const database = await db.read(); const item = database.photographers.find((entry) => entry.id === match[0]);
     if (!item) throw Object.assign(new Error('Photographer not found.'), { status: 404, code: 'PHOTOGRAPHER_NOT_FOUND' });
     send(response, 200, { photographer: photographerView(item, database) }); return true;
+  }
+  if (method === 'GET' && pathname === '/api/cities') {
+    const database = await db.read();
+    const names = [...new Set(database.photographers.flatMap((item) => [item.city, ...(item.serviceCities || [])]))].sort();
+    send(response, 200, { cities: names.map((name) => ({ name, photographerCount: database.photographers.filter((item) => item.city === name || (item.serviceCities || []).includes(name)).length })) }); return true;
   }
   if (method === 'GET' && pathname === '/api/events') {
     const database = await db.read();
@@ -117,7 +124,7 @@ async function dispatch(request, response, url) {
   match = routeMatch(pathname, /^\/api\/bookings\/([^/]+)\/record-advance$/);
   if (method === 'POST' && match) {
     requireSession(session); const body = await security.readJson(request); security.exactFields(body, []);
-    send(response, 200, { booking: await booking.recordAdvanceByCustomer(session.user, match[0]) }); return true;
+    send(response, 200, { booking: await booking.recordAdvance(session.user, match[0]) }); return true;
   }
   match = routeMatch(pathname, /^\/api\/bookings\/([^/]+)\/invoice$/);
   if (method === 'GET' && match) { requireSession(session); send(response, 200, await booking.invoice(session.user, match[0])); return true; }
@@ -131,7 +138,7 @@ async function dispatch(request, response, url) {
     const admin = requireAdmin(session);
     if (method === 'GET' && pathname === '/api/admin/stats') {
       await booking.sweepMissedAdvances(); const database = await db.read();
-      send(response, 200, { stats: { photographers: database.photographers.length, customers: database.users.filter((item) => item.role !== 'ADMIN').length,
+      send(response, 200, { stats: { photographers: database.photographers.length, customers: database.users.filter((item) => item.role !== 'ADMIN').length, admins: database.users.filter((item) => item.role === 'ADMIN').length,
         waiting: database.bookings.filter((item) => item.status === 'WAITING_LIST').length, confirmed: database.bookings.filter((item) => item.status === 'CONFIRMED').length,
         completed: database.bookings.filter((item) => item.status === 'COMPLETED').length }, sampleData: true }); return true;
     }

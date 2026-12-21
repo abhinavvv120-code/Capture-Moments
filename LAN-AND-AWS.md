@@ -1,62 +1,39 @@
-# Running on Your Laptop Today, Deploying to AWS Tomorrow
+# Today: laptop server. Tomorrow: AWS cloud.
 
-CaptureMoments uses **zero external npm packages** (pure Node.js built-ins) and binds to `0.0.0.0`, so you can run it on your laptop for a live Wi-Fi demo today and deploy the same app to AWS tomorrow.
+## Today — run the server on your laptop
 
----
+1. Fill `ADMIN_EMAILS` in `.env` with the 8 members' emails first
+   (see ADMIN-ACCESS.md), then double-click **`start.bat`**.
+2. A server window opens and prints two kinds of links:
+   - `On this laptop open: http://localhost:3000`
+   - `Teammates on the same Wi-Fi open: http://192.168.x.x:3000`
+     (your laptop's real Wi-Fi address is printed — use that exact link)
+3. The server listens on `0.0.0.0`, so phones/laptops on the **same Wi-Fi**
+   can open the teammate link. People on other networks cannot — that is
+   expected and safer.
+4. If Windows asks **"Allow Node.js through the firewall?"**, click
+   **Allow** (private networks). Without this, teammates cannot connect.
+5. **Register the 8 admins before sharing the link** with anyone else.
+6. Keep the laptop **plugged in**, awake (disable sleep while demoing), and
+   keep the server window open. Closing it or pressing Ctrl+C stops the site.
+7. Database today: `data/database.json` is created and seeded automatically
+   on first run (12 photographers, sample reviews). After the demo, copy
+   that file somewhere safe as a backup before changing anything. Never edit
+   it while the server is running, and never commit it to GitHub.
 
-## Part 1: Run on Your Laptop Today (Same Wi-Fi Demo)
+## Tomorrow — move to AWS cloud
 
-### 1. Start the server
-- **Windows:** double-click `start.bat` (or run `npm start` inside the project folder).
-- **Mac / Linux:** run `./start.sh` (or `npm start`).
+Follow **DEPLOY.md** in order. Short version:
 
-On startup, the terminal prints:
-- Your **Local** URL (`http://localhost:3000`)
-- Your detected **Wi-Fi / LAN** URL (`http://<your-laptop-IP>:3000`)
-- Quick commands to check your laptop IP manually if needed:
-  - Windows: `ipconfig` (look for **IPv4 Address** under Wi-Fi)
-  - Mac: `ipconfig getifaddr en0`
-  - Linux: `hostname -I`
-
-### 2. Share with teammates on the same Wi-Fi
-1. Make sure every phone or laptop is connected to the **same Wi-Fi network** as your laptop.
-2. **Allow Node.js in Windows Firewall** (first time only):
-   - When Windows Defender Firewall pops up, check **Private networks** and click **Allow access**.
-   - If you dismissed it earlier: open **Windows Security → Firewall & network protection → Allow an app through firewall**, find **Node.js JavaScript Runtime**, and enable **Private**.
-3. **Keep your laptop plugged in** and disable sleep mode during the demo so the server does not drop connections.
-4. **Register your admin accounts first** (see `ADMIN-ACCESS.md`) before sharing the Wi-Fi link with classmates or testers.
-5. Teammates open the printed `http://<laptop-IP>:3000` link in their browser.
-
-### 3. Local database & backup before demos
-On the very first run, CaptureMoments automatically creates and seeds `data/database.json` with:
-- 12 photographers (with 96 portfolio photos)
-- Occasions, cities, packages, and sample reviews
-
-**Back up your database before any important demo:**
-- Windows (Command Prompt): `copy data\database.json data\database-backup.json`
-- Mac / Linux: `cp data/database.json data/database-backup.json`
-
-To restore after a practice run, stop the server, copy `database-backup.json` back over `data/database.json`, and start the server again. To reset cleanly to fresh seed data, stop the server, delete `data/database.json`, and restart.
-
-> **Do not share `data/database.json`, `.env`, or `data/.runtime-secret`** in GitHub or zip files — they stay local to your machine.
-
----
-
-## Part 2: Deploy to AWS Tomorrow
-
-When you are ready to host CaptureMoments publicly on AWS, the app already maps cleanly to standard AWS services:
-
-| Layer | AWS Service | What It Hosts |
-| --- | --- | --- |
-| Frontend & Photos | **S3 + CloudFront** | Static files under `public/` (`public/photos/`, `public/occasions/`) |
-| Backend Server | **EC2** | Node.js app (`npm start` behind HTTPS / reverse proxy) |
-| Database | **RDS MySQL** | Structured tables ready in `schema.sql` |
-| Notifications | **SNS + Lambda** | Booking, advance, and cancellation alerts (see `PAYMENTS.md`) |
-| Access & Secrets | **IAM** | Least-privilege roles and environment variables (never hardcoded keys) |
-| Monitoring | **CloudWatch** | Server logs, uptime checks, and error alarms |
-| Cost Control | **AWS Billing Alarm** | **Set this up first** before launching resources |
-
-For step-by-step setup details and commands, see:
-- `AWS-DEPLOY-PLAYBOOK.md` — full AWS walkthrough
-- `README.md` — project overview, run steps, photo credits, and AWS architecture summary
-- `schema.sql` — MySQL schema ready to import into RDS when migrating from `data/database.json`
+1. **Billing alarm / budget first** (before creating anything) so the free
+   credits cannot surprise you.
+2. **IAM** least-privilege user/role — never use root keys in the app.
+3. **S3 (private) + CloudFront** for the frontend and photos.
+4. **EC2** running this same Node server (`HOST=0.0.0.0`, `ADMIN_EMAILS`,
+   long random `JWT_SECRET` only you know, `COOKIE_SECURE=true` behind HTTPS).
+5. **RDS MySQL** as the real database: apply `schema.sql`, migrate from the
+   local JSON file, security group allows only the EC2 instance.
+6. **SNS + Lambda** for real booking/payment notifications (the notification
+   log in the admin panel is the simulated version).
+7. **CloudWatch** logs/alarms. After the demo: stop EC2, delete RDS, and
+   check billing so no charges continue.

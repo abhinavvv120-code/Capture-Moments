@@ -40,11 +40,19 @@ export function initMotion() {
   document.body.classList.add('is-ready');
 
   if (ribbon) {
+    const ribbonPhotos = ['/hero/ribbon-01.jpg', '/hero/ribbon-02.jpg', '/hero/ribbon-03.jpg', '/hero/ribbon-04.jpg', '/hero/ribbon-05.jpg', '/hero/ribbon-06.jpg', '/hero/ribbon-07.jpg'];
     for (let index = 0; index < 7; index += 1) {
       const card = document.createElement('div');
       card.className = 'ribbon-card';
       const art = document.createElement('div');
       art.className = `ribbon-art ribbon-art-${index + 1}`;
+      const img = document.createElement('img');
+      img.src = ribbonPhotos[index];
+      img.alt = '';
+      img.loading = index < 2 ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => img.remove(), { once: true });
+      art.append(img);
       card.append(art);
       ribbon.append(card);
       cards.push(card);

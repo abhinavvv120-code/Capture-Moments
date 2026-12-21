@@ -10,6 +10,7 @@ const { Readable } = require('node:stream');
 const temporaryDatabase = path.join(os.tmpdir(), `capturemoments-test-${process.pid}-${Date.now()}.json`);
 process.env.DB_FILE = temporaryDatabase;
 process.env.ADMIN_EMAIL = '';
+process.env.ADMIN_EMAILS = '';
 process.env.PORT = '0';
 process.env.HOST = '127.0.0.1';
 
@@ -32,6 +33,11 @@ test('sample seed covers the required geography, events, galleries and package s
   const seed = createSeed();
   assert.equal(seed.photographers.length, 12);
   assert.equal(new Set(seed.photographers.map((item) => item.city)).size, 9);
+  const allCities = new Set(seed.photographers.flatMap((item) => [item.city, ...item.serviceCities]));
+  assert.equal(allCities.size, 19);
+  for (const city of ['Visakhapatnam', 'Vijayawada', 'Mysuru', 'Coimbatore', 'Indore', 'Lucknow', 'Kolkata', 'Ahmedabad', 'Pune', 'Delhi']) {
+    assert.ok(seed.photographers.filter((item) => item.city === city || item.serviceCities.includes(city)).length >= 2, `${city} needs coverage`);
+  }
   for (const city of ['Tirupati', 'Hyderabad', 'Bengaluru', 'Chennai', 'Mumbai', 'Jaipur', 'Udaipur', 'Kochi', 'Goa']) {
     assert.ok(seed.photographers.some((item) => item.city === city), `${city} should be represented`);
   }
@@ -215,9 +221,9 @@ test('input validation, fuzz, rate limits, headers, path rules and template esca
   const headers = new Map();
   security.securityHeaders({ setHeader: (name, value) => headers.set(name, value) });
   assert.match(headers.get('Content-Security-Policy'), /default-src 'self'/);
-  assert.match(headers.get('Content-Security-Policy'), /frame-ancestors 'self' https:\/\/aistudio\.google\.com/);
+  assert.match(headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
   assert.equal(headers.get('X-Content-Type-Options'), 'nosniff');
-  assert.equal(headers.get('X-Frame-Options'), undefined);
+  assert.equal(headers.get('X-Frame-Options'), 'DENY');
   const request = { headers: {}, socket: { remoteAddress: 'test-auth-limit' } };
   for (let index = 0; index < 10; index += 1) assert.equal(security.rateLimit(request, true).allowed, true);
   assert.equal(security.rateLimit(request, true).allowed, false);
@@ -261,7 +267,7 @@ test('HTTP server serves static content, health metadata, structured errors and 
     assert.equal(register.status, 201);
     const cookie = register.headers.get('set-cookie');
     assert.match(cookie, /HttpOnly/);
-    assert.match(cookie, /SameSite=Strict/);
+    assert.match(cookie, /SameSite=Lax/);
     const me = await fetch(`${base}/api/auth/me`, { headers: { cookie: cookie.split(';')[0] } });
     assert.equal((await me.json()).user.name, 'Integration User');
   } catch (error) {
@@ -303,6 +309,51 @@ test('request handler returns health and static files with required headers with
   const forbidden = fakeResponse();
   await handle(request('/.env'), forbidden);
   assert.equal(forbidden.status, 404);
+});
+
+test('V7: sort menu, cities API, login persistence and auth rate limit scope', async () => {
+  const index = await fs.readFile(path.resolve(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const sortMenu = index.match(/<select id="grid-sort">([\s\S]*?)<\/select>/)[1];
+  assert.doesNotMatch(sortMenu, /Name|Language/i);
+  assert.match(sortMenu, /value="rating"/);
+  assert.match(sortMenu, /value="price-low"/);
+  assert.match(sortMenu, /value="price-high"/);
+  const server = await start();
+  if (!server.address()) await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cities = await (await fetch(`${base}/api/cities`)).json();
+    assert.equal(cities.cities.length, 19);
+    assert.ok(cities.cities.every((city) => city.photographerCount >= 1));
+    const pune = await (await fetch(`${base}/api/photographers?city=Pune&sort=price-high`)).json();
+    assert.ok(pune.photographers.length >= 2);
+    assert.ok(pune.photographers.every((item) => item.city === 'Pune' || item.serviceCities.includes('Pune')));
+    const prices = pune.photographers.map((item) => item.fromPrice);
+    assert.deepEqual(prices, [...prices].sort((a, b) => b - a));
+    // Page-load identity checks must not consume the strict login bucket.
+    for (let index2 = 0; index2 < 15; index2 += 1) assert.equal((await fetch(`${base}/api/auth/me`)).status, 200);
+    const email = `v7-${process.pid}@example.test`;
+    const register = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'V7 User', email: ` ${email} `, password: 'v7Pass123' }) });
+    assert.equal(register.status, 201);
+    const wrong = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'wrongPass1' }) });
+    assert.equal(wrong.status, 401);
+    const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-proto': 'https' }, body: JSON.stringify({ email, password: 'v7Pass123' }) });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get('set-cookie');
+    assert.match(cookie, /SameSite=Lax/);
+    assert.match(cookie, /Secure/);
+    const me = await fetch(`${base}/api/auth/me`, { headers: { cookie: cookie.split(';')[0] } });
+    assert.equal((await me.json()).user.email, email);
+    const logout = await fetch(`${base}/api/auth/logout`, { method: 'POST', headers: { cookie: cookie.split(';')[0], 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(logout.status, 200);
+    const after = await fetch(`${base}/api/auth/me`, { headers: { cookie: cookie.split(';')[0] } });
+    assert.equal((await after.json()).user, null);
+    const profile = await (await fetch(`${base}/api/photographers/ananya-rao`)).json();
+    assert.equal(profile.photographer.portfolio.length, 8);
+    assert.ok(profile.photographer.portfolio.every((photo) => photo.src && photo.caption));
+  } finally {
+    if (server.listening) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });
 
 test('version is defined once and README matches the package value', async () => {

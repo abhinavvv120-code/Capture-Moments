@@ -10,7 +10,7 @@ export const state = {
   favorites: new Set(safelyRead('cm-favorites', [])),
   compare: safelyRead('cm-compare', []),
   recent: safelyRead('cm-recent', []),
-  filters: { q: '', city: '', event: '', maxBudget: '', sort: 'name', date: '', favoritesOnly: false },
+  filters: { q: '', city: '', event: '', maxBudget: '', sort: 'rating', date: '', favoritesOnly: false },
   selectedPhotographer: null,
   selectedPackage: 'basic',
   lightboxIndex: 0,

@@ -1,70 +1,70 @@
 {
-  "source": "unsplash-official-dataset",
+  "source": "unsplash-sample-photos",
   "photographers": {
     "ananya-rao": [
       {
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Tirupati — A newlywed couple walks through a scenic landscape",
-        "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao — A newlywed couple walks through a scenic landscape (sample Unsplash photo)",
-        "credit": "Photo by Micah & Sammie Chaffin on Unsplash (https://unsplash.com/photos/y6Ni07pvRtg)"
+        "caption": "Wedding / Marriage \u00b7 Tirupati \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Tirupati — Man and woman kissing during golden hour",
-        "alt": "Engagement photography in Tirupati by Ananya Rao — Man and woman kissing during golden hour (sample Unsplash photo)",
-        "credit": "Photo by Barna Kovács on Unsplash (https://unsplash.com/photos/YPA2Jg3lLKM)"
+        "caption": "Engagement \u00b7 Tirupati \u00b7 golden-hour frames",
+        "alt": "Engagement photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Tirupati — Selective focus photography of sparklers",
-        "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao — Selective focus photography of sparklers (sample Unsplash photo)",
-        "credit": "Photo by Jamie Street on Unsplash (https://unsplash.com/photos/qSGqR5WvOnU)"
+        "caption": "Haldi/Mehendi/Sangeet story \u00b7 Tirupati",
+        "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Tirupati — Person holding red and white heart shaped cake",
-        "alt": "Birthday photography in Tirupati by Ananya Rao — Person holding red and white heart shaped cake (sample Unsplash photo)",
-        "credit": "Photo by Viktor Mogilat on Unsplash (https://unsplash.com/photos/Mo4jlwGV2Lo)"
+        "caption": "Birthday \u00b7 Tirupati \u2014 the quiet moments between the big ones",
+        "alt": "Birthday photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Tirupati — An elderly woman with a scarf looks directly at viewer",
-        "alt": "Portrait photography in Tirupati by Ananya Rao — An elderly woman with a scarf looks directly at viewer (sample Unsplash photo)",
-        "credit": "Photo by Matthew Stephenson on Unsplash (https://unsplash.com/photos/j6OYgSMVuiI)"
+        "caption": "Portrait \u00b7 Tirupati, shot on natural light",
+        "alt": "Portrait photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Tirupati — Groom and bride on white hill",
-        "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao — Groom and bride on white hill (sample Unsplash photo)",
-        "credit": "Photo by Jonathan Borba on Unsplash (https://unsplash.com/photos/hdgHkndutgw)"
+        "caption": "Wedding / Marriage \u00b7 Tirupati \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Tirupati — Man and woman holding hands standing on gray wooden dock during daytime",
-        "alt": "Engagement photography in Tirupati by Ananya Rao — Man and woman holding hands standing on gray wooden dock during daytime (sample Unsplash photo)",
-        "credit": "Photo by Fernanda Nuso on Unsplash (https://unsplash.com/photos/QWiQ-0AAHBE)"
+        "caption": "Recent engagement work \u00b7 Tirupati",
+        "alt": "Engagement photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Tirupati — Man holding sparkler",
-        "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao — Man holding sparkler (sample Unsplash photo)",
-        "credit": "Photo by Ihor Malytskyi on Unsplash (https://unsplash.com/photos/XjvWEsPTDeY)"
+        "caption": "Haldi/Mehendi/Sangeet \u00b7 Tirupati \u2014 delivered with care",
+        "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "meera-nair": [
@@ -72,65 +72,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Hyderabad — Woman in white wedding dress holding bouquet of flowers",
-        "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair — Woman in white wedding dress holding bouquet of flowers (sample Unsplash photo)",
-        "credit": "Photo by Vino Li on Unsplash (https://unsplash.com/photos/VyUBqGOYLGY)"
+        "caption": "Wedding / Marriage \u00b7 Hyderabad \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Hyderabad — Family of three lying on bed of flowers",
-        "alt": "Baby Shower photography in Hyderabad by Meera Nair — Family of three lying on bed of flowers (sample Unsplash photo)",
-        "credit": "Photo by Jessica Rockowitz on Unsplash (https://unsplash.com/photos/DoHsPHloyaM)"
+        "caption": "Baby Shower \u00b7 Hyderabad \u00b7 golden-hour frames",
+        "alt": "Baby Shower photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Hyderabad — Modern dining room with table, chairs, and kitchen",
-        "alt": "Housewarming photography in Hyderabad by Meera Nair — Modern dining room with table, chairs, and kitchen (sample Unsplash photo)",
-        "credit": "Photo by Clay Banks on Unsplash (https://unsplash.com/photos/urH155LONWs)"
+        "caption": "Housewarming story \u00b7 Hyderabad",
+        "alt": "Housewarming photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Hyderabad — Green and white cake slide on brown wooden plate",
-        "alt": "Birthday photography in Hyderabad by Meera Nair — Green and white cake slide on brown wooden plate (sample Unsplash photo)",
-        "credit": "Photo by Toa Heftiba on Unsplash (https://unsplash.com/photos/OSwea3yxjT0)"
+        "caption": "Birthday \u00b7 Hyderabad \u2014 the quiet moments between the big ones",
+        "alt": "Birthday photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Hyderabad — Woman touching her hair while looking at the window inside house",
-        "alt": "Portrait photography in Hyderabad by Meera Nair — Woman touching her hair while looking at the window inside house (sample Unsplash photo)",
-        "credit": "Photo by Andrew Neel on Unsplash (https://unsplash.com/photos/LpIy3YxbDA4)"
+        "caption": "Portrait \u00b7 Hyderabad, shot on natural light",
+        "alt": "Portrait photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Hyderabad — Man and woman wedding",
-        "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair — Man and woman wedding (sample Unsplash photo)",
-        "credit": "Photo by Artem Beliaikin on Unsplash (https://unsplash.com/photos/yx4gKfBLmIc)"
+        "caption": "Wedding / Marriage \u00b7 Hyderabad \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Hyderabad — Man and woman sitting beside toddler",
-        "alt": "Baby Shower photography in Hyderabad by Meera Nair — Man and woman sitting beside toddler (sample Unsplash photo)",
-        "credit": "Photo by Kris Atomic on Unsplash (https://unsplash.com/photos/G4lCBsvvz8M)"
+        "caption": "Recent baby shower work \u00b7 Hyderabad",
+        "alt": "Baby Shower photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Hyderabad — Modern kitchen with light wood cabinets and a dining table",
-        "alt": "Housewarming photography in Hyderabad by Meera Nair — Modern kitchen with light wood cabinets and a dining table (sample Unsplash photo)",
-        "credit": "Photo by Aleksandra Dementeva on Unsplash (https://unsplash.com/photos/9zfcMAo6m-o)"
+        "caption": "Housewarming \u00b7 Hyderabad \u2014 delivered with care",
+        "alt": "Housewarming photography in Hyderabad by Meera Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "kabir-khan": [
@@ -138,65 +138,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Hyderabad — Newly wed couple looking each other",
-        "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan — Newly wed couple looking each other (sample Unsplash photo)",
-        "credit": "Photo by Ezra Jeffrey-Comeau on Unsplash (https://unsplash.com/photos/yVzhybUVD0U)"
+        "caption": "Wedding / Marriage \u00b7 Hyderabad \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Hyderabad — Couple holding hands on road during daytime",
-        "alt": "Engagement photography in Hyderabad by Kabir Khan — Couple holding hands on road during daytime (sample Unsplash photo)",
-        "credit": "Photo by Hans Hamann on Unsplash (https://unsplash.com/photos/fhef1EfU8Yk)"
+        "caption": "Engagement \u00b7 Hyderabad \u00b7 golden-hour frames",
+        "alt": "Engagement photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Hyderabad — Woman in black long sleeve shirt using silver macbook",
-        "alt": "Corporate photography in Hyderabad by Kabir Khan — Woman in black long sleeve shirt using silver macbook (sample Unsplash photo)",
-        "credit": "Photo by CDC on Unsplash (https://unsplash.com/photos/eORbhX0F4_4)"
+        "caption": "Corporate story \u00b7 Hyderabad",
+        "alt": "Corporate photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot · Hyderabad — Black and silver camera lens on brown wooden table",
-        "alt": "Product Shoot photography in Hyderabad by Kabir Khan — Black and silver camera lens on brown wooden table (sample Unsplash photo)",
-        "credit": "Photo by Nour Betar on Unsplash (https://unsplash.com/photos/b7pXdAhlJCI)"
+        "caption": "Product Shoot \u00b7 Hyderabad \u2014 the quiet moments between the big ones",
+        "alt": "Product Shoot photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Hyderabad — Woman wearing brown suit jacket beside white flower",
-        "alt": "Portrait photography in Hyderabad by Kabir Khan — Woman wearing brown suit jacket beside white flower (sample Unsplash photo)",
-        "credit": "Photo by Katarzyna Grabowska on Unsplash (https://unsplash.com/photos/ix4UhAtghqM)"
+        "caption": "Portrait \u00b7 Hyderabad, shot on natural light",
+        "alt": "Portrait photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Hyderabad — Man in black suit holding white flower bouquet",
-        "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan — Man in black suit holding white flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by adrianna geo on Unsplash (https://unsplash.com/photos/pFbJuxSwuhI)"
+        "caption": "Wedding / Marriage \u00b7 Hyderabad \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Hyderabad — Man and woman holding hands while sanding between rocks",
-        "alt": "Engagement photography in Hyderabad by Kabir Khan — Man and woman holding hands while sanding between rocks (sample Unsplash photo)",
-        "credit": "Photo by Bolatbek Gabiden on Unsplash (https://unsplash.com/photos/xjUtcDvzDPk)"
+        "caption": "Recent engagement work \u00b7 Hyderabad",
+        "alt": "Engagement photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Hyderabad — Laptop, camera, and phone on a wooden table",
-        "alt": "Corporate photography in Hyderabad by Kabir Khan — Laptop, camera, and phone on a wooden table (sample Unsplash photo)",
-        "credit": "Photo by Howard Bouchevereau on Unsplash (https://unsplash.com/photos/-WPdgomuLT4)"
+        "caption": "Corporate \u00b7 Hyderabad \u2014 delivered with care",
+        "alt": "Corporate photography in Hyderabad by Kabir Khan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "sahana-iyer": [
@@ -204,65 +204,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Bengaluru — Gray concrete arch bride beside leafless tree near mountain range",
-        "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer — Gray concrete arch bride beside leafless tree near mountain range (sample Unsplash photo)",
-        "credit": "Photo by Federico Beccari on Unsplash (https://unsplash.com/photos/iQjrA3BCu4Y)"
+        "caption": "Wedding / Marriage \u00b7 Bengaluru \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Bengaluru — Grayscale photo of man and woman holding hands",
-        "alt": "Engagement photography in Bengaluru by Sahana Iyer — Grayscale photo of man and woman holding hands (sample Unsplash photo)",
-        "credit": "Photo by Amy Humphries on Unsplash (https://unsplash.com/photos/fr1RS1sUPe4)"
+        "caption": "Engagement \u00b7 Bengaluru \u00b7 golden-hour frames",
+        "alt": "Engagement photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Bengaluru — Selective focus photography of gold-colored hanging decor with string lights",
-        "alt": "Haldi/Mehendi/Sangeet photography in Bengaluru by Sahana Iyer — Selective focus photography of gold-colored hanging decor with string lights (sample Unsplash photo)",
-        "credit": "Photo by Luca Florio on Unsplash (https://unsplash.com/photos/T3H-AdF-m9U)"
+        "caption": "Celebration portrait \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Bengaluru (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Bengaluru — Man, woman and child holding hands on seashore",
-        "alt": "Baby Shower photography in Bengaluru by Sahana Iyer — Man, woman and child holding hands on seashore (sample Unsplash photo)",
-        "credit": "Photo by Natalya Zaritskaya on Unsplash (https://unsplash.com/photos/SIOdjcYotms)"
+        "caption": "Baby Shower \u00b7 Bengaluru \u2014 the quiet moments between the big ones",
+        "alt": "Baby Shower photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Bengaluru — Woman wearing gray zip-up jacket",
-        "alt": "Portrait photography in Bengaluru by Sahana Iyer — Woman wearing gray zip-up jacket (sample Unsplash photo)",
-        "credit": "Photo by Gift Habeshaw on Unsplash (https://unsplash.com/photos/SIDRBSeaX8s)"
+        "caption": "Portrait \u00b7 Bengaluru, shot on natural light",
+        "alt": "Portrait photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Bengaluru — Silhouette of man and woman about to kiss",
-        "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer — Silhouette of man and woman about to kiss (sample Unsplash photo)",
-        "credit": "Photo by frank mckenna on Unsplash (https://unsplash.com/photos/A9kYGeJkMZE)"
+        "caption": "Wedding / Marriage \u00b7 Bengaluru \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Bengaluru — Gold-colored clear gemstone encrusted ring on rock",
-        "alt": "Engagement photography in Bengaluru by Sahana Iyer — Gold-colored clear gemstone encrusted ring on rock (sample Unsplash photo)",
-        "credit": "Photo by zelle duda on Unsplash (https://unsplash.com/photos/lT2c4pxkP78)"
+        "caption": "Celebration \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Bengaluru (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Bengaluru — Girl holding candle lantern",
-        "alt": "Haldi/Mehendi/Sangeet photography in Bengaluru by Sahana Iyer — Girl holding candle lantern (sample Unsplash photo)",
-        "credit": "Photo by Daiga Ellaby on Unsplash (https://unsplash.com/photos/HwZQGB-ZjG4)"
+        "caption": "Celebration portrait \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Bengaluru (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "rohan-desai": [
@@ -270,65 +270,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Bengaluru — Man lifting woman near ocean",
-        "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai — Man lifting woman near ocean (sample Unsplash photo)",
-        "credit": "Photo by Fernanda Nuso on Unsplash (https://unsplash.com/photos/fhiP58dYuFU)"
+        "caption": "Wedding / Marriage \u00b7 Bengaluru \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Bengaluru — White and orange balloons on yellow surface",
-        "alt": "Birthday photography in Bengaluru by Rohan Desai — White and orange balloons on yellow surface (sample Unsplash photo)",
-        "credit": "Photo by Wengang Zhai on Unsplash (https://unsplash.com/photos/XbxoGzgeWWU)"
+        "caption": "Birthday \u00b7 Bengaluru \u00b7 golden-hour frames",
+        "alt": "Birthday photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Bengaluru — Rectangular brown wooden dining table inside building",
-        "alt": "Housewarming photography in Bengaluru by Rohan Desai — Rectangular brown wooden dining table inside building (sample Unsplash photo)",
-        "credit": "Photo by SarahCreates on Unsplash (https://unsplash.com/photos/4LS-5obpY4o)"
+        "caption": "Housewarming story \u00b7 Bengaluru",
+        "alt": "Housewarming photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "College Fest · Bengaluru — Concert stage with lights and a crowd",
-        "alt": "College Fest photography in Bengaluru by Rohan Desai — Concert stage with lights and a crowd (sample Unsplash photo)",
-        "credit": "Photo by kofa boyah on Unsplash (https://unsplash.com/photos/St-6SCwofGo)"
+        "caption": "College Fest \u00b7 Bengaluru \u2014 the quiet moments between the big ones",
+        "alt": "College Fest photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Bengaluru — Silver laptop computer and yellow-and-red petaled flowers",
-        "alt": "Corporate photography in Bengaluru by Rohan Desai — Silver laptop computer and yellow-and-red petaled flowers (sample Unsplash photo)",
-        "credit": "Photo by Alexander Filonchik on Unsplash (https://unsplash.com/photos/Q5Qe0WI66_4)"
+        "caption": "Corporate \u00b7 Bengaluru, shot on natural light",
+        "alt": "Corporate photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Bengaluru — Selective focus photo of woman holding pink-petaled flower bouquet",
-        "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai — Selective focus photo of woman holding pink-petaled flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Artsy Vibes on Unsplash (https://unsplash.com/photos/8w02wTykmnQ)"
+        "caption": "Wedding / Marriage \u00b7 Bengaluru \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Bengaluru — White and yellow balloons on blue sky",
-        "alt": "Birthday photography in Bengaluru by Rohan Desai — White and yellow balloons on blue sky (sample Unsplash photo)",
-        "credit": "Photo by Wengang Zhai on Unsplash (https://unsplash.com/photos/IVrZ4aBrYCo)"
+        "caption": "Recent birthday work \u00b7 Bengaluru",
+        "alt": "Birthday photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Bengaluru — Red rose flower on gray fabric sofa",
-        "alt": "Housewarming photography in Bengaluru by Rohan Desai — Red rose flower on gray fabric sofa (sample Unsplash photo)",
-        "credit": "Photo by Goran Ivos on Unsplash (https://unsplash.com/photos/jcsXq4614dA)"
+        "caption": "Housewarming \u00b7 Bengaluru \u2014 delivered with care",
+        "alt": "Housewarming photography in Bengaluru by Rohan Desai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "ishita-menon": [
@@ -336,65 +336,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Chennai — Woman carrying white and pink petaled flower bouquet",
-        "alt": "Wedding / Marriage photography in Chennai by Ishita Menon — Woman carrying white and pink petaled flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Artsy Vibes on Unsplash (https://unsplash.com/photos/FgT5qnrjFYI)"
+        "caption": "Wedding / Marriage \u00b7 Chennai \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Chennai by Ishita Menon (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Chennai — Woman wearing green gemstone silver-colored ring",
-        "alt": "Engagement photography in Chennai by Ishita Menon — Woman wearing green gemstone silver-colored ring (sample Unsplash photo)",
-        "credit": "Photo by Lucia Riopedre on Unsplash (https://unsplash.com/photos/AEt9D4Oteh0)"
+        "caption": "Celebration \u00b7 Chennai \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Chennai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Chennai — Person standing on shore holding brown paper lantern",
-        "alt": "Haldi/Mehendi/Sangeet photography in Chennai by Ishita Menon — Person standing on shore holding brown paper lantern (sample Unsplash photo)",
-        "credit": "Photo by RKTKN on Unsplash (https://unsplash.com/photos/2T7SbAVijvE)"
+        "caption": "Celebration portrait \u00b7 Chennai \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Chennai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Chennai — Yellow and red balloons during night time",
-        "alt": "Birthday photography in Chennai by Ishita Menon — Yellow and red balloons during night time (sample Unsplash photo)",
-        "credit": "Photo by Vino Li on Unsplash (https://unsplash.com/photos/VMR6OpmDTUk)"
+        "caption": "Birthday \u00b7 Chennai \u2014 the quiet moments between the big ones",
+        "alt": "Birthday photography in Chennai by Ishita Menon (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Chennai — Woman in white collared top",
-        "alt": "Portrait photography in Chennai by Ishita Menon — Woman in white collared top (sample Unsplash photo)",
-        "credit": "Photo by Jake Walker on Unsplash (https://unsplash.com/photos/0QZOCgk10w4)"
+        "caption": "Portrait \u00b7 Chennai, shot on natural light",
+        "alt": "Portrait photography in Chennai by Ishita Menon (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Chennai — Selective focus photography of sitting woman holding flower bouquet",
-        "alt": "Wedding / Marriage photography in Chennai by Ishita Menon — Selective focus photography of sitting woman holding flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Tiko Giorgadze on Unsplash (https://unsplash.com/photos/ADy0YqCHoS4)"
+        "caption": "Wedding / Marriage \u00b7 Chennai \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Chennai by Ishita Menon (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Chennai — Man and woman sitting near body of water during sunset",
-        "alt": "Engagement photography in Chennai by Ishita Menon — Man and woman sitting near body of water during sunset (sample Unsplash photo)",
-        "credit": "Photo by Ignat Kushnarev on Unsplash (https://unsplash.com/photos/1exzG3_f4XM)"
+        "caption": "Celebration \u00b7 Chennai \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Chennai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Chennai — Fireworks at the city during night",
-        "alt": "Haldi/Mehendi/Sangeet photography in Chennai by Ishita Menon — Fireworks at the city during night (sample Unsplash photo)",
-        "credit": "Photo by Aaron Burden on Unsplash (https://unsplash.com/photos/S8Fnjxj1JCY)"
+        "caption": "Celebration portrait \u00b7 Chennai \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Chennai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "arjun-nair": [
@@ -402,65 +402,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Kochi — A black and white photo of a woman holding a bouquet of flowers",
-        "alt": "Wedding / Marriage photography in Kochi by Arjun Nair — A black and white photo of a woman holding a bouquet of flowers (sample Unsplash photo)",
-        "credit": "Photo by Chris Yang on Unsplash (https://unsplash.com/photos/hJ_wuNzpIiI)"
+        "caption": "Wedding / Marriage \u00b7 Kochi \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Kochi — Man and woman standing at middle of grasses",
-        "alt": "Engagement photography in Kochi by Arjun Nair — Man and woman standing at middle of grasses (sample Unsplash photo)",
-        "credit": "Photo by Scott Broome on Unsplash (https://unsplash.com/photos/igNgbOHj-VE)"
+        "caption": "Celebration \u00b7 Kochi \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Kochi (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Kochi — Family of three playing during winter",
-        "alt": "Baby Shower photography in Kochi by Arjun Nair — Family of three playing during winter (sample Unsplash photo)",
-        "credit": "Photo by Aurelia Borzin on Unsplash (https://unsplash.com/photos/SU9ew9mJoSU)"
+        "caption": "Baby Shower story \u00b7 Kochi",
+        "alt": "Baby Shower photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Kochi — Table and bench near window",
-        "alt": "Housewarming photography in Kochi by Arjun Nair — Table and bench near window (sample Unsplash photo)",
-        "credit": "Photo by Harry Tang on Unsplash (https://unsplash.com/photos/G1ebTFoqLlM)"
+        "caption": "Housewarming \u00b7 Kochi \u2014 the quiet moments between the big ones",
+        "alt": "Housewarming photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Kochi — Woman wearing yellow top",
-        "alt": "Portrait photography in Kochi by Arjun Nair — Woman wearing yellow top (sample Unsplash photo)",
-        "credit": "Photo by Aditya Ali on Unsplash (https://unsplash.com/photos/rQaRcEdLc9c)"
+        "caption": "Portrait \u00b7 Kochi, shot on natural light",
+        "alt": "Portrait photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Kochi — Red and white rose bouquet",
-        "alt": "Wedding / Marriage photography in Kochi by Arjun Nair — Red and white rose bouquet (sample Unsplash photo)",
-        "credit": "Photo by Alison Cosker on Unsplash (https://unsplash.com/photos/EPAKMwbGXVo)"
+        "caption": "Wedding / Marriage \u00b7 Kochi \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Kochi — Smiling man and woman walking on brown field",
-        "alt": "Engagement photography in Kochi by Arjun Nair — Smiling man and woman walking on brown field (sample Unsplash photo)",
-        "credit": "Photo by Scott Broome on Unsplash (https://unsplash.com/photos/CmZY38GVNsQ)"
+        "caption": "Celebration \u00b7 Kochi \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Kochi (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Kochi — Toddler sitting on field",
-        "alt": "Baby Shower photography in Kochi by Arjun Nair — Toddler sitting on field (sample Unsplash photo)",
-        "credit": "Photo by Minnie Zhou on Unsplash (https://unsplash.com/photos/_3LvzSuueSM)"
+        "caption": "Baby Shower \u00b7 Kochi \u2014 delivered with care",
+        "alt": "Baby Shower photography in Kochi by Arjun Nair (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "diya-shah": [
@@ -468,65 +468,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Jaipur — Pink and white rose bouquet",
-        "alt": "Wedding / Marriage photography in Jaipur by Diya Shah — Pink and white rose bouquet (sample Unsplash photo)",
-        "credit": "Photo by Hailey wright on Unsplash (https://unsplash.com/photos/KN3pnz_Q-Yo)"
+        "caption": "Wedding / Marriage \u00b7 Jaipur \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Jaipur by Diya Shah (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Jaipur — Man and woman standing on shore",
-        "alt": "Engagement photography in Jaipur by Diya Shah — Man and woman standing on shore (sample Unsplash photo)",
-        "credit": "Photo by Daniel Herron on Unsplash (https://unsplash.com/photos/BQb-tjUUBVk)"
+        "caption": "Celebration \u00b7 Jaipur \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Jaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Jaipur — Closeup photo of red and yellow flowers",
-        "alt": "Haldi/Mehendi/Sangeet photography in Jaipur by Diya Shah — Closeup photo of red and yellow flowers (sample Unsplash photo)",
-        "credit": "Photo by Saketh on Unsplash (https://unsplash.com/photos/ngu4VY2hI48)"
+        "caption": "Celebration portrait \u00b7 Jaipur \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Jaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Jaipur — White and blue balloons on white sand",
-        "alt": "Birthday photography in Jaipur by Diya Shah — White and blue balloons on white sand (sample Unsplash photo)",
-        "credit": "Photo by Sergei Filippov on Unsplash (https://unsplash.com/photos/SyojDdefNsk)"
+        "caption": "Birthday detail \u00b7 Jaipur \u2014 sample portfolio frame",
+        "alt": "Birthday detail photography in Jaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Jaipur — Woman standing at bed of sunflowers",
-        "alt": "Portrait photography in Jaipur by Diya Shah — Woman standing at bed of sunflowers (sample Unsplash photo)",
-        "credit": "Photo by Diego Vedita on Unsplash (https://unsplash.com/photos/XtZ5emHC1xg)"
+        "caption": "Portrait \u00b7 Jaipur, shot on natural light",
+        "alt": "Portrait photography in Jaipur by Diya Shah (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Jaipur — Person holding white flower bouquet",
-        "alt": "Wedding / Marriage photography in Jaipur by Diya Shah — Person holding white flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Vino Li on Unsplash (https://unsplash.com/photos/cnO9IQzhUbI)"
+        "caption": "Wedding / Marriage \u00b7 Jaipur \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Jaipur by Diya Shah (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Jaipur — Man and woman standing near sunflower field during daytime",
-        "alt": "Engagement photography in Jaipur by Diya Shah — Man and woman standing near sunflower field during daytime (sample Unsplash photo)",
-        "credit": "Photo by Victor Huynh on Unsplash (https://unsplash.com/photos/IHHiw3VMZvc)"
+        "caption": "Celebration \u00b7 Jaipur \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Jaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet · Jaipur — Woman holding bouquet of white and yellow flowers",
-        "alt": "Haldi/Mehendi/Sangeet photography in Jaipur by Diya Shah — Woman holding bouquet of white and yellow flowers (sample Unsplash photo)",
-        "credit": "Photo by Artsy Vibes on Unsplash (https://unsplash.com/photos/7d1fFSlA7AA)"
+        "caption": "Celebration portrait \u00b7 Jaipur \u2014 sample portfolio frame",
+        "alt": "Celebration portrait photography in Jaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "vivaan-kapoor": [
@@ -534,65 +534,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Mumbai — Pink and purple petaled flowers bouquet",
-        "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor — Pink and purple petaled flowers bouquet (sample Unsplash photo)",
-        "credit": "Photo by Nils Stahl on Unsplash (https://unsplash.com/photos/5Lae80fJxf8)"
+        "caption": "Wedding / Marriage \u00b7 Mumbai \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Mumbai — Wireless headphones and Apple Magic mouse in front of iMac placed on desk",
-        "alt": "Corporate photography in Mumbai by Vivaan Kapoor — Wireless headphones and Apple Magic mouse in front of iMac placed on desk (sample Unsplash photo)",
-        "credit": "Photo by Nikolay on Unsplash (https://unsplash.com/photos/EIH4dHgb6Tg)"
+        "caption": "Corporate \u00b7 Mumbai \u00b7 golden-hour frames",
+        "alt": "Corporate photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot · Mumbai — Cameras and lenses are neatly arranged on wood",
-        "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor — Cameras and lenses are neatly arranged on wood (sample Unsplash photo)",
-        "credit": "Photo by Micah & Sammie Chaffin on Unsplash (https://unsplash.com/photos/2mZncc1MQX4)"
+        "caption": "Product Shoot story \u00b7 Mumbai",
+        "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Mumbai — Girl blowing green balloon",
-        "alt": "Birthday photography in Mumbai by Vivaan Kapoor — Girl blowing green balloon (sample Unsplash photo)",
-        "credit": "Photo by Patricia Prudente on Unsplash (https://unsplash.com/photos/wZybkWjETWo)"
+        "caption": "Birthday detail \u00b7 Mumbai \u2014 sample portfolio frame",
+        "alt": "Birthday detail photography in Mumbai (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Mumbai — Woman in black coat standing in front of trees during daytime",
-        "alt": "Portrait photography in Mumbai by Vivaan Kapoor — Woman in black coat standing in front of trees during daytime (sample Unsplash photo)",
-        "credit": "Photo by Riccardo Mion on Unsplash (https://unsplash.com/photos/FVPrdofmlhA)"
+        "caption": "Portrait \u00b7 Mumbai, shot on natural light",
+        "alt": "Portrait photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Mumbai — Pink-petaled flower bouquet",
-        "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor — Pink-petaled flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Ellie Ellien on Unsplash (https://unsplash.com/photos/U553jpgOdjE)"
+        "caption": "Wedding / Marriage \u00b7 Mumbai \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Mumbai — Silver MacBook",
-        "alt": "Corporate photography in Mumbai by Vivaan Kapoor — Silver MacBook (sample Unsplash photo)",
-        "credit": "Photo by Nikolay on Unsplash (https://unsplash.com/photos/6i1nP6VR-rU)"
+        "caption": "Recent corporate work \u00b7 Mumbai",
+        "alt": "Corporate photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot · Mumbai — Person's hand holding round silver analog watch with black leather strap",
-        "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor — Person's hand holding round silver analog watch with black leather strap (sample Unsplash photo)",
-        "credit": "Photo by Wil Stewart on Unsplash (https://unsplash.com/photos/tB4-ftQ4zyI)"
+        "caption": "Product Shoot \u00b7 Mumbai \u2014 delivered with care",
+        "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "tara-fernandes": [
@@ -600,65 +600,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Goa — Beige-petaled flower bouquet",
-        "alt": "Wedding / Marriage photography in Goa by Tara Fernandes — Beige-petaled flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Felipe Bustillo on Unsplash (https://unsplash.com/photos/brzlKDaThy4)"
+        "caption": "Wedding / Marriage \u00b7 Goa \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Goa by Tara Fernandes (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Goa — Silhouette of man and woman standing on grass field near body of water during daytime",
-        "alt": "Engagement photography in Goa by Tara Fernandes — Silhouette of man and woman standing on grass field near body of water during daytime (sample Unsplash photo)",
-        "credit": "Photo by George Kedenburg III on Unsplash (https://unsplash.com/photos/NIz7SKse_wQ)"
+        "caption": "Celebration \u00b7 Goa \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Goa (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Goa — Baby sittin on sand",
-        "alt": "Baby Shower photography in Goa by Tara Fernandes — Baby sittin on sand (sample Unsplash photo)",
-        "credit": "Photo by Jessica V on Unsplash (https://unsplash.com/photos/B_--AVxEUQA)"
+        "caption": "Baby Shower story \u00b7 Goa",
+        "alt": "Baby Shower photography in Goa by Tara Fernandes (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday · Goa — People are toasting with colorful glasses of beer",
-        "alt": "Birthday photography in Goa by Tara Fernandes — People are toasting with colorful glasses of beer (sample Unsplash photo)",
-        "credit": "Photo by Look Again Digital on Unsplash (https://unsplash.com/photos/4OjRYBjMUsA)"
+        "caption": "Birthday detail \u00b7 Goa \u2014 sample portfolio frame",
+        "alt": "Birthday detail photography in Goa (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Goa — Woman standing beside concrete and wooden wall",
-        "alt": "Portrait photography in Goa by Tara Fernandes — Woman standing beside concrete and wooden wall (sample Unsplash photo)",
-        "credit": "Photo by Soroush golpoor on Unsplash (https://unsplash.com/photos/qk6CnpKNmVw)"
+        "caption": "Portrait \u00b7 Goa, shot on natural light",
+        "alt": "Portrait photography in Goa by Tara Fernandes (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Goa — Flower bouquet lot",
-        "alt": "Wedding / Marriage photography in Goa by Tara Fernandes — Flower bouquet lot (sample Unsplash photo)",
-        "credit": "Photo by Alisa Anton on Unsplash (https://unsplash.com/photos/l5Tv4eB5P4s)"
+        "caption": "Wedding / Marriage \u00b7 Goa \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Goa by Tara Fernandes (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Goa — Man and woman sitting on brown wooden fence during daytime",
-        "alt": "Engagement photography in Goa by Tara Fernandes — Man and woman sitting on brown wooden fence during daytime (sample Unsplash photo)",
-        "credit": "Photo by Toa Heftiba on Unsplash (https://unsplash.com/photos/-LNEElbY0iA)"
+        "caption": "Celebration \u00b7 Goa \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Goa (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Goa — Child standing on seashore during golden hour",
-        "alt": "Baby Shower photography in Goa by Tara Fernandes — Child standing on seashore during golden hour (sample Unsplash photo)",
-        "credit": "Photo by Micah Boswell on Unsplash (https://unsplash.com/photos/4Y_wBtaxlbU)"
+        "caption": "Family moment \u00b7 Goa \u2014 sample portfolio frame",
+        "alt": "Family moment photography in Goa (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "nikhil-bhat": [
@@ -666,65 +666,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Mumbai — Pen beside ruled paper",
-        "alt": "Corporate photography in Mumbai by Nikhil Bhat — Pen beside ruled paper (sample Unsplash photo)",
-        "credit": "Photo by Jess Bailey on Unsplash (https://unsplash.com/photos/H7LEJZnrhSU)"
+        "caption": "Corporate \u00b7 Mumbai \u2014 candid, unposed, exactly as it felt",
+        "alt": "Corporate photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "College Fest · Mumbai — Man holding black microphone performing on stage",
-        "alt": "College Fest photography in Mumbai by Nikhil Bhat — Man holding black microphone performing on stage (sample Unsplash photo)",
-        "credit": "Photo by Alexandre Debiève on Unsplash (https://unsplash.com/photos/2EmLMaTshko)"
+        "caption": "College Fest \u00b7 Mumbai \u00b7 golden-hour frames",
+        "alt": "College Fest photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot · Mumbai — Green and white ceramic vase on brown wooden table",
-        "alt": "Product Shoot photography in Mumbai by Nikhil Bhat — Green and white ceramic vase on brown wooden table (sample Unsplash photo)",
-        "credit": "Photo by Linh Le on Unsplash (https://unsplash.com/photos/4ADrWAWYnT4)"
+        "caption": "Product Shoot story \u00b7 Mumbai",
+        "alt": "Product Shoot photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Mumbai — Pink tulips on white vase",
-        "alt": "Housewarming photography in Mumbai by Nikhil Bhat — Pink tulips on white vase (sample Unsplash photo)",
-        "credit": "Photo by Brooke Lark on Unsplash (https://unsplash.com/photos/u1XO8rGzMTQ)"
+        "caption": "Housewarming \u00b7 Mumbai \u2014 the quiet moments between the big ones",
+        "alt": "Housewarming photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Mumbai — Woman wearing gray sleeveless top during daytime",
-        "alt": "Portrait photography in Mumbai by Nikhil Bhat — Woman wearing gray sleeveless top during daytime (sample Unsplash photo)",
-        "credit": "Photo by Daria Kraplak on Unsplash (https://unsplash.com/photos/fQ_PZvkJnhU)"
+        "caption": "Portrait \u00b7 Mumbai, shot on natural light",
+        "alt": "Portrait photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate · Mumbai — Man in black shirt holding a microphone",
-        "alt": "Corporate photography in Mumbai by Nikhil Bhat — Man in black shirt holding a microphone (sample Unsplash photo)",
-        "credit": "Photo by Becca Tapert on Unsplash (https://unsplash.com/photos/q9rPuD51r5w)"
+        "caption": "Corporate \u00b7 Mumbai \u00b7 family, laughter, real light",
+        "alt": "Corporate photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "College Fest · Mumbai — Man playing guitar in front of crowd",
-        "alt": "College Fest photography in Mumbai by Nikhil Bhat — Man playing guitar in front of crowd (sample Unsplash photo)",
-        "credit": "Photo by Blake Carpenter on Unsplash (https://unsplash.com/photos/3F6Jo667E4w)"
+        "caption": "Recent college fest work \u00b7 Mumbai",
+        "alt": "College Fest photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot · Mumbai — White ceramic mug on brown wooden surface",
-        "alt": "Product Shoot photography in Mumbai by Nikhil Bhat — White ceramic mug on brown wooden surface (sample Unsplash photo)",
-        "credit": "Photo by Jessica Lewis 🦋 thepaintedsquare on Unsplash (https://unsplash.com/photos/C87vfR6C_aE)"
+        "caption": "Product Shoot \u00b7 Mumbai \u2014 delivered with care",
+        "alt": "Product Shoot photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ],
     "kavya-srinivasan": [
@@ -732,65 +732,65 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Udaipur — Red and white tulip bouquet",
-        "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan — Red and white tulip bouquet (sample Unsplash photo)",
-        "credit": "Photo by Daria Sukhorukova on Unsplash (https://unsplash.com/photos/Ow4X45p6mIw)"
+        "caption": "Wedding / Marriage \u00b7 Udaipur \u2014 candid, unposed, exactly as it felt",
+        "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Udaipur — Man and woman sitting on concrete road near white-leaf trees during daytime",
-        "alt": "Engagement photography in Udaipur by Kavya Srinivasan — Man and woman sitting on concrete road near white-leaf trees during daytime (sample Unsplash photo)",
-        "credit": "Photo by Ori Song on Unsplash (https://unsplash.com/photos/BOwybt_4EbM)"
+        "caption": "Celebration \u00b7 Udaipur \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Udaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Udaipur — White baby's-breath flowers blooming at daytime",
-        "alt": "Baby Shower photography in Udaipur by Kavya Srinivasan — White baby's-breath flowers blooming at daytime (sample Unsplash photo)",
-        "credit": "Photo by Alex Grodkiewicz on Unsplash (https://unsplash.com/photos/cSwO_dTgzq4)"
+        "caption": "Family moment \u00b7 Udaipur \u2014 sample portfolio frame",
+        "alt": "Family moment photography in Udaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming · Udaipur — Pink roses in clear glass vase on table",
-        "alt": "Housewarming photography in Udaipur by Kavya Srinivasan — Pink roses in clear glass vase on table (sample Unsplash photo)",
-        "credit": "Photo by Eugenia Pan'kiv on Unsplash (https://unsplash.com/photos/xPTSJpn7Hkk)"
+        "caption": "Housewarming \u00b7 Udaipur \u2014 the quiet moments between the big ones",
+        "alt": "Housewarming photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait · Udaipur — Woman wearing fedora hat facing the forest",
-        "alt": "Portrait photography in Udaipur by Kavya Srinivasan — Woman wearing fedora hat facing the forest (sample Unsplash photo)",
-        "credit": "Photo by Allef Vinicius on Unsplash (https://unsplash.com/photos/0eE9GfBaxDg)"
+        "caption": "Portrait \u00b7 Udaipur, shot on natural light",
+        "alt": "Portrait photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage · Udaipur — Purple and white flower bouquet",
-        "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan — Purple and white flower bouquet (sample Unsplash photo)",
-        "credit": "Photo by Annie Spratt on Unsplash (https://unsplash.com/photos/0ASyt0Opn1k)"
+        "caption": "Wedding / Marriage \u00b7 Udaipur \u00b7 family, laughter, real light",
+        "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement · Udaipur — Man and woman walking beside body of water",
-        "alt": "Engagement photography in Udaipur by Kavya Srinivasan — Man and woman walking beside body of water (sample Unsplash photo)",
-        "credit": "Photo by Christopher Campbell on Unsplash (https://unsplash.com/photos/kVg0VxL1DtU)"
+        "caption": "Celebration \u00b7 Udaipur \u2014 sample portfolio frame",
+        "alt": "Celebration photography in Udaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       },
       {
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower · Udaipur — Blooming white Baby's Breath flowers",
-        "alt": "Baby Shower photography in Udaipur by Kavya Srinivasan — Blooming white Baby's Breath flowers (sample Unsplash photo)",
-        "credit": "Photo by Annie Spratt on Unsplash (https://unsplash.com/photos/tPdCEy9KpZk)"
+        "caption": "Family moment \u00b7 Udaipur \u2014 sample portfolio frame",
+        "alt": "Family moment photography in Udaipur (sample portfolio photo)",
+        "credit": "Photo via Unsplash (sample portfolio image)"
       }
     ]
   }

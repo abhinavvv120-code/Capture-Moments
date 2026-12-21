@@ -65,6 +65,16 @@ async function initialize(seedFactory) {
       const seed = typeof seedFactory === 'function' ? await seedFactory() : emptyDatabase();
       database = { ...emptyDatabase(), ...seed, schemaVersion: SCHEMA_VERSION };
       await atomicWrite(database);
+    } else if (typeof seedFactory === 'function') {
+      // V7 migration: refresh seed-managed photographer data (service cities,
+      // portfolio) in an existing database without touching users, bookings,
+      // reviews or notifications, so copying an old database.json keeps logins.
+      const seed = await seedFactory();
+      const byId = new Map(database.photographers.map((item) => [item.id, item]));
+      database.photographers = seed.photographers.map((item) => ({ ...(byId.get(item.id) || {}), ...item }));
+      for (const item of byId.values()) if (!database.photographers.some((entry) => entry.id === item.id)) database.photographers.push(item);
+      if (!database.reviews.length && seed.reviews?.length) database.reviews = seed.reviews;
+      await atomicWrite(database);
     } else if (!await fileExists(config.dbFile)) {
       await atomicWrite(database);
     }

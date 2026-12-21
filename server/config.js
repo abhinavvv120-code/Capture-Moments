@@ -7,7 +7,6 @@ const crypto = require('node:crypto');
 const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DB_FILE = process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(DATA_DIR, 'database.json');
 const SECRET_FILE = path.join(DATA_DIR, '.runtime-secret');
 
 function readEnvFile(file = path.join(ROOT, '.env')) {
@@ -41,22 +40,19 @@ function loadJwtSecret() {
 }
 
 readEnvFile();
+const DB_FILE = process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(DATA_DIR, 'database.json');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_EXTRA_ADMINS = 8;
-
-function parseAdminEmails(single = process.env.ADMIN_EMAIL, list = process.env.ADMIN_EMAILS) {
-  const result = new Set();
-  const primary = String(single || '').trim().toLowerCase();
-  if (primary && EMAIL_PATTERN.test(primary)) result.add(primary);
-  const extras = String(list || '')
-    .split(',')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter((entry) => entry && EMAIL_PATTERN.test(entry));
-  const uniqueExtras = [...new Set(extras)].slice(0, MAX_EXTRA_ADMINS);
-  for (const email of uniqueExtras) result.add(email);
-  return [...result];
+function parseAdminEmails() {
+  const emails = new Set();
+  for (const value of [process.env.ADMIN_EMAIL || '', process.env.ADMIN_EMAILS || '']) {
+    for (const part of value.split(',')) {
+      const email = part.trim().toLowerCase();
+      if (email) emails.add(email);
+    }
+  }
+  return Object.freeze([...emails]);
 }
+const adminEmails = parseAdminEmails();
 
 const config = Object.freeze({
   root: ROOT,
@@ -66,10 +62,9 @@ const config = Object.freeze({
   host: process.env.HOST || '0.0.0.0',
   port: Number(process.env.PORT || 3000),
   jwtSecret: loadJwtSecret(),
-  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
-  adminEmails: parseAdminEmails(process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS),
-  getAdminEmails: () => parseAdminEmails(process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS),
-  parseAdminEmails,
+  adminEmail: adminEmails[0] || '',
+  adminEmails,
+  isAdminEmail: (email) => adminEmails.includes(String(email || '').trim().toLowerCase()),
   secureCookies: process.env.COOKIE_SECURE === 'true',
   version: require(path.join(ROOT, 'package.json')).version
 });

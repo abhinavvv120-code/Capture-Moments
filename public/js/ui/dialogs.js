@@ -14,9 +14,6 @@ export function showModal(markup, title = 'CaptureMoments') {
   ist.setUTCDate(ist.getUTCDate() + 1);
   const minimumDate = ist.toISOString().slice(0, 10);
   content.querySelectorAll('input[type="date"]').forEach((input) => input.setAttribute('min', minimumDate));
-  content.querySelectorAll('img[data-fallback]').forEach((img) => {
-    if (img.complete) img.classList.add(img.naturalWidth > 0 ? 'is-loaded' : 'is-missing');
-  });
   modal.setAttribute('aria-label', title);
   if (!modal.open) modal.showModal();
   heading?.focus({ preventScroll: true });
@@ -34,7 +31,7 @@ export function profileMarkup(photographer) {
     <button class="outline-button" type="button" data-action="choose-package" data-package="${item.id}">Choose ${item.name}</button>
   </article>`).join('');
   const portfolio = photographer.portfolio.map((photo, index) => html`<button class="portfolio-item" type="button" data-action="lightbox" data-index="${index}" aria-label="Open image ${index + 1}: ${photo.caption}">
-    <span class="portfolio-art portfolio-art-${index + 1}" aria-hidden="true"></span><img src="${photo.src}" width="${photo.width}" height="${photo.height}" alt="${photo.alt}" decoding="async" data-fallback><span>${photo.caption}</span></button>`).join('');
+    <span class="portfolio-art portfolio-art-${index + 1}" aria-hidden="true"></span><img src="${photo.src}" width="${photo.width}" height="${photo.height}" alt="${photo.alt}" loading="lazy" decoding="async" data-fallback><span>${photo.caption}</span></button>`).join('');
   const reviews = photographer.reviews.map((review) => html`<article class="review-card"><p>${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)} · ${review.author || 'Sample customer'}</p><p>${review.text}</p><small>${review.sample ? 'Sample review' : 'Customer review'}</small></article>`).join('');
   const rating = photographer.rating ? `${photographer.rating} / 5 from ${photographer.reviewCount} reviews` : 'No reviews yet';
   const verified = photographer.verified ? '<p class="eyebrow">Identity and portfolio reviewed by an admin</p>' : '';
@@ -42,10 +39,10 @@ export function profileMarkup(photographer) {
   const reviewOptions = (state.bookings || []).filter((booking) => booking.assignedPhotographerId === photographer.id && ['CONFIRMED', 'COMPLETED'].includes(booking.status)).map((booking) => html`<option value="${booking.id}">${booking.id}</option>`).join('');
   const reviewForm = canReview ? trusted(`<form id="review-form" class="review-form"><input type="hidden" name="photographerId" value="${escapeValue(photographer.id)}"><label class="form-field">Your booking<select name="bookingId" required>${reviewOptions}</select></label><div class="form-field"><span>Rating</span><div class="star-input" role="group" aria-label="Choose a rating">${[1,2,3,4,5].map((value) => `<button type="button" data-action="rate" data-rating="${value}" aria-pressed="false" aria-label="${value} stars">☆</button>`).join('')}</div></div><label class="form-field">Review<textarea name="text" minlength="5" maxlength="1200" required></textarea></label><button class="pill-button" type="submit">Submit review</button></form>`) : trusted('');
   const cover = photographer.portfolio[0];
-  return html`<div class="modal-hero"><span class="modal-hero-art" aria-hidden="true"></span>${cover ? html`<img class="lightbox-image" src="${cover.src}" width="${cover.width}" height="${cover.height}" alt="${cover.alt}" decoding="async" data-fallback>` : trusted('')}</div>
-    <p class="eyebrow">${photographer.city} · ${photographer.specialties.join(' · ')}</p><h2>${photographer.name}</h2>${trusted(verified)}
+  return html`<div class="modal-hero"><span class="modal-hero-art" aria-hidden="true"></span><img class="profile-cover" src="${cover.src}" width="${cover.width}" height="${cover.height}" alt="${cover.alt}" decoding="async" data-fallback><span class="profile-cover-caption">${cover.caption}</span></div>
+    <p class="eyebrow">${photographer.city}${photographer.serviceCities?.length ? ` · also serves ${photographer.serviceCities.join(', ')}` : ''} · ${photographer.specialties.join(' · ')}</p><h2>${photographer.name}</h2>${trusted(verified)}
     <p>${photographer.bio}</p><p class="card-meta">${photographer.languages.join(' · ')} · ${photographer.responseTime}</p><p>${photographer.equipment}</p><p>${rating}</p>
-    <section class="modal-section"><p class="eyebrow">Portfolio</p><div class="portfolio-grid">${trusted(portfolio)}</div></section>
+    <section class="modal-section"><p class="eyebrow">Portfolio · ${photographer.portfolio.length} photos</p><div class="portfolio-grid">${trusted(portfolio)}</div></section>
     <section class="modal-section"><p class="eyebrow">Packages</p><div class="package-grid">${trusted(packageCards)}</div></section>
     <section class="modal-section"><p class="eyebrow">Availability</p><label class="form-field">Check a date<input id="availability-date" type="date"></label><p id="availability-result" aria-live="polite">Choose a date to check this photographer's calendar.</p></section>
     <section class="modal-section"><p class="eyebrow">Reviews · sample data</p>${trusted(reviews)}

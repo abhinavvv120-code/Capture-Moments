@@ -50,9 +50,14 @@ function parseCookies(header = '') {
 }
 
 function sessionCookie(token, maxAge = 7200, request = null) {
-  const isHttps = config.secureCookies || request?.headers?.['x-forwarded-proto'] === 'https';
-  const sameSite = isHttps ? 'SameSite=None; Secure' : 'SameSite=Strict';
-  return `cm_session=${encodeURIComponent(token)}; HttpOnly; ${sameSite}; Path=/; Max-Age=${maxAge}`;
+  // Secure only when this request actually arrived over HTTPS (directly or via
+  // the Cloudflare tunnel). Forcing Secure on http://localhost made browsers
+  // silently drop the cookie, so login looked broken. SameSite=Lax keeps POST
+  // CSRF protection while surviving navigation from a shared tunnel link.
+  const proto = request?.headers?.['x-forwarded-proto'];
+  const viaHttps = (typeof proto === 'string' && proto.split(',')[0].trim() === 'https') || request?.socket?.encrypted === true;
+  const secure = viaHttps || (config.secureCookies && viaHttps);
+  return `cm_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
 async function authenticate(request) {
@@ -61,7 +66,7 @@ async function authenticate(request) {
 }
 
 function rateLimit(request, strict = false) {
-  const forwarded = request.headers['x-forwarded-for'];
+  const forwarded = request.headers['cf-connecting-ip'] || request.headers['x-forwarded-for'];
   const address = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : request.socket.remoteAddress) || 'unknown';
   const key = `${strict ? 'auth' : 'api'}:${address}`;
   const limit = strict ? 10 : 120;
@@ -94,10 +99,11 @@ async function checkPassword(password, salt, expectedHash) {
 }
 
 function securityHeaders(response) {
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://aistudio.google.com https://*.aistudio.google.com https://*.google.com https://*.run.app; form-action 'self'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.setHeader('X-Frame-Options', 'DENY');
 }
 
 function safeObject(value, depth = 0) {

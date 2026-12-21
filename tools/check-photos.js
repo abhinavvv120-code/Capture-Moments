@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const metadataFile = path.resolve(__dirname, '..', 'data', 'photos.json');
 const publicRoot = path.resolve(__dirname, '..', 'public');
@@ -29,4 +30,17 @@ for (const [photographerId, photos] of Object.entries(metadata.photographers)) {
     }
   }
 }
-process.stdout.write(`Checked ${total} photo records: ${missing} missing, ${oversized} over 400 KB.\n`);
+const seen = new Map();
+let duplicates = 0;
+for (const folder of ['photos', 'occasions', 'hero']) {
+  const root = path.join(publicRoot, folder);
+  if (!fs.existsSync(root)) continue;
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
+  for (const filename of walk(root).filter((name) => /\.jpe?g$/i.test(name))) {
+    const hash = crypto.createHash('md5').update(fs.readFileSync(filename)).digest('hex');
+    if (seen.has(hash)) { duplicates += 1; process.stdout.write(`DUPLICATE ${path.relative(publicRoot, filename)} = ${seen.get(hash)}\n`); }
+    else seen.set(hash, path.relative(publicRoot, filename));
+  }
+}
+process.stdout.write(`Checked ${total} photo records: ${missing} missing, ${oversized} over 400 KB, ${duplicates} duplicate images (${seen.size} unique).\n`);
+if (missing || oversized || duplicates) process.exitCode = 1;

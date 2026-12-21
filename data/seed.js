@@ -8,7 +8,7 @@ const photos = JSON.parse(fs.readFileSync(path.join(__dirname, 'photos.json'), '
 
 const profiles = [
   {
-    id: 'ananya-rao', name: 'Ananya Rao', city: 'Tirupati', base: 7000,
+    id: 'ananya-rao', name: 'Ananya Rao', city: 'Tirupati', serviceCities: ['Visakhapatnam', 'Vijayawada'], base: 7000,
     specialties: ['Wedding', 'Engagement', 'Haldi/Mehendi/Sangeet', 'Birthday', 'Portrait'],
     bio: 'I look for the small gestures that make a family gathering feel like itself. My work is shaped by the early light and generous rituals of temple towns.',
     languages: ['Telugu', 'Tamil', 'English'], response: 'Usually within 4 hours', equipment: 'Sony A7 IV · 35mm and 85mm primes · Godox flash', verified: true,
@@ -19,7 +19,7 @@ const profiles = [
     ]
   },
   {
-    id: 'meera-nair', name: 'Meera Nair', city: 'Hyderabad', base: 11000,
+    id: 'meera-nair', name: 'Meera Nair', city: 'Hyderabad', serviceCities: ['Vijayawada', 'Visakhapatnam'], base: 11000,
     specialties: ['Wedding', 'Baby Shower', 'Housewarming', 'Birthday', 'Portrait'],
     bio: 'I photograph people in the places where they feel most at ease, often at home and close to family. My frames are quiet, warm and built around the way a day actually unfolds.',
     languages: ['Malayalam', 'Telugu', 'English'], response: 'Usually within 6 hours', equipment: 'Canon R6 Mark II · RF 24-70mm · 50mm prime', verified: true,
@@ -30,7 +30,7 @@ const profiles = [
     ]
   },
   {
-    id: 'kabir-khan', name: 'Kabir Khan', city: 'Hyderabad', base: 13000,
+    id: 'kabir-khan', name: 'Kabir Khan', city: 'Hyderabad', serviceCities: ['Pune', 'Delhi', 'Kolkata'], base: 13000,
     specialties: ['Wedding', 'Engagement', 'Corporate', 'Product Shoot', 'Portrait'],
     bio: 'I combine a documentary eye with a clean sense of composition, whether I am on a crowded set or with two people on a quiet terrace. I grew up between old Hyderabad lanes and new studios, and both still shape my work.',
     languages: ['Urdu', 'Hindi', 'English', 'Telugu'], response: 'Usually within 3 hours', equipment: 'Nikon Z8 · 24-70mm f/2.8 · Profoto B10', verified: true,
@@ -41,7 +41,7 @@ const profiles = [
     ]
   },
   {
-    id: 'sahana-iyer', name: 'Sahana Iyer', city: 'Bengaluru', base: 16000,
+    id: 'sahana-iyer', name: 'Sahana Iyer', city: 'Bengaluru', serviceCities: ['Mysuru', 'Coimbatore'], base: 16000,
     specialties: ['Wedding', 'Engagement', 'Haldi/Mehendi/Sangeet', 'Baby Shower', 'Portrait'],
     bio: 'I work with available light whenever it lets a moment stay unforced. Bengaluru rain, busy homes and lively dance floors have taught me to keep my camera ready and my direction simple.',
     languages: ['Kannada', 'Tamil', 'English'], response: 'Usually within 5 hours', equipment: 'Sony A7R V · 24mm and 50mm primes · Aputure light', verified: true,
@@ -52,7 +52,7 @@ const profiles = [
     ]
   },
   {
-    id: 'rohan-desai', name: 'Rohan Desai', city: 'Bengaluru', base: 14000,
+    id: 'rohan-desai', name: 'Rohan Desai', city: 'Bengaluru', serviceCities: ['Mysuru', 'Pune'], base: 14000,
     specialties: ['Wedding', 'Birthday', 'Housewarming', 'College Fest', 'Corporate'],
     bio: 'I enjoy the energy of a full room and the quieter pause just outside it. My background in live music photography helps me anticipate the next moment without taking over the scene.',
     languages: ['Kannada', 'Gujarati', 'Hindi', 'English'], response: 'Usually within 8 hours', equipment: 'Fujifilm X-H2 · 16-55mm · 56mm f/1.2', verified: false,
@@ -63,7 +63,7 @@ const profiles = [
     ]
   },
   {
-    id: 'ishita-menon', name: 'Ishita Menon', city: 'Chennai', base: 12000,
+    id: 'ishita-menon', name: 'Ishita Menon', city: 'Chennai', serviceCities: ['Coimbatore', 'Visakhapatnam'], base: 12000,
     specialties: ['Wedding', 'Engagement', 'Haldi/Mehendi/Sangeet', 'Birthday', 'Portrait'],
     bio: 'I am drawn to honest expressions, the in-between frames and colour that feels true to the room. Chennai has given me a deep affection for ceremonies where many generations meet.',
     languages: ['Tamil', 'Malayalam', 'English'], response: 'Usually within 5 hours', equipment: 'Canon R5 · RF 35mm · RF 70-200mm', verified: true,
@@ -74,7 +74,7 @@ const profiles = [
     ]
   },
   {
-    id: 'arjun-nair', name: 'Arjun Nair', city: 'Kochi', base: 10000,
+    id: 'arjun-nair', name: 'Arjun Nair', city: 'Kochi', serviceCities: ['Coimbatore', 'Mysuru'], base: 10000,
     specialties: ['Wedding', 'Engagement', 'Baby Shower', 'Housewarming', 'Portrait'],
     bio: 'I tell wedding stories with a fondness for place, weather and the people who make a gathering feel generous. My photographs are calm even when the day is moving quickly.',
     languages: ['Malayalam', 'English', 'Tamil'], response: 'Usually within 6 hours', equipment: 'Nikon Z6 III · 24-120mm · 85mm f/1.8', verified: true,
@@ -85,7 +85,7 @@ const profiles = [
     ]
   },
   {
-    id: 'diya-shah', name: 'Diya Shah', city: 'Jaipur', base: 9000,
+    id: 'diya-shah', name: 'Diya Shah', city: 'Jaipur', serviceCities: ['Delhi', 'Lucknow', 'Indore'], base: 9000,
     specialties: ['Wedding', 'Engagement', 'Haldi/Mehendi/Sangeet', 'Birthday', 'Portrait'],
     bio: 'I look for the colour and movement already present in a celebration rather than adding a theme of my own. Growing up in Jaipur taught me to notice the beauty of a familiar courtyard at different hours.',
     languages: ['Hindi', 'Marwari', 'English'], response: 'Usually within 4 hours', equipment: 'Sony A7 IV · 24-70mm · 85mm portrait lens', verified: true,
@@ -96,7 +96,7 @@ const profiles = [
     ]
   },
   {
-    id: 'vivaan-kapoor', name: 'Vivaan Kapoor', city: 'Mumbai', base: 22000,
+    id: 'vivaan-kapoor', name: 'Vivaan Kapoor', city: 'Mumbai', serviceCities: ['Pune', 'Ahmedabad'], base: 22000,
     specialties: ['Wedding', 'Corporate', 'Product Shoot', 'Birthday', 'Portrait'],
     bio: 'I make clean, expressive images for people and products, with a documentary approach when the room is full. Years on Mumbai sets taught me to stay prepared and work well with tight schedules.',
     languages: ['Hindi', 'English', 'Marathi'], response: 'Usually within 2 hours', equipment: 'Canon R5 Mark II · 24-70mm · Profoto B10X', verified: true,
@@ -107,7 +107,7 @@ const profiles = [
     ]
   },
   {
-    id: 'tara-fernandes', name: 'Tara Fernandes', city: 'Goa', base: 15000,
+    id: 'tara-fernandes', name: 'Tara Fernandes', city: 'Goa', serviceCities: ['Pune', 'Mysuru'], base: 15000,
     specialties: ['Wedding', 'Engagement', 'Baby Shower', 'Birthday', 'Portrait'],
     bio: 'I love celebrations that unfold outdoors and portraits that leave room for the breeze and the landscape. My approach is easygoing, with a careful eye on the moments people might otherwise miss.',
     languages: ['Konkani', 'English', 'Hindi'], response: 'Usually within 7 hours', equipment: 'Sony A7C II · 20-70mm · 35mm prime', verified: false,
@@ -118,7 +118,7 @@ const profiles = [
     ]
   },
   {
-    id: 'nikhil-bhat', name: 'Nikhil Bhat', city: 'Mumbai', base: 20000,
+    id: 'nikhil-bhat', name: 'Nikhil Bhat', city: 'Mumbai', serviceCities: ['Pune', 'Delhi', 'Ahmedabad', 'Kolkata'], base: 20000,
     specialties: ['Corporate', 'College Fest', 'Product Shoot', 'Housewarming', 'Portrait'],
     bio: 'I photograph live events with an eye for structure, energy and the people behind the production. For product work I slow down, build a simple lighting plan and make every frame earn its place.',
     languages: ['Marathi', 'Hindi', 'Kannada', 'English'], response: 'Usually within 3 hours', equipment: 'Nikon Z8 · 14-30mm · 50mm · LED panels', verified: true,
@@ -129,7 +129,7 @@ const profiles = [
     ]
   },
   {
-    id: 'kavya-srinivasan', name: 'Kavya Srinivasan', city: 'Udaipur', base: 14000,
+    id: 'kavya-srinivasan', name: 'Kavya Srinivasan', city: 'Udaipur', serviceCities: ['Ahmedabad', 'Indore', 'Lucknow'], base: 14000,
     specialties: ['Wedding', 'Engagement', 'Baby Shower', 'Housewarming', 'Portrait'],
     bio: 'I build photographs around connection, gentle direction and the colours that belong to a place. Working across Udaipur has taught me to leave a little space for the landscape to join the story.',
     languages: ['Tamil', 'Hindi', 'English'], response: 'Usually within 6 hours', equipment: 'Fujifilm GFX 50S II · 32-64mm · 110mm', verified: true,
@@ -174,6 +174,7 @@ function createSeed() {
       id: profile.id,
       name: profile.name,
       city: profile.city,
+      serviceCities: profile.serviceCities || [],
       specialties: profile.specialties,
       bio: profile.bio,
       languages: profile.languages,

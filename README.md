@@ -1,6 +1,14 @@
-# CaptureMoments
+# CAPTUREMOMENTS V7
 
-**Version: 1.0.0** — a local-first photographer booking capstone for India, built with Node.js and browser-native HTML, CSS and JavaScript. It runs without npm packages or an AWS account.
+> **Deploy-ready package:** run with `start.bat` / `./start.sh` / `npm start`.
+> - **8-member admin access:** [ADMIN-ACCESS.md](ADMIN-ACCESS.md)
+> - **Purchase / money flow (simulated):** [PAYMENTS.md](PAYMENTS.md)
+> - **Today laptop server, tomorrow AWS:** [LAN-AND-AWS.md](LAN-AND-AWS.md)
+> - **Full AWS deployment steps** (billing alarm, IAM, S3 + CloudFront, EC2, RDS, SNS + Lambda, CloudWatch): [DEPLOY.md](DEPLOY.md)
+
+**Version: 7.0.0** — CAPTUREMOMENTS V7: duplicate images removed (114 unique images across portfolio, occasions, hero and ribbon), login fixes (identity checks no longer consume the strict login rate limit; session cookie Secure only on HTTPS so localhost and tunnel both persist; login errors shown inside the dialog), 19 cities (9 home cities + Visakhapatnam, Vijayawada, Mysuru, Coimbatore, Indore, Lucknow, Kolkata, Ahmedabad, Pune, Delhi as service cities), sort menu is Rating / Price low-to-high / Price high-to-low (name and language remain in search), and profile pages open with a cover photo plus the full 8-photo portfolio gallery with lightbox. Existing `data/database.json` files are migrated in place on startup — users, bookings and reviews are preserved, so copy your old database into the V7 `data/` folder to keep accounts.
+
+A local-first photographer booking capstone for India, built with Node.js and browser-native HTML, CSS and JavaScript. It runs without npm packages or an AWS account.
 
 > All seeded photographers, reviews and portfolio descriptions are sample data for this student project. They do not represent real customers or verified businesses. The artwork fallback is illustrative and is not real photographer work.
 
@@ -22,9 +30,9 @@ chmod +x start.sh
 ./start.sh
 ```
 
-Or run `node server/server.js` and open `http://localhost:3000` yourself. Copy `.env.example` to `.env` to set `PORT`, `ADMIN_EMAIL`, `JWT_SECRET` or `COOKIE_SECURE`. Do not commit `.env`. On the first run, if `JWT_SECRET` is unset, a random secret is generated in `data/.runtime-secret`, which is ignored by Git.
+Or run `node server/server.js` and open `http://localhost:3000` yourself. The server binds `0.0.0.0` by default and prints a LAN link (`http://<laptop-IP>:3000`) so teammates on the same Wi-Fi can open it — see [LAN-AND-AWS.md](LAN-AND-AWS.md). Copy `.env.example` to `.env` to set `PORT`, `ADMIN_EMAILS`, `JWT_SECRET` or `COOKIE_SECURE`. Do not commit `.env`. On the first run, if `JWT_SECRET` is unset, a random secret is generated in `data/.runtime-secret`, which is ignored by Git. The local database `data/database.json` is created and seeded automatically on first run; copy it somewhere safe as a backup after a demo.
 
-The first account is an admin when `ADMIN_EMAIL` is unset. Set `ADMIN_EMAIL` before registering if you want only one chosen email to receive the admin role. On a public deployment, the first registrant becomes admin when no address is configured, so register immediately.
+**Admin access:** put up to 8 (or more) member emails in `ADMIN_EMAILS` in `.env` (comma-separated; `ADMIN_EMAIL` also works). Each member who registers with a listed email becomes ADMIN automatically, and an existing account is promoted on its next login. Only when the list is empty does the first registered account become the sole admin — so fill the list and register admins before sharing the link. Full steps: [ADMIN-ACCESS.md](ADMIN-ACCESS.md).
 
 ## What is included
 
@@ -35,7 +43,7 @@ The first account is an admin when `ADMIN_EMAIL` is unset. Set `ADMIN_EMAIL` bef
 - Password hashing with Node's `crypto.scrypt`, signed HS256 sessions, logout revocation, password-change revocation, server-side validation, request limits and security headers.
 - Sample-data notice in the footer and admin panel. Ratings and counts are computed from review records; package and card prices come from the same Basic package record.
 
-There is no payment gateway, email delivery, public photographer onboarding, production identity checking or real SNS connection. The advance button records a simulated event only.
+There is no payment gateway, email delivery, public photographer onboarding, production identity checking or real SNS connection. The customer's "Record advance (simulated)" button and the admin advance button record a simulated event only — no real money moves. Where money would go in a real business (Razorpay/Stripe into the business bank account) is explained in [PAYMENTS.md](PAYMENTS.md).
 
 In this sample dataset, **Verified** means an admin has reviewed the photographer's identity and portfolio. The seeded `verified` values are illustrative only and do not mean any real person or work was reviewed.
 
@@ -66,21 +74,6 @@ capturemoments/
 ## Photo records and licensing
 
 `data/photos.json` describes eight image records per seeded photographer: filename, dimensions, caption, alt text and credit. Real image files belong at `public/photos/<photographer-id>/NN.webp` or `.jpg`. Run `node tools/check-photos.js` to report missing files and files over 400 KB. The current seeded records use sample descriptions and the interface falls back to procedural artwork when local files are absent. Do not use a real photographer's portfolio without permission and a clear credit. In AWS, store licensed originals and derivatives in private S3 and serve approved derivatives through CloudFront; the photographer or rights holder should control the source and license.
-
-### Occasion card sample photos (`public/occasions/`)
-
-The ten homepage occasion tiles (`FIG. 01`–`FIG. 10`) use ten separate, distinct `1200×900` sample Unsplash JPEGs (each under 400 KB, none reused from the 96 photographer portfolio images) purely for editorial demonstration—they do not depict work by the seeded sample photographers:
-
-- `01-wedding.jpg` — Wedding (`images.unsplash.com/photo-1583939003579-730e3918a45a`)
-- `02-engagement.jpg` — Engagement (`images.unsplash.com/photo-1515934751635-c81c6bc9a2d8`)
-- `03-birthday.jpg` — Birthday (`images.unsplash.com/photo-1464349153735-7db50ed83c84`)
-- `04-baby-shower.jpg` — Baby Shower (`images.unsplash.com/photo-1555252333-9f8e92e65df9`)
-- `05-housewarming.jpg` — Housewarming (`images.unsplash.com/photo-1586023492125-27b2c045efd7`)
-- `06-corporate.jpg` — Corporate (`images.unsplash.com/photo-1540575467063-178a50c2df87`)
-- `07-college-fest.jpg` — College Fest (`images.unsplash.com/photo-1470229722913-7c0e2dbbafd3`)
-- `08-portrait.jpg` — Portrait (`images.unsplash.com/photo-1544005313-94ddf0286df2`)
-- `09-product-shoot.jpg` — Product Shoot (`images.unsplash.com/photo-1541643600914-78b084683601`)
-- `10-haldi-mehendi-sangeet.jpg` — Haldi/Mehendi/Sangeet (`images.unsplash.com/photo-1610173827002-62c0f1f05d04`)
 
 ## Motion map
 

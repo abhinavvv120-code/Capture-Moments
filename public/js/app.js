@@ -6,7 +6,7 @@ import { fillSelect, renderEventControls, renderPhotographers, renderRecent, upd
 import { modal, showModal, closeModal, profileMarkup, bookingFormMarkup, lightboxMarkup } from './ui/dialogs.js';
 
 let selectedRating = 0;
-let version = '1.0.0';
+let version = '7.0.0';
 let lightboxOpen = false;
 
 function toast(message, kind = 'success') {
@@ -46,23 +46,9 @@ async function hydrate() {
   renderEventControls();
   renderPhotographers();
   renderRecent();
-  document.querySelectorAll('#photo-ribbon .ribbon-art').forEach((slot, index) => {
-    const photographer = state.photographers[(index + 1) % state.photographers.length];
-    const photo = photographer?.portfolio?.[0];
-    if (!photo || slot.querySelector('img')) return;
-    const img = document.createElement('img');
-    img.className = 'ribbon-image';
-    img.src = photo.src;
-    img.alt = '';
-    img.decoding = 'async';
-    img.addEventListener('error', () => img.remove(), { once: true });
-    slot.append(img);
-  });
   refreshReveals();
   syncAccountButton();
   if (state.user) await loadBookings();
-  const initialProfile = location.hash.match(/^#\/profile\/([^/]+)$/);
-  if (initialProfile && !modal.open) openProfile(decodeURIComponent(initialProfile[1]));
 }
 
 function syncAccountButton() {
@@ -103,7 +89,7 @@ function openAccount() {
 
 function renderAuthForm(mode) {
   const registering = mode === 'register';
-  setHTML(document.querySelector('#auth-panel'), `<p class="eyebrow">${registering ? 'Create your account' : 'Welcome back'}</p><h2>${registering ? 'Start with a name.' : 'Good to see you.'}</h2><form id="auth-form" class="booking-form">${registering ? '<label class="form-field full">Name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>' : ''}<label class="form-field full">Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label class="form-field full">Password<input type="password" name="password" autocomplete="${registering ? 'new-password' : 'current-password'}" required minlength="8"></label><button class="pill-button full" type="submit">${registering ? 'Create account' : 'Sign in'}</button><p class="full" id="auth-note">${registering ? 'Use at least 8 characters with a letter and a number.' : 'Your email and password stay private.'}</p></form>`);
+  setHTML(document.querySelector('#auth-panel'), `<p class="eyebrow">${registering ? 'Create your account' : 'Welcome back'}</p><h2>${registering ? 'Start with a name.' : 'Good to see you.'}</h2><form id="auth-form" class="booking-form" data-mode="${registering ? 'register' : 'login'}">${registering ? '<label class="form-field full">Name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>' : ''}<label class="form-field full">Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label class="form-field full">Password<input type="password" name="password" autocomplete="${registering ? 'new-password' : 'current-password'}" required minlength="8"></label><button class="pill-button full" type="submit">${registering ? 'Create account' : 'Sign in'}</button><p class="full" id="auth-note" role="alert" aria-live="polite">${registering ? 'Use at least 8 characters with a letter and a number.' : 'Your email and password stay private.'}</p></form>`);
 }
 
 async function loadBookings() {
@@ -124,19 +110,7 @@ function renderBookings() {
   const rows = (state.bookings || []).filter((booking) => !query || booking.id.toLowerCase().includes(query)).map((booking) => {
     const photographer = state.photographers.find((item) => item.id === booking.assignedPhotographerId || item.id === booking.preferredPhotographerId);
     const timeline = booking.history.map((item) => `<li><strong>${escapeHTML(item.status.replaceAll('_', ' '))}</strong> · ${escapeHTML(new Date(item.at).toLocaleString())}<br>${escapeHTML(item.note)}</li>`).join('');
-    const dueNow = booking.status === 'WAITING_LIST' || booking.status === 'CANCELLED'
-      ? 0
-      : booking.status === 'COMPLETED'
-        ? (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.total)
-        : (booking.advanceReceived ? 0 : booking.pricing.advance);
-    const advanceNote = booking.status === 'CONFIRMED'
-      ? (booking.advanceReceived ? 'Advance paid (simulated) · Date locked' : `20% advance due by ${new Date(booking.advanceDueBy).toLocaleString()}`)
-      : booking.status === 'COMPLETED'
-        ? `80% balance due ${money(booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.total)}`
-        : booking.status === 'CANCELLED' && booking.refundNote
-          ? booking.refundNote
-          : 'No advance due while waiting';
-    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s) · ${escapeHTML(photographer?.name || 'Photographer pending')}</p><p>Total ${money(booking.pricing.total)} · Amount due now ${money(dueNow)} · ${escapeHTML(advanceNote)}</p><ol class="timeline">${timeline}</ol><div class="card-bottom">${booking.status === 'CONFIRMED' && !booking.advanceReceived ? `<button class="pill-button" data-action="record-advance" data-id="${escapeHTML(booking.id)}" type="button">Record advance (simulated)</button>` : ''}<button class="outline-button" data-action="invoice" data-id="${escapeHTML(booking.id)}" type="button">Invoice</button>${['WAITING_LIST', 'CONFIRMED'].includes(booking.status) ? `<button class="outline-button" data-action="reschedule" data-id="${escapeHTML(booking.id)}" type="button">Reschedule</button><button class="outline-button" data-action="cancel-booking" data-id="${escapeHTML(booking.id)}" data-status="${escapeHTML(booking.status)}" type="button">Cancel</button>` : ''}</div></article>`;
+    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s) · ${escapeHTML(photographer?.name || 'Photographer pending')}</p><p>Total ${money(booking.pricing.total)} · Amount due now ${money(booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance))}</p><ol class="timeline">${timeline}</ol><div class="card-bottom"><button class="outline-button" data-action="invoice" data-id="${escapeHTML(booking.id)}" type="button">Invoice</button>${booking.status === 'CONFIRMED' && !booking.advanceReceived ? `<button class="outline-button" data-action="record-advance" data-id="${escapeHTML(booking.id)}" type="button">Record advance ${money(booking.pricing.advance)} (simulated — no real money)</button>` : ''}${['WAITING_LIST', 'CONFIRMED'].includes(booking.status) ? `<button class="outline-button" data-action="reschedule" data-id="${escapeHTML(booking.id)}" type="button">Reschedule</button><button class="outline-button" data-action="cancel-booking" data-id="${escapeHTML(booking.id)}" data-status="${escapeHTML(booking.status)}" type="button">Cancel</button>` : ''}</div></article>`;
   }).join('');
   setHTML(root, rows || '<p>No bookings yet. Choose a photographer to send a request.</p>');
 }
@@ -145,7 +119,7 @@ async function openAdmin() {
   const [stats, bookings, notices, blocked] = await Promise.all([get('/api/admin/stats'), get('/api/admin/bookings'), get('/api/admin/notifications'), get('/api/admin/blocked-dates')]);
   const rows = bookings.bookings.map((booking) => {
     const customer = booking.customerId;
-    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status)} · ${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)}</p><p>Customer ${escapeHTML(customer)} · ${booking.days} day(s) · ${money(booking.pricing.total)}</p>${booking.status === 'WAITING_LIST' ? `<label class="form-field">Assign photographer<select data-assign-select="${escapeHTML(booking.id)}">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><button class="outline-button" data-action="admin-assign" data-id="${escapeHTML(booking.id)}" type="button">Assign and confirm</button>` : ''}${booking.status === 'CONFIRMED' ? `<p>Advance deadline ${escapeHTML(booking.advanceDueBy || '')} · ${booking.advanceReceived ? 'Received (simulated)' : 'Not yet recorded'}</p>${booking.advanceReceived ? '' : `<button class="outline-button" data-action="admin-advance" data-id="${escapeHTML(booking.id)}" type="button">Mark advance received</button> `}<button class="outline-button" data-action="admin-complete" data-id="${escapeHTML(booking.id)}" type="button">Mark completed</button>` : ''}</article>`;
+    return `<article class="review-card"><p><strong>${escapeHTML(booking.id)}</strong> · ${escapeHTML(booking.status)} · ${escapeHTML(booking.eventType)} · ${escapeHTML(booking.eventDate)}</p><p>Customer ${escapeHTML(customer)} · ${booking.days} day(s) · ${money(booking.pricing.total)}</p>${booking.status === 'WAITING_LIST' ? `<label class="form-field">Assign photographer<select data-assign-select="${escapeHTML(booking.id)}">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><button class="outline-button" data-action="admin-assign" data-id="${escapeHTML(booking.id)}" type="button">Assign and confirm</button>` : ''}${booking.status === 'CONFIRMED' ? `<p>Advance deadline ${escapeHTML(booking.advanceDueBy || '')} · ${booking.advanceReceived ? 'Received (simulated)' : 'Not yet recorded'}</p><button class="outline-button" data-action="admin-advance" data-id="${escapeHTML(booking.id)}" type="button">Mark advance received</button> <button class="outline-button" data-action="admin-complete" data-id="${escapeHTML(booking.id)}" type="button">Mark completed</button>` : ''}</article>`;
   }).join('');
   const blockedRows = blocked.blockedDates.map((item) => `<p>${escapeHTML(state.photographers.find((photo) => photo.id === item.photographerId)?.name || item.photographerId)} · ${escapeHTML(item.date)} ${escapeHTML(item.reason)} <button class="quiet-button" type="button" data-action="unblock-date" data-photographer="${escapeHTML(item.photographerId)}" data-date="${escapeHTML(item.date)}">Remove block</button></p>`).join('');
   showModal(`<p class="eyebrow">Admin panel · sample data · CaptureMoments v${version}</p><h2>Booking desk.</h2><button class="outline-button" type="button" data-action="logout">Sign out</button><div class="city-list">${Object.entries(stats.stats).map(([key, value]) => `<div class="city-row"><span>${escapeHTML(key)}</span><strong>${value}</strong></div>`).join('')}</div><section class="modal-section"><p class="eyebrow">Waiting list and active bookings</p>${rows || '<p>No booking requests yet.</p>'}</section><section class="modal-section"><p class="eyebrow">Block a photographer date</p><form id="block-date-form" class="booking-form"><label class="form-field">Photographer<select name="photographerId">${state.photographers.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${escapeHTML(item.city)}</option>`).join('')}</select></label><label class="form-field">Date<input type="date" name="date" required min="${tomorrowString()}"></label><label class="form-field full">Reason<input name="reason" maxlength="200"></label><button class="pill-button full" type="submit">Block date</button></form>${blockedRows || '<p>No blocked dates.</p>'}</section><section class="modal-section"><p class="eyebrow">Notification log</p>${notices.notifications.map((item) => `<p>${escapeHTML(item.event)} · ${escapeHTML(item.timestamp)} · ${escapeHTML(item.payload.bookingId)}</p>`).join('') || '<p>No notifications yet.</p>'}</section>`, 'Admin dashboard');
@@ -154,23 +128,15 @@ async function openAdmin() {
 async function showInvoice(id) {
   const result = await get(`/api/bookings/${encodeURIComponent(id)}/invoice`);
   const booking = result.booking;
-  const amounts = result.amounts || {
-    total: booking.pricing.total,
-    advance: booking.status === 'WAITING_LIST' ? 0 : booking.pricing.advance,
-    advancePaid: booking.advanceReceived ? booking.pricing.advance : 0,
-    balance: booking.pricing.total - booking.pricing.advance,
-    amountDue: booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance),
-    refundAmount: booking.refundAmount || 0,
-    refundNote: booking.refundNote || ''
-  };
-  showModal(`<p class="eyebrow">CaptureMoments · receipt (simulated payment)</p><h2>Booking invoice.</h2><p>Booking ID ${escapeHTML(booking.id)} · Status: ${escapeHTML(booking.status.replaceAll('_', ' '))}</p><p>${escapeHTML(result.photographerName)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s)</p><div class="invoice-lines"><div class="invoice-row"><span>${escapeHTML(booking.packageName)} · ${booking.days} day(s) total</span><strong>${money(amounts.total)}</strong></div><div class="invoice-row"><span>Advance (20%)</span><strong>${money(amounts.advancePaid)} paid${booking.advanceReceived ? ' (simulated)' : (booking.status === 'CONFIRMED' ? ' · due within 48 hrs' : '')}</strong></div><div class="invoice-row"><span>Remaining balance (80%)</span><strong>${money(amounts.balance)}</strong></div><div class="invoice-row"><span>Amount due now</span><strong>${money(amounts.amountDue)}</strong></div>${amounts.refundNote ? `<div class="invoice-row"><span>Refund note (simulated)</span><strong>${amounts.refundAmount ? `${money(amounts.refundAmount)} · ` : ''}${escapeHTML(amounts.refundNote)}</strong></div>` : ''}</div><p>No real money moves in this college capstone. All advance payments and refunds are simulated records.</p><button class="pill-button" type="button" data-action="print">Print invoice</button>`, 'Invoice');
+  const amountDue = booking.status === 'WAITING_LIST' ? 0 : (booking.advanceReceived ? booking.pricing.total - booking.pricing.advance : booking.pricing.advance);
+  showModal(`<p class="eyebrow">CaptureMoments · receipt</p><h2>Booking invoice.</h2><p>Booking ID ${escapeHTML(booking.id)}</p><p>${escapeHTML(result.photographerName)} · ${escapeHTML(booking.eventDate)} · ${booking.days} day(s)</p><div class="invoice-lines"><div class="invoice-row"><span>${escapeHTML(booking.packageName)} · ${booking.days} day(s)</span><strong>${money(booking.pricing.total)}</strong></div><div class="invoice-row"><span>Advance (20%, after assignment)</span><strong>${money(booking.status === 'WAITING_LIST' ? 0 : booking.pricing.advance)}</strong></div><div class="invoice-row"><span>Advance status</span><strong>${booking.advanceReceived ? 'Recorded (simulated)' : 'Not recorded yet'}</strong></div><div class="invoice-row"><span>Balance (80%, after the event)</span><strong>${money(booking.status === 'WAITING_LIST' ? 0 : booking.pricing.total - booking.pricing.advance)}</strong></div><div class="invoice-row"><span>Amount due now</span><strong>${money(amountDue)}</strong></div></div><p>Simulated payment only — no real money moves in this college project. In a real business the advance and balance would go through a payment gateway (Razorpay/Stripe) into the business bank account. See PAYMENTS.md.</p><button class="pill-button" type="button" data-action="print">Print invoice</button>`, 'Invoice');
 }
 
 function updateCompareTray() {
   const tray = document.querySelector('#compare-tray');
   tray.hidden = state.compare.length < 2;
   document.querySelector('#compare-content').textContent = `${state.compare.length} selected`;
-  if (state.photographers.length) renderPhotographers();
+  if (state.photographers.length) { renderPhotographers(); refreshReveals(); }
 }
 
 function openCompare() {
@@ -195,7 +161,7 @@ modal.addEventListener('close', () => { lightboxOpen = false; });
 document.querySelector('#compare-open').addEventListener('click', openCompare);
 document.querySelector('#compare-clear').addEventListener('click', () => { state.compare = []; saveState(); updateCompareTray(); });
 document.querySelector('#clear-filters').addEventListener('click', () => {
-  state.filters = { q: '', city: '', event: '', maxBudget: '', sort: 'name', date: '', favoritesOnly: false };
+  state.filters = { q: '', city: '', event: '', maxBudget: '', sort: 'rating', date: '', favoritesOnly: false };
   const saved = document.querySelector('#favorites-only');
   saved.setAttribute('aria-pressed', 'false');
   saved.textContent = '♡ Saved';
@@ -205,7 +171,7 @@ document.querySelector('#favorites-only').addEventListener('click', (event) => {
   state.filters.favoritesOnly = !state.filters.favoritesOnly;
   event.currentTarget.setAttribute('aria-pressed', String(state.filters.favoritesOnly));
   event.currentTarget.textContent = state.filters.favoritesOnly ? '♥ Saved only' : '♡ Saved';
-  renderPhotographers();
+  renderPhotographers(); refreshReveals();
 });
 
 for (const [selector, field] of [['#grid-query', 'q'], ['#grid-city', 'city'], ['#grid-event', 'event'], ['#grid-budget', 'maxBudget'], ['#grid-sort', 'sort']]) {
@@ -233,7 +199,7 @@ document.addEventListener('click', async (event) => {
     if (action === 'city-filter') { state.filters.city = button.dataset.city; syncFiltersToUI(); document.querySelector('#photographers').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'favorite') {
       if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
-      saveState(); renderPhotographers(); toast(state.favorites.has(id) ? 'Saved to favourites.' : 'Removed from favourites.');
+      saveState(); renderPhotographers(); refreshReveals(); toast(state.favorites.has(id) ? 'Saved to favourites.' : 'Removed from favourites.');
     }
     if (action === 'compare') {
       if (state.compare.includes(id)) state.compare = state.compare.filter((entry) => entry !== id);
@@ -261,24 +227,17 @@ document.addEventListener('click', async (event) => {
         item.setAttribute('aria-pressed', String(active)); item.textContent = active ? '★' : '☆';
       });
     }
+    if (action === 'invoice') await showInvoice(id);
     if (action === 'record-advance') {
       await post(`/api/bookings/${encodeURIComponent(id)}/record-advance`, {});
-      await loadBookings(); renderBookings(); toast('Advance recorded (simulated). Date locked.');
+      await loadBookings(); renderBookings(); toast('Advance recorded (simulated). Your date is locked.');
     }
-    if (action === 'invoice') await showInvoice(id);
     if (action === 'cancel-booking') {
-      if (button.dataset.status === 'CONFIRMED') {
-        showModal(`<p class="eyebrow">Cancel booking · ${escapeHTML(id)}</p><h2>Confirm cancellation.</h2><p>Have you informed the photographer about cancelling this confirmed booking?</p><div class="card-bottom"><button class="pill-button" type="button" data-action="confirm-cancel" data-id="${escapeHTML(id)}">Yes, I informed them</button><button class="outline-button" type="button" data-action="back-to-bookings">Keep booking</button></div>`, 'Cancel booking');
-        return;
-      }
-      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: false });
+      const informed = button.dataset.status !== 'CONFIRMED' || window.confirm('Have you informed the photographer? Confirm to complete cancellation.');
+      if (!informed) return;
+      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: informed });
       await loadBookings(); renderBookings(); toast('Booking cancelled.');
     }
-    if (action === 'confirm-cancel') {
-      await post(`/api/bookings/${encodeURIComponent(id)}/cancel`, { photographerInformed: true });
-      await loadBookings(); openBookings(); toast('Booking cancelled.');
-    }
-    if (action === 'back-to-bookings') openBookings();
     if (action === 'reschedule') {
       const booking = state.bookings.find((item) => item.id === id);
       showModal(`<p class="eyebrow">Reschedule · ${escapeHTML(id)}</p><h2>Choose new dates.</h2><form id="reschedule-form" class="booking-form"><input type="hidden" name="id" value="${escapeHTML(id)}"><label class="form-field">New event date<input name="eventDate" type="date" value="${escapeHTML(booking.eventDate)}" min="${tomorrowString()}" required></label><label class="form-field">Days<select name="days">${[1,2,3,4,5,6,7].map((days) => `<option value="${days}" ${days === booking.days ? 'selected' : ''}>${days} days</option>`).join('')}</select></label>${booking.status === 'CONFIRMED' ? '<label class="form-field full"><span>If the assigned photographer is busy</span><select name="returnToWaitingList"><option value="false">Keep booking and show the conflict</option><option value="true">I agree to return to the waiting list</option></select></label>' : ''}<button class="pill-button full" type="submit">Save new date</button></form>`, 'Reschedule booking');
@@ -308,7 +267,7 @@ document.addEventListener('submit', async (event) => {
   try {
     if (form.id === 'auth-form') {
       event.preventDefault();
-      const registering = Boolean(form.elements.name);
+      const registering = form.dataset.mode === 'register';
       const result = await post(registering ? '/api/auth/register' : '/api/auth/login', data);
       state.user = result.user; syncAccountButton(); toast(registering ? 'Account created.' : 'Signed in.');
       await loadBookings();
@@ -344,7 +303,7 @@ document.addEventListener('submit', async (event) => {
     }
   } catch (error) {
     const note = form.querySelector('#auth-note');
-    if (note && error.fields) note.textContent = Object.values(error.fields).join(' ');
+    if (note) note.textContent = error.fields ? Object.values(error.fields).join(' ') : error.message;
     toast(error.message, 'error');
   }
 });
@@ -386,11 +345,9 @@ document.addEventListener('load', (event) => {
   if (event.target instanceof HTMLImageElement && event.target.hasAttribute('data-fallback')) event.target.classList.add('is-loaded');
 }, true);
 const heroCover = document.querySelector('#hero-cover');
-if (heroCover) {
-  heroCover.addEventListener('load', () => heroCover.classList.add('is-loaded'), { once: true });
-  heroCover.addEventListener('error', () => heroCover.classList.add('is-missing'), { once: true });
-  if (heroCover.complete) heroCover.classList.add(heroCover.naturalWidth > 0 ? 'is-loaded' : 'is-missing');
-}
+heroCover.addEventListener('load', () => heroCover.classList.add('is-loaded'), { once: true });
+heroCover.addEventListener('error', () => heroCover.classList.add('is-missing'), { once: true });
+if (heroCover.complete) heroCover.classList.add(heroCover.naturalWidth ? 'is-loaded' : 'is-missing');
 
 document.addEventListener('keydown', (event) => {
   if (!modal.open) return;
@@ -407,7 +364,6 @@ window.addEventListener('hashchange', () => {
 });
 
 document.documentElement.dataset.theme = localStorage.getItem('cm-theme') || 'light';
-document.querySelector('#search-date')?.setAttribute('min', tomorrowString());
 initMotion();
 updateCompareTray();
 hydrate().catch((error) => {

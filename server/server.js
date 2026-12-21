@@ -10,17 +10,6 @@ const security = require('./security');
 const staticFiles = require('./static');
 const bookings = require('./bookings');
 
-function detectLanIPv4() {
-  const addresses = [];
-  const interfaces = os.networkInterfaces();
-  for (const entries of Object.values(interfaces)) {
-    for (const entry of entries || []) {
-      if (entry.family === 'IPv4' && !entry.internal) addresses.push(entry.address);
-    }
-  }
-  return [...new Set(addresses)];
-}
-
 async function handle(request, response) {
   security.securityHeaders(response);
   try {
@@ -60,19 +49,16 @@ async function start() {
   server.listen(config.port, config.host, () => {
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : config.port;
-    const lines = [
-      `CaptureMoments ${config.version} listening at http://${config.host}:${port}`,
-      `  Local:   http://localhost:${port}`
-    ];
-    const lanIps = detectLanIPv4();
-    if (lanIps.length) {
-      for (const ip of lanIps) lines.push(`  Wi-Fi:   http://${ip}:${port}`);
-    } else {
-      lines.push(`  Wi-Fi:   http://<laptop-IP>:${port}`);
+    process.stdout.write(`CaptureMoments ${config.version} listening at http://${config.host}:${port}\n`);
+    process.stdout.write(`On this laptop open: http://localhost:${port}\n`);
+    for (const entries of Object.values(os.networkInterfaces())) {
+      for (const entry of entries || []) {
+        if (entry.family === 'IPv4' && !entry.internal) {
+          process.stdout.write(`Teammates on the same Wi-Fi open: http://${entry.address}:${port}\n`);
+        }
+      }
     }
-    lines.push('  Tip (Windows): run "ipconfig" and use IPv4 Address on the same Wi-Fi.');
-    lines.push('  Tip (Mac/Linux): run "ipconfig getifaddr en0" (Mac) or "hostname -I" (Linux).');
-    process.stdout.write(`${lines.join('\n')}\n`);
+    process.stdout.write('Keep this window open and the laptop plugged in. Press Ctrl+C to stop.\n');
   });
   const sweep = setInterval(() => bookings.sweepMissedAdvances().catch((error) => process.stderr.write(`Advance sweep failed: ${error.message}\n`)), 5 * 60_000);
   sweep.unref();

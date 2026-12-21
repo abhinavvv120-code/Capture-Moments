@@ -1,76 +1,46 @@
-# Payments & Money Flow (Plain-English Guide)
+# Purchase and money flow — plain English
 
-CaptureMoments includes a **complete simulated booking and payment flow** designed for safe college demos. **No real money is charged, no card or UPI details are collected, and no real payment gateway is connected.**
+## How money works in this project today (simulated)
 
----
+No real money moves anywhere in this college project. The flow is:
 
-## How the Booking Money Flow Works
+1. **Customer books** a photographer and package → booking goes on the
+   **waiting list**. Amount due now: **₹0**.
+2. **An admin assigns** a photographer → booking is **CONFIRMED** and a
+   **20% advance** becomes due within **48 hours**.
+3. **Customer clicks "Record advance (simulated — no real money)"** in
+   My Bookings (an admin can also mark it received in the admin panel).
+   The date is now **locked** for that photographer. If nobody records the
+   advance in 48 hours, the photographer is released and the booking returns
+   to the waiting list.
+4. **After the event**, an admin marks the booking **COMPLETED**. The
+   remaining **80% balance** is shown as due.
+5. **Invoice**: the customer can open/print the invoice any time — it shows
+   total, 20% advance, advance status, 80% balance, and amount due now.
 
-1. **Customer books a photographer**
-   - Status: `WAITING_LIST`
-   - Pay today: **₹0**
-   - Nothing is charged when requesting a date.
+Every money event (created, assigned, advance recorded, advance missed,
+cancelled, rescheduled, completed) is written to the notification log in the
+admin panel. That log is the simulated version of AWS SNS: tomorrow on AWS,
+each event is published to an SNS topic and a Lambda function sends the
+email/SMS. See DEPLOY.md.
 
-2. **Admin assigns a photographer**
-   - Status: `CONFIRMED`
-   - **20% advance** becomes due, with a **48-hour deadline** to confirm the date.
-   - The booking record and notification log record the due amount and deadline.
+## Where money would go in a real business
 
-3. **Advance is recorded (simulated payment)**
-   - Either the **customer** clicks **Record advance (simulated)** in their bookings list, **or** the **admin** marks the advance received in the Booking desk.
-   - Both actions are clearly labelled as simulated payments.
-   - Once recorded, the event date is **locked** and an `advance-recorded` notification is logged.
+- The customer pays through a **payment gateway** such as **Razorpay** or
+  **Stripe** (UPI, card, net-banking). The website never touches card details.
+- The gateway settles the money into the **business bank account** linked to
+  the gateway account — never into a personal account, and never into AWS.
+  AWS only runs the website; it is not a bank.
+- The gateway sends a **webhook** ("payment successful") to the backend,
+  which then records the advance automatically — the same place where our
+  simulated "Record advance" button writes today.
+- Refunds on cancellation also go back through the gateway to the customer.
 
-4. **If the 48-hour advance deadline is missed**
-   - The server automatically checks expired advance deadlines.
-   - The photographer is released, the booking returns to `WAITING_LIST`, and a notification is recorded.
-   - A late advance click is blocked until an admin assigns the photographer again.
+## Why simulated for this project
 
-5. **Event finishes — Admin marks `COMPLETED`**
-   - The remaining **80% balance** becomes due.
-   - Opening the **Invoice / Receipt** shows:
-     - **Total** booking amount
-     - **Advance (20%)** paid (or due)
-     - **Remaining balance (80%)**
-     - **Amount due now**
-
-6. **Cancellation & Refund Note**
-   - A confirmed booking can only be cancelled **after confirming the photographer has been informed**.
-   - If the customer had already recorded the simulated 20% advance and cancels **before the event date**, the booking and invoice display a **full simulated advance refund note** showing the refunded advance amount.
-   - If cancelled on or after the event date, the refund note flags it for manual review instead.
-
----
-
-## Where Does Money Go in a Real Website?
-
-In a real production business (outside this college project), money flows like this:
-
-```
-Customer (UPI / Card / NetBanking)
-   → Regulated Payment Gateway (e.g. Razorpay or Stripe)
-      → Business Bank Account (verified current account in the company's name)
-```
-
-Key rules in real life:
-- **Never** send customer payments to a student's or developer's personal bank account or personal UPI ID.
-- The website **never** stores raw card numbers or CVVs — the payment gateway handles checkout securely and returns a signed webhook confirmation.
-- Refunds are issued back through the same payment gateway to the customer's original payment method, never by manual cash screenshots.
-
----
-
-## Why This Project Uses Simulated Payments
-
-- It is a college/academic project and demo application.
-- Handling real money requires a registered business entity, KYC verification, GST/tax setup, bank settlement accounts, payment gateway merchant approval, and strict legal refund handling.
-- Simulated payments let you demonstrate the **entire real-world workflow** (waiting list → 20% advance lock → 48-hour timeout release → 80% completion invoice → pre-event refund note) with zero financial or security risk.
-
----
-
-## How AWS SNS Would Send Payment Notifications Tomorrow
-
-Right now, notifications (booking created, photographer assigned, advance recorded, advance missed, completed, cancelled) are logged locally inside the server's notification log so everything runs offline with zero external accounts.
-
-When you move to **AWS**, the notification step swaps to **Amazon SNS + AWS Lambda**:
-- `server/notifier.js` publishes each event (for example, `advance-recorded`, `confirmed`, `advance-missed`, `cancelled`) to an **SNS topic**.
-- **Amazon SNS** delivers emails/SMS alerts or triggers a small **AWS Lambda** function that formats branded receipts (using Amazon SES for email or a messaging provider for SMS/WhatsApp).
-- Because all events already pass through `server/notifier.js`, your booking logic stays the same.
+- It is a college capstone: no registered business, no gateway account, and
+  taking real money from classmates would be wrong.
+- The viva point is the **flow and the states** (waiting → confirmed →
+  advance → locked → completed → invoice), which work end to end.
+- Adding Razorpay/Stripe later means replacing one button with a checkout
+  page plus a webhook — the booking logic does not change.
