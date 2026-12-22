@@ -50,7 +50,7 @@ test('intro home page, dedicated login/signup/admin routes and build marker', as
   assert.equal(home.status, 200);
   assert.match(home.text, /class="intro"/);
   assert.match(home.text, /aria-label="Capture Moments"/);
-  assert.match(home.text, /CAPTUREMOMENTS V7 · AWS \+ intro build · 22 Dec 2026/);
+  assert.match(home.text, /CAPTUREMOMENTS V7 · AWS \+ intro build · 22 Dec 2026 · photos v2/);
   assert.match(home.text, /href="\/admin"/);
   for (const [route, marker] of [['/login', 'id="login-form"'], ['/signup', 'id="signup-form"'], ['/admin', 'id="admin-root"'], ['/login/', 'id="login-form"']]) {
     const page = await call(route);
@@ -60,9 +60,18 @@ test('intro home page, dedicated login/signup/admin routes and build marker', as
   }
   const health = await call('/api/health');
   assert.equal(health.json.ok, true);
-  assert.match(health.json.build, /AWS \+ intro build/);
+  assert.match(health.json.build, /AWS \+ intro build · 22 Dec 2026 · photos v2/);
   assert.equal(health.json.aws.region, 'ap-south-1');
   assert.equal(health.json.aws.mode, 'simulated');
+  const list = await call('/api/photographers');
+  assert.equal(list.status, 200);
+  const covers = list.json.photographers.map((item) => item.portfolio[0].src);
+  assert.equal(covers.length, 12);
+  assert.equal(new Set(covers).size, 12, 'all 12 card cover URLs differ');
+  for (const item of list.json.photographers) {
+    assert.equal(item.portfolio.length, 8);
+    for (const photo of item.portfolio) assert.match(photo.src, /\?v=20261222b$/, 'photo URLs are cache-busted (photos v2)');
+  }
 });
 
 test('auth flow over HTTP: register, me, logout, wrong password, login, duplicate', async () => {

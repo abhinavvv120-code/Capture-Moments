@@ -67,7 +67,7 @@ const config = Object.freeze({
   isAdminEmail: (email) => adminEmails.includes(String(email || '').trim().toLowerCase()),
   secureCookies: process.env.COOKIE_SECURE === 'true',
   version: require(path.join(ROOT, 'package.json')).version,
-  buildMarker: 'CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026',
+  buildMarker: 'CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026 · photos v2',
   aws: Object.freeze({
     region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'ap-south-1',
     snsTopicArn: process.env.SNS_TOPIC_ARN || '',

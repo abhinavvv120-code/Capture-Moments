@@ -90,5 +90,5 @@ export function renderRecent() {
 }
 
 export function updateFooter(version) {
-  document.querySelector('#footer-version').textContent = `CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026 (v${version})`;
+  document.querySelector('#footer-version').textContent = `CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026 · photos v2 (v${version})`;
 }

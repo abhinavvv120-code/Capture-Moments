@@ -1,20 +1,20 @@
 {
-  "source": "unsplash-sample-photos",
+  "source": "pexels-card-covers-2026-12-22 + unsplash-sample-photos",
   "photographers": {
     "ananya-rao": [
       {
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Tirupati \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Haldi ceremony, bride applying turmeric to groom · Tirupati",
+        "alt": "Haldi ceremony, bride applying turmeric to groom — sample portfolio cover photo for Ananya Rao in Tirupati",
+        "credit": "Photo by Amodita's Frame on Pexels (https://www.pexels.com/photo/vibrant-haldi-ceremony-with-bride-and-groom-33078527/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement \u00b7 Tirupati \u00b7 golden-hour frames",
+        "caption": "Engagement · Tirupati · golden-hour frames",
         "alt": "Engagement photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -22,7 +22,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet story \u00b7 Tirupati",
+        "caption": "Haldi/Mehendi/Sangeet story · Tirupati",
         "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -30,7 +30,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday \u00b7 Tirupati \u2014 the quiet moments between the big ones",
+        "caption": "Birthday · Tirupati — the quiet moments between the big ones",
         "alt": "Birthday photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -38,7 +38,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Tirupati, shot on natural light",
+        "caption": "Portrait · Tirupati, shot on natural light",
         "alt": "Portrait photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -46,7 +46,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Tirupati \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Tirupati · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -54,7 +54,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent engagement work \u00b7 Tirupati",
+        "caption": "Recent engagement work · Tirupati",
         "alt": "Engagement photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -62,7 +62,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Haldi/Mehendi/Sangeet \u00b7 Tirupati \u2014 delivered with care",
+        "caption": "Haldi/Mehendi/Sangeet · Tirupati — delivered with care",
         "alt": "Haldi/Mehendi/Sangeet photography in Tirupati by Ananya Rao (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -72,15 +72,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Hyderabad \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Henna-adorned bridal hands close-up · Hyderabad",
+        "alt": "Henna-adorned bridal hands close-up — sample portfolio cover photo for Meera Nair in Hyderabad",
+        "credit": "Photo by Syed Qaarif Andrabi on Pexels (https://www.pexels.com/photo/henna-art-on-hands-of-bride-12426864/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower \u00b7 Hyderabad \u00b7 golden-hour frames",
+        "caption": "Baby Shower · Hyderabad · golden-hour frames",
         "alt": "Baby Shower photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -88,7 +88,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming story \u00b7 Hyderabad",
+        "caption": "Housewarming story · Hyderabad",
         "alt": "Housewarming photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -96,7 +96,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday \u00b7 Hyderabad \u2014 the quiet moments between the big ones",
+        "caption": "Birthday · Hyderabad — the quiet moments between the big ones",
         "alt": "Birthday photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -104,7 +104,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Hyderabad, shot on natural light",
+        "caption": "Portrait · Hyderabad, shot on natural light",
         "alt": "Portrait photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -112,7 +112,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Hyderabad \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Hyderabad · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -120,7 +120,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent baby shower work \u00b7 Hyderabad",
+        "caption": "Recent baby shower work · Hyderabad",
         "alt": "Baby Shower photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -128,7 +128,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming \u00b7 Hyderabad \u2014 delivered with care",
+        "caption": "Housewarming · Hyderabad — delivered with care",
         "alt": "Housewarming photography in Hyderabad by Meera Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -138,15 +138,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Hyderabad \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Indian wedding guests dancing outdoors · Hyderabad",
+        "alt": "Indian wedding guests dancing outdoors — sample portfolio cover photo for Kabir Khan in Hyderabad",
+        "credit": "Photo by Nitin Prajapati on Pexels (https://www.pexels.com/photo/vibrant-indian-wedding-celebration-outdoors-33885310/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement \u00b7 Hyderabad \u00b7 golden-hour frames",
+        "caption": "Engagement · Hyderabad · golden-hour frames",
         "alt": "Engagement photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -154,7 +154,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate story \u00b7 Hyderabad",
+        "caption": "Corporate story · Hyderabad",
         "alt": "Corporate photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -162,7 +162,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot \u00b7 Hyderabad \u2014 the quiet moments between the big ones",
+        "caption": "Product Shoot · Hyderabad — the quiet moments between the big ones",
         "alt": "Product Shoot photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -170,7 +170,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Hyderabad, shot on natural light",
+        "caption": "Portrait · Hyderabad, shot on natural light",
         "alt": "Portrait photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -178,7 +178,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Hyderabad \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Hyderabad · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -186,7 +186,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent engagement work \u00b7 Hyderabad",
+        "caption": "Recent engagement work · Hyderabad",
         "alt": "Engagement photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -194,7 +194,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate \u00b7 Hyderabad \u2014 delivered with care",
+        "caption": "Corporate · Hyderabad — delivered with care",
         "alt": "Corporate photography in Hyderabad by Kabir Khan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -204,15 +204,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Bengaluru \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Wedding rings on white carnation bouquet · Bengaluru",
+        "alt": "Wedding rings on white carnation bouquet — sample portfolio cover photo for Sahana Iyer in Bengaluru",
+        "credit": "Photo by IslandHopper X on Pexels (https://www.pexels.com/photo/wedding-rings-on-bouquet-15110344/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Engagement \u00b7 Bengaluru \u00b7 golden-hour frames",
+        "caption": "Engagement · Bengaluru · golden-hour frames",
         "alt": "Engagement photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -220,7 +220,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Bengaluru — sample portfolio frame",
         "alt": "Celebration portrait photography in Bengaluru (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -228,7 +228,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower \u00b7 Bengaluru \u2014 the quiet moments between the big ones",
+        "caption": "Baby Shower · Bengaluru — the quiet moments between the big ones",
         "alt": "Baby Shower photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -236,7 +236,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Bengaluru, shot on natural light",
+        "caption": "Portrait · Bengaluru, shot on natural light",
         "alt": "Portrait photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -244,7 +244,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Bengaluru \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Bengaluru · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Bengaluru by Sahana Iyer (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -252,7 +252,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "caption": "Celebration · Bengaluru — sample portfolio frame",
         "alt": "Celebration photography in Bengaluru (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -260,7 +260,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Bengaluru \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Bengaluru — sample portfolio frame",
         "alt": "Celebration portrait photography in Bengaluru (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -270,15 +270,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Bengaluru \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Newlyweds first dance at reception · Bengaluru",
+        "alt": "Newlyweds first dance at reception — sample portfolio cover photo for Rohan Desai in Bengaluru",
+        "credit": "Photo by Juliano Astc on Pexels (https://www.pexels.com/photo/newlyweds-having-their-first-dance-15536205/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday \u00b7 Bengaluru \u00b7 golden-hour frames",
+        "caption": "Birthday · Bengaluru · golden-hour frames",
         "alt": "Birthday photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -286,7 +286,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming story \u00b7 Bengaluru",
+        "caption": "Housewarming story · Bengaluru",
         "alt": "Housewarming photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -294,7 +294,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "College Fest \u00b7 Bengaluru \u2014 the quiet moments between the big ones",
+        "caption": "College Fest · Bengaluru — the quiet moments between the big ones",
         "alt": "College Fest photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -302,7 +302,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate \u00b7 Bengaluru, shot on natural light",
+        "caption": "Corporate · Bengaluru, shot on natural light",
         "alt": "Corporate photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -310,7 +310,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Bengaluru \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Bengaluru · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -318,7 +318,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent birthday work \u00b7 Bengaluru",
+        "caption": "Recent birthday work · Bengaluru",
         "alt": "Birthday photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -326,7 +326,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming \u00b7 Bengaluru \u2014 delivered with care",
+        "caption": "Housewarming · Bengaluru — delivered with care",
         "alt": "Housewarming photography in Bengaluru by Rohan Desai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -336,15 +336,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Chennai \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Chennai by Ishita Menon (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Indian bride in red attire portrait · Chennai",
+        "alt": "Indian bride in red attire portrait — sample portfolio cover photo for Ishita Menon in Chennai",
+        "credit": "Photo by Arto Suraj on Pexels (https://www.pexels.com/photo/elegant-indian-bride-in-rich-red-attire-29531109/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Chennai \u2014 sample portfolio frame",
+        "caption": "Celebration · Chennai — sample portfolio frame",
         "alt": "Celebration photography in Chennai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -352,7 +352,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Chennai \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Chennai — sample portfolio frame",
         "alt": "Celebration portrait photography in Chennai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -360,7 +360,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday \u00b7 Chennai \u2014 the quiet moments between the big ones",
+        "caption": "Birthday · Chennai — the quiet moments between the big ones",
         "alt": "Birthday photography in Chennai by Ishita Menon (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -368,7 +368,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Chennai, shot on natural light",
+        "caption": "Portrait · Chennai, shot on natural light",
         "alt": "Portrait photography in Chennai by Ishita Menon (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -376,7 +376,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Chennai \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Chennai · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Chennai by Ishita Menon (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -384,7 +384,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Chennai \u2014 sample portfolio frame",
+        "caption": "Celebration · Chennai — sample portfolio frame",
         "alt": "Celebration photography in Chennai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -392,7 +392,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Chennai \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Chennai — sample portfolio frame",
         "alt": "Celebration portrait photography in Chennai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -402,15 +402,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Kochi \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Kochi by Arjun Nair (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Talambralu ritual hands, Telugu wedding · Kochi",
+        "alt": "Talambralu ritual hands, Telugu wedding — sample portfolio cover photo for Arjun Nair in Kochi",
+        "credit": "Photo by Durga prasad muddana on Pexels (https://www.pexels.com/photo/a-bride-and-groom-doing-the-talambralu-ritual-7245040/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Kochi \u2014 sample portfolio frame",
+        "caption": "Celebration · Kochi — sample portfolio frame",
         "alt": "Celebration photography in Kochi (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -418,7 +418,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower story \u00b7 Kochi",
+        "caption": "Baby Shower story · Kochi",
         "alt": "Baby Shower photography in Kochi by Arjun Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -426,7 +426,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming \u00b7 Kochi \u2014 the quiet moments between the big ones",
+        "caption": "Housewarming · Kochi — the quiet moments between the big ones",
         "alt": "Housewarming photography in Kochi by Arjun Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -434,7 +434,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Kochi, shot on natural light",
+        "caption": "Portrait · Kochi, shot on natural light",
         "alt": "Portrait photography in Kochi by Arjun Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -442,7 +442,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Kochi \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Kochi · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Kochi by Arjun Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -450,7 +450,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Kochi \u2014 sample portfolio frame",
+        "caption": "Celebration · Kochi — sample portfolio frame",
         "alt": "Celebration photography in Kochi (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -458,7 +458,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower \u00b7 Kochi \u2014 delivered with care",
+        "caption": "Baby Shower · Kochi — delivered with care",
         "alt": "Baby Shower photography in Kochi by Arjun Nair (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -468,15 +468,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Jaipur \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Jaipur by Diya Shah (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Three-tier blue wedding cake · Jaipur",
+        "alt": "Three-tier blue wedding cake — sample portfolio cover photo for Diya Shah in Jaipur",
+        "credit": "Photo by HAROLD PRODUCTIONS on Pexels (https://www.pexels.com/photo/a-three-tier-blue-wedding-cake-beside-a-flower-bouquet-12889987/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Jaipur \u2014 sample portfolio frame",
+        "caption": "Celebration · Jaipur — sample portfolio frame",
         "alt": "Celebration photography in Jaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -484,7 +484,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Jaipur \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Jaipur — sample portfolio frame",
         "alt": "Celebration portrait photography in Jaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -492,7 +492,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday detail \u00b7 Jaipur \u2014 sample portfolio frame",
+        "caption": "Birthday detail · Jaipur — sample portfolio frame",
         "alt": "Birthday detail photography in Jaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -500,7 +500,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Jaipur, shot on natural light",
+        "caption": "Portrait · Jaipur, shot on natural light",
         "alt": "Portrait photography in Jaipur by Diya Shah (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -508,7 +508,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Jaipur \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Jaipur · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Jaipur by Diya Shah (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -516,7 +516,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Jaipur \u2014 sample portfolio frame",
+        "caption": "Celebration · Jaipur — sample portfolio frame",
         "alt": "Celebration photography in Jaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -524,7 +524,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration portrait \u00b7 Jaipur \u2014 sample portfolio frame",
+        "caption": "Celebration portrait · Jaipur — sample portfolio frame",
         "alt": "Celebration portrait photography in Jaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -534,15 +534,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Mumbai \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Sparkler celebration around dancing newlyweds · Mumbai",
+        "alt": "Sparkler celebration around dancing newlyweds — sample portfolio cover photo for Vivaan Kapoor in Mumbai",
+        "credit": "Photo by Danik Prihodko on Pexels (https://www.pexels.com/photo/wedding-guests-holding-sparklers-and-standing-around-the-newlyweds-dancing-15964966/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate \u00b7 Mumbai \u00b7 golden-hour frames",
+        "caption": "Corporate · Mumbai · golden-hour frames",
         "alt": "Corporate photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -550,7 +550,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot story \u00b7 Mumbai",
+        "caption": "Product Shoot story · Mumbai",
         "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -558,7 +558,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday detail \u00b7 Mumbai \u2014 sample portfolio frame",
+        "caption": "Birthday detail · Mumbai — sample portfolio frame",
         "alt": "Birthday detail photography in Mumbai (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -566,7 +566,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Mumbai, shot on natural light",
+        "caption": "Portrait · Mumbai, shot on natural light",
         "alt": "Portrait photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -574,7 +574,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Mumbai \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Mumbai · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -582,7 +582,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent corporate work \u00b7 Mumbai",
+        "caption": "Recent corporate work · Mumbai",
         "alt": "Corporate photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -590,7 +590,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot \u00b7 Mumbai \u2014 delivered with care",
+        "caption": "Product Shoot · Mumbai — delivered with care",
         "alt": "Product Shoot photography in Mumbai by Vivaan Kapoor (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -600,15 +600,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Goa \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Goa by Tara Fernandes (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Couple in white embracing on seashore at sunset · Goa",
+        "alt": "Couple in white embracing on seashore at sunset — sample portfolio cover photo for Tara Fernandes in Goa",
+        "credit": "Photo by Valeria Boltneva on Pexels (https://www.pexels.com/photo/couple-in-white-shirts-embracing-on-seashore-13427495/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Goa \u2014 sample portfolio frame",
+        "caption": "Celebration · Goa — sample portfolio frame",
         "alt": "Celebration photography in Goa (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -616,7 +616,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Baby Shower story \u00b7 Goa",
+        "caption": "Baby Shower story · Goa",
         "alt": "Baby Shower photography in Goa by Tara Fernandes (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -624,7 +624,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Birthday detail \u00b7 Goa \u2014 sample portfolio frame",
+        "caption": "Birthday detail · Goa — sample portfolio frame",
         "alt": "Birthday detail photography in Goa (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -632,7 +632,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Goa, shot on natural light",
+        "caption": "Portrait · Goa, shot on natural light",
         "alt": "Portrait photography in Goa by Tara Fernandes (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -640,7 +640,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Goa \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Goa · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Goa by Tara Fernandes (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -648,7 +648,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Goa \u2014 sample portfolio frame",
+        "caption": "Celebration · Goa — sample portfolio frame",
         "alt": "Celebration photography in Goa (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -656,7 +656,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Family moment \u00b7 Goa \u2014 sample portfolio frame",
+        "caption": "Family moment · Goa — sample portfolio frame",
         "alt": "Family moment photography in Goa (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -666,15 +666,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate \u00b7 Mumbai \u2014 candid, unposed, exactly as it felt",
-        "alt": "Corporate photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Outdoor wedding reception with floral backdrop · Mumbai",
+        "alt": "Outdoor wedding reception with floral backdrop — sample portfolio cover photo for Nikhil Bhat in Mumbai",
+        "credit": "Photo by Amar Preciado on Pexels (https://www.pexels.com/photo/elegant-outdoor-wedding-reception-celebration-32073438/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "College Fest \u00b7 Mumbai \u00b7 golden-hour frames",
+        "caption": "College Fest · Mumbai · golden-hour frames",
         "alt": "College Fest photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -682,7 +682,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot story \u00b7 Mumbai",
+        "caption": "Product Shoot story · Mumbai",
         "alt": "Product Shoot photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -690,7 +690,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming \u00b7 Mumbai \u2014 the quiet moments between the big ones",
+        "caption": "Housewarming · Mumbai — the quiet moments between the big ones",
         "alt": "Housewarming photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -698,7 +698,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Mumbai, shot on natural light",
+        "caption": "Portrait · Mumbai, shot on natural light",
         "alt": "Portrait photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -706,7 +706,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Corporate \u00b7 Mumbai \u00b7 family, laughter, real light",
+        "caption": "Corporate · Mumbai · family, laughter, real light",
         "alt": "Corporate photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -714,7 +714,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Recent college fest work \u00b7 Mumbai",
+        "caption": "Recent college fest work · Mumbai",
         "alt": "College Fest photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -722,7 +722,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Product Shoot \u00b7 Mumbai \u2014 delivered with care",
+        "caption": "Product Shoot · Mumbai — delivered with care",
         "alt": "Product Shoot photography in Mumbai by Nikhil Bhat (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }
@@ -732,15 +732,15 @@
         "file": "01.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Udaipur \u2014 candid, unposed, exactly as it felt",
-        "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
-        "credit": "Photo via Unsplash (sample portfolio image)"
+        "caption": "Bride and groom exchanging garlands outdoors · Udaipur",
+        "alt": "Bride and groom exchanging garlands outdoors — sample portfolio cover photo for Kavya Srinivasan in Udaipur",
+        "credit": "Photo by Vatsal Mandavia on Pexels (https://www.pexels.com/photo/traditional-wedding-ceremony-16151770/)"
       },
       {
         "file": "02.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Udaipur \u2014 sample portfolio frame",
+        "caption": "Celebration · Udaipur — sample portfolio frame",
         "alt": "Celebration photography in Udaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -748,7 +748,7 @@
         "file": "03.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Family moment \u00b7 Udaipur \u2014 sample portfolio frame",
+        "caption": "Family moment · Udaipur — sample portfolio frame",
         "alt": "Family moment photography in Udaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -756,7 +756,7 @@
         "file": "04.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Housewarming \u00b7 Udaipur \u2014 the quiet moments between the big ones",
+        "caption": "Housewarming · Udaipur — the quiet moments between the big ones",
         "alt": "Housewarming photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -764,7 +764,7 @@
         "file": "05.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Portrait \u00b7 Udaipur, shot on natural light",
+        "caption": "Portrait · Udaipur, shot on natural light",
         "alt": "Portrait photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -772,7 +772,7 @@
         "file": "06.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Wedding / Marriage \u00b7 Udaipur \u00b7 family, laughter, real light",
+        "caption": "Wedding / Marriage · Udaipur · family, laughter, real light",
         "alt": "Wedding / Marriage photography in Udaipur by Kavya Srinivasan (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -780,7 +780,7 @@
         "file": "07.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Celebration \u00b7 Udaipur \u2014 sample portfolio frame",
+        "caption": "Celebration · Udaipur — sample portfolio frame",
         "alt": "Celebration photography in Udaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       },
@@ -788,7 +788,7 @@
         "file": "08.jpg",
         "width": 1200,
         "height": 900,
-        "caption": "Family moment \u00b7 Udaipur \u2014 sample portfolio frame",
+        "caption": "Family moment · Udaipur — sample portfolio frame",
         "alt": "Family moment photography in Udaipur (sample portfolio photo)",
         "credit": "Photo via Unsplash (sample portfolio image)"
       }

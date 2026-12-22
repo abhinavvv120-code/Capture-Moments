@@ -184,7 +184,7 @@ function createSeed() {
       packages: packageList,
       portfolio: gallery.map((item, index) => ({
         id: `${profile.id}-${String(index + 1).padStart(2, '0')}`,
-        src: `/photos/${profile.id}/${item.file}`,
+        src: `/photos/${profile.id}/${item.file}?v=20261222b`, // cache-bust: new card covers (photos v2) must not serve stale duplicates
         width: item.width,
         height: item.height,
         caption: item.caption,
