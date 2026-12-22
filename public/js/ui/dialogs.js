@@ -5,7 +5,9 @@ import { money } from './render.js';
 export const modal = document.querySelector('#modal');
 const content = document.querySelector('#modal-content');
 
+let savedScrollY = null;
 export function showModal(markup, title = 'CaptureMoments') {
+  if (!modal.open) savedScrollY = window.scrollY;
   state.modalReturnFocus = document.activeElement;
   setHTML(content, markup);
   const heading = content.querySelector('h2');
@@ -20,8 +22,18 @@ export function showModal(markup, title = 'CaptureMoments') {
 }
 export function closeModal() {
   if (modal.open) modal.close();
+  restoreScroll();
   state.modalReturnFocus?.focus?.({ preventScroll: true });
 }
+function restoreScroll() {
+  // Closing a dialog must return to the exact place on the page (also on Esc,
+  // which fires the dialog 'close' event without calling closeModal).
+  if (savedScrollY !== null && Math.abs(window.scrollY - savedScrollY) > 2) {
+    window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+  }
+  savedScrollY = null;
+}
+modal.addEventListener('close', restoreScroll);
 
 export function profileMarkup(photographer) {
   const packageCards = photographer.packages.map((item) => html`<article class="package-card">

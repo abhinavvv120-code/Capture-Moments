@@ -42,5 +42,19 @@ for (const folder of ['photos', 'occasions', 'hero']) {
     else seen.set(hash, path.relative(publicRoot, filename));
   }
 }
+// Card covers (first photo of each photographer) must all be different,
+// and every portfolio must hold 8 different photos.
+const hashOf = (file) => crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex');
+const coverHashes = new Map();
+let coverDuplicates = 0;
+let portfolioDuplicates = 0;
+for (const [photographerId, photos] of Object.entries(metadata.photographers)) {
+  const hashes = photos.map((photo) => hashOf(path.resolve(publicRoot, 'photos', photographerId, photo.file)));
+  if (new Set(hashes).size !== hashes.length) { portfolioDuplicates += 1; process.stdout.write(`PORTFOLIO DUPLICATE inside ${photographerId}\n`); }
+  if (coverHashes.has(hashes[0])) { coverDuplicates += 1; process.stdout.write(`CARD DUPLICATE ${photographerId} = ${coverHashes.get(hashes[0])}\n`); }
+  else coverHashes.set(hashes[0], photographerId);
+}
 process.stdout.write(`Checked ${total} photo records: ${missing} missing, ${oversized} over 400 KB, ${duplicates} duplicate images (${seen.size} unique).\n`);
-if (missing || oversized || duplicates) process.exitCode = 1;
+process.stdout.write(`Photographer cards: ${coverHashes.size} different cover photos, ${coverDuplicates} card duplicates. Portfolios with internal duplicates: ${portfolioDuplicates}.\n`);
+process.stdout.write('Perceptual near-duplicate scan: python3 tools/check-photos-perceptual.py\n');
+if (missing || oversized || duplicates || coverDuplicates || portfolioDuplicates) process.exitCode = 1;

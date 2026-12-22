@@ -1,5 +1,7 @@
 # CaptureMoments — Deploy Guide
 
+> **CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026.** For the complete AWS architecture, CloudFormation template, step-by-step deployment, viva mapping, cost traps and teardown, read [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md). Pages: `/` (intro + home), `/login`, `/signup`, `/admin`.
+
 Deploy-ready package. ChatGPT build + 96 portfolio photos + hero/occasion photos + photography quote. Zero npm dependencies, Node.js 18+.
 
 ## Run locally (demo in 1 minute)

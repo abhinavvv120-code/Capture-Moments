@@ -23,7 +23,41 @@ function setRevealDelays(root) {
   });
 }
 
+function initIntroMotion() {
+  const intro = document.querySelector('.intro');
+  const inner = document.querySelector('#intro-inner');
+  if (!intro || !inner || reduced) return;
+  let frameId = 0;
+  let progress = 0;
+  let target = 0;
+  let visible = true;
+  const letters = inner.querySelectorAll('.intro-letter');
+  const cue = intro.querySelector('.intro-scroll-cue');
+  function measure() {
+    const height = Math.max(intro.offsetHeight, 1);
+    target = Math.max(0, Math.min(1, window.scrollY / height));
+  }
+  function tickIntro() {
+    frameId = 0;
+    progress += (target - progress) * 0.09; // fluid lerp, transform/opacity only
+    const p = progress;
+    inner.style.transform = `translate3d(0, ${p * -90}px, 0) scale(${1 - p * 0.08})`;
+    inner.style.opacity = String(1 - p * 0.92);
+    letters.forEach((letter, index) => {
+      letter.style.translate = `0 ${p * (index % 2 ? -46 : -26)}px`;
+    });
+    if (cue) cue.style.opacity = String(Math.max(0, 1 - p * 3));
+    if (Math.abs(target - progress) > 0.001 && visible) frameId = requestAnimationFrame(tickIntro);
+  }
+  function queue() { measure(); if (!frameId && visible) frameId = requestAnimationFrame(tickIntro); }
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) queue(); }, { threshold: 0 }).observe(intro);
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue, { passive: true });
+  queue();
+}
+
 export function initMotion() {
+  initIntroMotion();
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {

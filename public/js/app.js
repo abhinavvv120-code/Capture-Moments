@@ -80,16 +80,10 @@ function openProfile(id) {
 }
 
 function openAccount() {
-  if (!state.user) {
-    showModal(`<div class="auth-switch"><button class="outline-button" data-action="auth-mode" data-mode="login" type="button">Sign in</button> <button class="outline-button" data-action="auth-mode" data-mode="register" type="button">Create account</button></div><div id="auth-panel"></div>`, 'Account');
-    renderAuthForm('login');
-  } else if (state.user.role === 'ADMIN') openAdmin().catch((error) => toast(error.message, 'error'));
-  else openBookings();
-}
-
-function renderAuthForm(mode) {
-  const registering = mode === 'register';
-  setHTML(document.querySelector('#auth-panel'), `<p class="eyebrow">${registering ? 'Create your account' : 'Welcome back'}</p><h2>${registering ? 'Start with a name.' : 'Good to see you.'}</h2><form id="auth-form" class="booking-form" data-mode="${registering ? 'register' : 'login'}">${registering ? '<label class="form-field full">Name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>' : ''}<label class="form-field full">Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label class="form-field full">Password<input type="password" name="password" autocomplete="${registering ? 'new-password' : 'current-password'}" required minlength="8"></label><button class="pill-button full" type="submit">${registering ? 'Create account' : 'Sign in'}</button><p class="full" id="auth-note" role="alert" aria-live="polite">${registering ? 'Use at least 8 characters with a letter and a number.' : 'Your email and password stay private.'}</p></form>`);
+  // Dedicated pages: /login, /signup and /admin (not only a modal).
+  if (!state.user) { location.href = '/login'; return; }
+  if (state.user.role === 'ADMIN') { location.href = '/admin'; return; }
+  openBookings();
 }
 
 async function loadBookings() {
@@ -219,7 +213,6 @@ document.addEventListener('click', async (event) => {
     if (action === 'lightbox') focusLightbox(Number(button.dataset.index));
     if (action === 'lightbox-prev') focusLightbox((state.lightboxIndex - 1 + state.selectedPhotographer.portfolio.length) % state.selectedPhotographer.portfolio.length);
     if (action === 'lightbox-next') focusLightbox((state.lightboxIndex + 1) % state.selectedPhotographer.portfolio.length);
-    if (action === 'auth-mode') renderAuthForm(button.dataset.mode);
     if (action === 'rate') {
       selectedRating = Number(button.dataset.rating);
       document.querySelectorAll('.star-input button').forEach((item) => {
@@ -265,17 +258,9 @@ document.addEventListener('submit', async (event) => {
   const form = event.target;
   const data = Object.fromEntries(new FormData(form).entries());
   try {
-    if (form.id === 'auth-form') {
-      event.preventDefault();
-      const registering = form.dataset.mode === 'register';
-      const result = await post(registering ? '/api/auth/register' : '/api/auth/login', data);
-      state.user = result.user; syncAccountButton(); toast(registering ? 'Account created.' : 'Signed in.');
-      await loadBookings();
-      if (state.user.role === 'ADMIN') await openAdmin(); else openBookings();
-    }
     if (form.id === 'booking-form') {
       event.preventDefault();
-      if (!state.user) { openAccount(); toast('Sign in before sending a booking request.', 'error'); return; }
+      if (!state.user) { toast('Sign in before sending a booking request.', 'error'); location.href = '/login?next=/#photographers'; return; }
       data.days = Number(data.days);
       const result = await post('/api/bookings', data);
       toast(`Request ${result.booking.id} is on the waiting list.`);

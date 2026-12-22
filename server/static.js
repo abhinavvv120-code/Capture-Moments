@@ -12,7 +12,11 @@ const MIME = {
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2'
 };
 
+const PAGE_ROUTES = { '/login': 'login.html', '/signup': 'signup.html', '/admin': 'admin.html' };
+
 function resolvePublicPath(rawPath) {
+  const clean = String(rawPath || '/').replace(/\/+$/, '') || '/';
+  if (PAGE_ROUTES[clean]) return path.resolve(config.publicDir, PAGE_ROUTES[clean]);
   let decoded;
   try { decoded = decodeURIComponent(rawPath); } catch { return null; }
   if (decoded.includes('\0') || decoded.includes('\\')) return null;
@@ -60,4 +64,4 @@ async function serve(request, response, pathname) {
   return true;
 }
 
-module.exports = { serve, resolvePublicPath };
+module.exports = { serve, resolvePublicPath, PAGE_ROUTES };

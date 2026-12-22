@@ -66,7 +66,15 @@ const config = Object.freeze({
   adminEmails,
   isAdminEmail: (email) => adminEmails.includes(String(email || '').trim().toLowerCase()),
   secureCookies: process.env.COOKIE_SECURE === 'true',
-  version: require(path.join(ROOT, 'package.json')).version
+  version: require(path.join(ROOT, 'package.json')).version,
+  buildMarker: 'CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026',
+  aws: Object.freeze({
+    region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'ap-south-1',
+    snsTopicArn: process.env.SNS_TOPIC_ARN || '',
+    s3AssetBucket: process.env.S3_ASSET_BUCKET || process.env.AWS_S3_BUCKET || '',
+    cloudfrontDomain: process.env.CLOUDFRONT_DOMAIN || '',
+    databaseConfigured: Boolean(process.env.DATABASE_URL || process.env.RDS_ENDPOINT)
+  })
 });
 
 module.exports = config;

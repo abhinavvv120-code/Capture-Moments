@@ -6,6 +6,7 @@ const auth = require('./auth');
 const security = require('./security');
 const booking = require('./bookings');
 const pricing = require('./pricing');
+const aws = require('./aws');
 
 function send(response, status, data, headers = {}) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -61,7 +62,7 @@ async function dispatch(request, response, url) {
 
   const session = await security.authenticate(request);
   if (method === 'GET' && pathname === '/api/health') {
-    send(response, 200, { ok: true, version: config.version, schemaVersion: db.SCHEMA_VERSION }); return true;
+    send(response, 200, { ok: true, version: config.version, build: config.buildMarker, schemaVersion: db.SCHEMA_VERSION, aws: { region: aws.region(), mode: aws.serviceStatus().mode } }); return true;
   }
   if (method === 'POST' && pathname === '/api/auth/register') {
     const body = await security.readJson(request); security.exactFields(body, ['name', 'email', 'password']);
@@ -142,6 +143,7 @@ async function dispatch(request, response, url) {
         waiting: database.bookings.filter((item) => item.status === 'WAITING_LIST').length, confirmed: database.bookings.filter((item) => item.status === 'CONFIRMED').length,
         completed: database.bookings.filter((item) => item.status === 'COMPLETED').length }, sampleData: true }); return true;
     }
+    if (method === 'GET' && pathname === '/api/admin/aws-status') { send(response, 200, aws.serviceStatus()); return true; }
     if (method === 'GET' && pathname === '/api/admin/bookings') { send(response, 200, { bookings: await booking.adminBookings() }); return true; }
     if (method === 'GET' && pathname === '/api/admin/notifications') { send(response, 200, { notifications: (await db.read()).notifications }); return true; }
     if (method === 'GET' && pathname === '/api/admin/blocked-dates') { send(response, 200, { blockedDates: (await db.read()).blockedDates }); return true; }

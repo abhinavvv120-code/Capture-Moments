@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <meta name="description" content="Sign in to CaptureMoments to manage your photographer bookings.">
+  <title>Sign in — CaptureMoments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/glass.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/motion.css">
+  <link rel="stylesheet" href="/css/intro-pages.css">
+  <script type="module" src="/js/pages.js"></script>
+</head>
+<body data-page="login">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header glass">
+    <a class="wordmark" href="/" aria-label="CaptureMoments home">capture<span>moments</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/#occasions">Occasions</a><a href="/#photographers">Photographers</a><a href="/#cities">Cities</a><a href="/admin">Admin</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-button" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+      <a class="text-button" id="account-link" href="/login">Sign in</a>
+    </div>
+  </header>
+  <main class="page-wrap" id="main">
+    <div class="page-hero"><p class="eyebrow">Welcome back</p><h1 class="page-title">Good to <i>see you.</i></h1><p class="page-sub">Sign in to see your bookings, or to open the admin desk if you are a team member.</p></div>
+    <section class="auth-card" aria-label="Sign in form">
+      <form id="login-form" class="booking-form" novalidate>
+        <p class="form-alert full" id="form-alert" role="alert"></p>
+        <label class="form-field full">Email<input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><span class="field-error" data-error-for="email"></span></label>
+        <label class="form-field full">Password<input type="password" name="password" autocomplete="current-password" required placeholder="Your password"><span class="field-error" data-error-for="password"></span></label>
+        <button class="pill-button full" type="submit" id="submit-button">Sign in</button>
+        <p class="auth-note full">Team members: sign in with the email listed in <strong>ADMIN_EMAILS</strong> and you will go straight to the admin page.</p>
+      </form>
+      <p class="auth-switch-line">New to CaptureMoments? <a href="/signup">Create an account</a></p>
+    </section>
+  </main>
+  <footer class="site-footer section-wrap"><a class="wordmark" href="/">capture<span>moments</span></a><p>Sample data for a student capstone. Photographer names, reviews and portfolios are illustrative.</p><div class="footer-meta"><span>CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026</span><a href="/login">Sign in</a><a href="/signup">Create account</a><a href="/admin">Admin access</a><a href="/">Home</a></div></footer>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

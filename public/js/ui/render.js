@@ -55,7 +55,14 @@ export function renderPhotographers() {
   const results = filteredPhotographers();
   document.querySelector('#photographer-grid').setAttribute('aria-busy', 'false');
   document.querySelector('#result-count').textContent = `${results.length} ${results.length === 1 ? 'photographer' : 'photographers'}`;
-  document.querySelector('#empty-state').hidden = results.length !== 0;
+  const emptyState = document.querySelector('#empty-state');
+  emptyState.hidden = results.length !== 0;
+  if (results.length === 0) {
+    emptyState.querySelector('.serif').textContent = state.filters.favoritesOnly ? 'No saved photographers yet.' : 'No frames found.';
+    emptyState.querySelectorAll('p')[1].textContent = state.filters.favoritesOnly
+      ? 'Tap the heart on a photographer card to save them here, then use Saved to see only your favourites.'
+      : 'Try a different city or occasion.';
+  }
   setHTML(document.querySelector('#photographer-grid'), results.map((item) => {
     const image = item.portfolio[0];
     return html`<article class="photographer-card reveal" data-id="${item.id}">
@@ -83,5 +90,5 @@ export function renderRecent() {
 }
 
 export function updateFooter(version) {
-  document.querySelector('#footer-version').textContent = version;
+  document.querySelector('#footer-version').textContent = `CAPTUREMOMENTS V7 · AWS + intro build · 22 Dec 2026 (v${version})`;
 }

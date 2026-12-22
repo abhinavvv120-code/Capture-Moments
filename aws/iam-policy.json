@@ -1,0 +1,48 @@
+{
+  "Statement": [
+    {
+      "Action": [
+        "sns:Publish"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:sns:ap-south-1:YOUR_ACCOUNT_ID:captureMoments-booking-events"
+      ],
+      "Sid": "PublishBookingEvents"
+    },
+    {
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:s3:::YOUR_PRIVATE_ASSET_BUCKET/photos/*"
+      ],
+      "Sid": "ReadApprovedPhotoAssets"
+    },
+    {
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:logs:ap-south-1:YOUR_ACCOUNT_ID:log-group:/capturemoments/app:log-stream:*"
+      ],
+      "Sid": "WriteApplicationLogs"
+    },
+    {
+      "Action": [
+        "secretsmanager:GetSecretValue",
+        "ssm:GetParameter"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:secretsmanager:ap-south-1:YOUR_ACCOUNT_ID:secret:capturemoments/*",
+        "arn:aws:ssm:ap-south-1:YOUR_ACCOUNT_ID:parameter/capturemoments/*"
+      ],
+      "Sid": "ReadOwnSecrets"
+    }
+  ],
+  "Version": "2012-10-17"
+}

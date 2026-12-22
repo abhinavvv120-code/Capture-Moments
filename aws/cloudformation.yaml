@@ -1,0 +1,468 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CaptureMoments (CAPTUREMOMENTS V7) complete AWS architecture for the Cloud
+  Practitioner project, region ap-south-1 (Mumbai). CloudFront -> private S3
+  (Origin Access Control) for frontend+photos, EC2 Node backend with an IAM
+  instance profile (no keys in code), RDS MySQL in private subnets, SNS ->
+  Lambda notifications, CloudWatch logs/alarms, AWS Budgets cost control,
+  Secrets Manager-managed RDS password, VPC + security groups.
+  IMPORTANT: create the budget/billing alarm FIRST (step 2 in
+  AWS-DEPLOYMENT.md) and check your Free Plan credits before deploying.
+  Idle resources (RDS, public IPv4) can cost money - delete the stack after
+  the demo. No NAT gateway is created on purpose (cost trap).
+
+Parameters:
+  BudgetAlertEmail:
+    Type: String
+    Description: Email that receives AWS Budget alerts at 50/80/100 percent.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+    Description: Small monthly budget limit in USD for alerts (not a hard stop).
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small, t2.micro]
+    Description: EC2 instance type for the Node backend.
+  DbInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    AllowedValues: [db.t3.micro, db.t4g.micro]
+    Description: RDS MySQL instance class.
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Latest Amazon Linux 2023 AMI (resolved by SSM public parameter).
+  AdminEmails:
+    Type: String
+    Default: ""
+    Description: Comma-separated admin emails for ADMIN_EMAILS (the 8 team members). Set real values at deploy time, never commit them.
+
+Resources:
+  # ---------- Cost control first ----------
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: capturemoments-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: { Ref: MonthlyBudgetUsd }
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: { Ref: BudgetAlertEmail }
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: { Ref: BudgetAlertEmail }
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: { Ref: BudgetAlertEmail }
+
+  # ---------- Network: VPC, public subnet (EC2), private subnets (RDS) ----------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: capturemoments-vpc }]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: capturemoments-igw }]
+  VpcGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: { Ref: Vpc }
+      InternetGatewayId: { Ref: InternetGateway }
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: { Ref: Vpc }
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone: { Fn::Select: [0, { Fn::GetAZs: "" }] }
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: capturemoments-public }]
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: { Ref: Vpc }
+      CidrBlock: 10.20.11.0/24
+      AvailabilityZone: { Fn::Select: [0, { Fn::GetAZs: "" }] }
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: capturemoments-private-a }]
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: { Ref: Vpc }
+      CidrBlock: 10.20.12.0/24
+      AvailabilityZone: { Fn::Select: [1, { Fn::GetAZs: "" }] }
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: capturemoments-private-b }]
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: { Ref: Vpc }
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: VpcGatewayAttachment
+    Properties:
+      RouteTableId: { Ref: PublicRouteTable }
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: { Ref: InternetGateway }
+  PublicSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: { Ref: PublicSubnet }
+      RouteTableId: { Ref: PublicRouteTable }
+
+  Ec2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CaptureMoments EC2 - HTTP/HTTPS in, no SSH by default (use SSM Session Manager)
+      VpcId: { Ref: Vpc }
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP (redirect/terminate TLS in front for production)
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS
+        - IpProtocol: tcp
+          FromPort: 3000
+          ToPort: 3000
+          CidrIp: 0.0.0.0/0
+          Description: CaptureMoments Node app (demo only - restrict/remove behind ALB or CloudFront in production)
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CaptureMoments RDS - MySQL only from the EC2 security group
+      VpcId: { Ref: Vpc }
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: { Ref: Ec2SecurityGroup }
+          Description: MySQL from EC2 only
+
+  # ---------- Private S3 (frontend + photos) behind CloudFront OAC ----------
+  AssetBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags: [{ Key: Name, Value: capturemoments-assets }]
+  CloudFrontOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: capturemoments-s3-oac
+        Description: Origin Access Control for the private CaptureMoments asset bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: CaptureMoments frontend + photos (private S3 origin)
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: capturemoments-s3-origin
+            DomainName: { Fn::GetAtt: [AssetBucket, RegionalDomainName] }
+            OriginAccessControlId: { Ref: CloudFrontOriginAccessControl }
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: capturemoments-s3-origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          ForwardedValues:
+            QueryString: false
+            Cookies:
+              Forward: none
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        # Optional custom domain: add Aliases + an ACM certificate (us-east-1)
+        # and a Route 53 alias record - see AWS-DEPLOYMENT.md.
+  AssetBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: { Ref: AssetBucket }
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOacReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: { Fn::Sub: "${AssetBucket.Arn}/*" }
+            Condition:
+              StringEquals:
+                AWS:SourceArn: { Fn::Sub: "arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}" }
+
+  # ---------- SNS + Lambda notifications ----------
+  BookingEventsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: captureMoments-booking-events
+      DisplayName: CaptureMoments booking events
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: capturemoments-lambda-logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: { Fn::Sub: "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/capturemoments-notifications:*" }
+  NotificationLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: capturemoments-notifications
+      Description: Receives CaptureMoments booking events from SNS (source in aws/lambda/index.js)
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: { Fn::GetAtt: [LambdaExecutionRole, Arn] }
+      Timeout: 15
+      MemorySize: 128
+      Environment:
+        Variables:
+          NOTIFY_EMAIL: { Ref: BudgetAlertEmail }
+      Code:
+        ZipFile: |
+          exports.handler = async (event) => {
+            for (const record of event.Records || []) {
+              const message = record.Sns ? record.Sns.Message : '';
+              let parsed = {};
+              try { parsed = JSON.parse(message); } catch {}
+              console.log(JSON.stringify({ service: 'capturemoments-notifications',
+                event: parsed.event || 'unknown', bookingId: parsed.bookingId || null,
+                status: parsed.status || null, timestamp: parsed.timestamp || null }));
+              // Real email: verify an SES identity and send here, or subscribe
+              // an email address directly to the SNS topic for the demo.
+            }
+            return { ok: true, processed: (event.Records || []).length };
+          };
+  LambdaSnsPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: { Ref: NotificationLambda }
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: { Ref: BookingEventsTopic }
+  LambdaSnsSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: { Ref: BookingEventsTopic }
+      Protocol: lambda
+      Endpoint: { Fn::GetAtt: [NotificationLambda, Arn] }
+
+  # ---------- CloudWatch ----------
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /capturemoments/app
+      RetentionInDays: 14
+  Ec2CpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: capturemoments-ec2-high-cpu
+      AlarmDescription: CaptureMoments EC2 CPU above 80 percent for 10 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: InstanceId
+          Value: { Ref: AppInstance }
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [{ Ref: BookingEventsTopic }]
+
+  # ---------- IAM instance profile for EC2 (least privilege, no keys) ----------
+  Ec2Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: capturemoments-app-least-privilege
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PublishBookingEvents
+                Effect: Allow
+                Action: sns:Publish
+                Resource: { Ref: BookingEventsTopic }
+              - Sid: ReadApprovedPhotoAssets
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: { Fn::Sub: "${AssetBucket.Arn}/photos/*" }
+              - Sid: WriteApplicationLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: { Fn::Sub: "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/capturemoments/app:log-stream:*" }
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action: [secretsmanager:GetSecretValue, ssm:GetParameter]
+                Resource:
+                  - { Fn::Sub: "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:capturemoments/*" }
+                  - { Fn::Sub: "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/capturemoments/*" }
+  Ec2InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [{ Ref: Ec2Role }]
+
+  # ---------- EC2 backend ----------
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: { Ref: InstanceType }
+      ImageId: { Ref: LatestAmiId }
+      SubnetId: { Ref: PublicSubnet }
+      SecurityGroupIds: [{ Ref: Ec2SecurityGroup }]
+      IamInstanceProfile: { Ref: Ec2InstanceProfile }
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 12
+            VolumeType: gp3
+            Encrypted: true
+      Tags: [{ Key: Name, Value: capturemoments-app }]
+      UserData:
+        Fn::Base64:
+          Fn::Sub: |
+            #!/bin/bash
+            set -eux
+            dnf install -y nodejs20 || dnf install -y nodejs
+            mkdir -p /opt/capturemoments
+            cat > /etc/capturemoments.env <<EOF
+            HOST=0.0.0.0
+            PORT=3000
+            AWS_REGION=${AWS::Region}
+            SNS_TOPIC_ARN=${BookingEventsTopic}
+            S3_ASSET_BUCKET=${AssetBucket}
+            CLOUDFRONT_DOMAIN=${CloudFrontDistribution.DomainName}
+            CLOUDWATCH_LOG_GROUP=/capturemoments/app
+            RUNNING_ON_EC2=true
+            ADMIN_EMAILS=${AdminEmails}
+            COOKIE_SECURE=true
+            EOF
+            cat > /etc/systemd/system/capturemoments.service <<'EOF'
+            [Unit]
+            Description=CaptureMoments Node backend
+            After=network.target
+            [Service]
+            WorkingDirectory=/opt/capturemoments
+            EnvironmentFile=/etc/capturemoments.env
+            ExecStart=/usr/bin/node server/server.js
+            Restart=on-failure
+            User=nobody
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+            systemctl daemon-reload
+            # Deploy step (manual, see AWS-DEPLOYMENT.md): copy the app into
+            # /opt/capturemoments, set JWT_SECRET from Secrets Manager, then:
+            # systemctl enable --now capturemoments
+
+  # ---------- RDS MySQL (private subnets, Secrets Manager password) ----------
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: CaptureMoments private subnets for RDS
+      SubnetIds: [{ Ref: PrivateSubnetA }, { Ref: PrivateSubnetB }]
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: capturemoments-db
+      Engine: mysql
+      EngineVersion: "8.0"
+      DBInstanceClass: { Ref: DbInstanceClass }
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: capturemoments
+      MasterUsername: capturemoments_admin
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: { Ref: DbSubnetGroup }
+      VPCSecurityGroups: [{ Ref: RdsSecurityGroup }]
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 1
+      DeletionProtection: false
+      Tags: [{ Key: Name, Value: capturemoments-db }]
+
+Outputs:
+  CloudFrontDomain:
+    Description: CloudFront domain for frontend + photos (set as CLOUDFRONT_DOMAIN)
+    Value: { Fn::GetAtt: [CloudFrontDistribution, DomainName] }
+  AssetBucketName:
+    Description: Private S3 bucket - upload public/ here (set as S3_ASSET_BUCKET)
+    Value: { Ref: AssetBucket }
+  AppPublicIp:
+    Description: EC2 public IP - app at http://IP:3000 after the deploy step (public IPv4 can cost money; delete after demo)
+    Value: { Fn::GetAtt: [AppInstance, PublicIp] }
+  SnsTopicArn:
+    Description: SNS topic ARN (set as SNS_TOPIC_ARN on EC2)
+    Value: { Ref: BookingEventsTopic }
+  RdsEndpoint:
+    Description: RDS MySQL endpoint (private - only reachable from EC2; apply schema.sql, then set DATABASE_URL)
+    Value: { Fn::GetAtt: [Database, Endpoint.Address] }
+  BudgetName:
+    Description: AWS Budget created for cost alerts
+    Value: capturemoments-monthly
